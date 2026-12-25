@@ -77,7 +77,7 @@ export function evaluate(samples:Sample[],task:Task,finished=false):Result{
 export type Pixels={data:Uint8ClampedArray,width:number,height:number}
 export function tracker(width:number,height:number){
  const n=width*height, map=new Uint8Array(n), queue=new Int32Array(n)
- return (image:Pixels,t:number):Sample=>{
+ return (image:Pixels,t:number,counts?:Record<Block,number>):Sample=>{
   if(image.width!==width||image.height!==height)throw Error('Camera changed resolution')
   const {data}=image
   for(let i=0,j=0;i<n;i++,j+=4){
@@ -108,6 +108,7 @@ export function tracker(width:number,height:number){
    if(end/n<.002||end/n>.06||end/(w*h)<.5||w/h<.52||w/h>1.85)continue
    choices[c].push({x:(x0+x1+1)/2/width,y:(y0+y1+1)/2/height,w:w/width,h:h/height})
   }
+  if(counts){counts.red=choices[1].length;counts.green=choices[2].length}
   return {t,red:choices[1].length===1?choices[1][0]:null,green:choices[2].length===1?choices[2][0]:null}
  }
 }
