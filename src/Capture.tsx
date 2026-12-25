@@ -2,6 +2,8 @@ import {SetupCheck} from './SetupCheck.tsx'
 import {BatchPanel} from './BatchPanel.tsx'
 import {createPreflight,canStartLive,recognizeClip,type Preflight,type Clip} from './preflight.ts'
 import {CheckTrace} from './Language.tsx'
+import {LiveLevelBar,SpeechEvidence} from './VoicePanel.tsx'
+import type {VoiceTrace,LiveLevel} from './voiceTrace.ts'
 import {getFrame} from './video.ts'
 import type {Calibration} from './calibration.ts'
 import CalibrationPanel from './CalibrationPanel.tsx'
@@ -30,6 +32,8 @@ export default function Live({enabled,parent,save,open,reviewBatch}:Props){
  const [noBackup,backupError]=useState(false)
  const interrupt=useRef<((why:Interruption)=>void)|null>(null)
  const mic=useRef<ReturnType<typeof microphone>|null>(null)
+ const [level,meter]=useState<LiveLevel|null>(null)
+ const spoken=useRef<{text:string,words:Word[],speech:VoiceTrace}|null>(null)
  const [mode,setMode]=useState<'camera'|'video'|'test'|null>(null),[recording,record]=useState(false)
  const [text,type]=useState(parent?.command.text??'Move the red block into the blue bin.')
  const [cmd,set]=useState<Command|undefined>(parent?.command)
@@ -122,21 +126,24 @@ export default function Live({enabled,parent,save,open,reviewBatch}:Props){
    }
   }catch{if(rid.current===gen){release();setMode(null);err('Camera unavailable. Check permission or choose a local video.')}}
  }
- async function parse(input:string,words?:Word[]){
+ async function parse(input:string){
   const id=++operation.current
   doing(true);err('');set(undefined)
   try{
    const c=model?await post<Command>('task',{text:input}):localCommand(input)
    if(id!==operation.current)return
    if(!c.task)err(c.warning||'Name one red or green block and one blue or gold bin. Then confirm again.')
-   set({...c,words})
+   const dictation=spoken.current
+   set(model&&dictation&&dictation.text===input&&c.text===input?{...c,words:dictation.words,speech:dictation.speech}:c)
   }catch(e){if(id===operation.current)err((e as Error).message+'. Retry or switch to local mode.')}
   finally{if(id===operation.current)doing(false)}
  }
  function dictate(){
   if(audio){if(voice==='Listening')mic.current?.stop();else {mic.current?.cancel();status('')};return}
-  err('');part('');set(undefined)
-  mic.current=microphone((state,p)=>{status(state);if(p)part(p)},(v,words)=>{status('');part('');type(v);void parse(v,words)})
+  err('');part('');set(undefined);meter(null);spoken.current=null
+  mic.current=microphone((state,p)=>{status(state);part(p??'')},(v,words,speech)=>{
+   status('');part('');type(v);spoken.current={text:v,words,speech};void parse(v)
+  },meter)
  }
  async function start(){
   if(!mode||!cmd?.task||recording||saved||document.hidden||interrupt.current)return
@@ -261,15 +268,17 @@ export default function Live({enabled,parent,save,open,reviewBatch}:Props){
   <small>{parent?'RETRY OF '+parent.id.slice(0,7).toUpperCase():'TASK SETUP'}</small>
   <h2>What should move?</h2>
   <div className="switch wide">{['Local rules','Sarvam AI'].map((s,i)=><button key={i} disabled={busy||recording||!!saved||audio||(!enabled&&i===1)} className={model===!!i?'selected':''} onClick={()=>{choose(!!i);set(undefined);err('')}}>{s}</button>)}</div>
-  <textarea aria-label="Transfer instruction" value={text} maxLength={240} disabled={recording||busy||audio||!!saved} onChange={e=>{set(undefined);type(e.target.value);err('')}}/>
+  <textarea aria-label="Transfer instruction" value={text} maxLength={240} disabled={recording||busy||audio||!!saved} onChange={e=>{set(undefined);spoken.current=null;status('');type(e.target.value);err('')}}/>
   {model&&<><button disabled={!!saved||recording||busy} className="secondary" onClick={dictate}>{audio?<Square/>:<Mic/>}{audio?voice==='Listening'?'Finish speaking':'Cancel':'Speak instruction'}</button>
   {voice&&<p role="status">{voice} {partial}</p>}
+  {voice==='Listening'&&<LiveLevelBar value={level}/>}
   <p className="tiny">Saaras receives microphone audio. Sarvam 105B, Prism and Mayura receive the instruction text. Do not dictate personal details.</p></>}
   {!cmd?.task&&!saved&&<button className="primary" onClick={()=>parse(text.trim())} disabled={!text.trim()||audio||busy}><ScanLine/> {busy?'Parsing…':'Check instruction'}</button>}
   {error&&<p role="alert" className="warning">{error}</p>}
   {noBackup&&!saved&&<p role="alert" className="warning">Partial recording protection is unavailable. Stay on this page until saving finishes.</p>}
   {cmd?.task&&<>
     <TaskLine task={cmd.task}/><CheckTrace cmd={cmd}/>{cmd.gloss&&<p>{cmd.gloss}</p>}{cmd.warning&&<p className="warning">{cmd.warning}</p>}
+    <SpeechEvidence cmd={cmd}/>
     <p className="muted">{cmd.source} · Check both colors before you start. Edit the instruction if incorrect.</p>
     {batch&&<p className="muted">One task applies to the entire batch. Speech timings belong to that instruction and are independent of each video clock.</p>}
     {enabled&&!batch&&<label className="check"><input type="checkbox" checked={speak} disabled={recording||!!saved} onChange={e=>sound(e.target.checked)}/> Speak result with Bulbul</label>}

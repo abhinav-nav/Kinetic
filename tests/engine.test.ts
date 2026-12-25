@@ -94,3 +94,26 @@ test('multiple transfers never reach the parser, even when two models would agre
  }
  for(const t of ['Green नहीं, red block को blue bin में रखो','pick red and place in blue','move green to yellow'])assert.equal(scopeIssue(t),null)
 })
+
+test('quoted evidence must cover complete words and never target an explicitly rejected color',()=>{
+ const d={object:'red',bin:'blue',objectQuote:'red',binQuote:'blue',clear:true}
+ for(const text of ['move hundred to blue','move red into blueberry','red7 to blue','red to blue42',
+  'not red, green to blue','red block nahi green to blue','green instead of red to blue',
+  'red to gold rather than the blue bin','red to blue नहीं gold']){
+  assert.equal(validateDecision(text,d),null,text)
+ }
+ for(const text of ['move the RED block to blue','green nahi red to blue','not green, red to blue',
+  'green ब्लॉक नहीं, red को blue में डालो','red to blue instead of gold']){
+  assert.deepEqual(validateDecision(text,d),task,text)
+ }
+})
+test('negations without an explicit replacement stop before any language request',async()=>{
+ const {interpret}=await import('../server/sarvam.ts')
+ const {scopeIssue}=await import('../src/domain.ts')
+ for(const text of ['red ko blue mein nahi rakho','लाल को नीले में न रखो','red to blue nahin',
+  'please don’t put red in blue','लाल ब्लॉक नीले में नहीं डालना']){
+  assert(scopeIssue(text),text)
+  assert.equal(localCommand(text).task,null)
+  assert.equal((await interpret(text)).task,null)
+ }
+})

@@ -1,4 +1,6 @@
 import {CheckTrace} from './Language.tsx'
+import {SpeechEvidence} from './VoicePanel.tsx'
+import {alignedWords} from './voiceTrace.ts'
 import {AuditPanel} from './AuditPanel.tsx'
 import {auditSummary,type AuditReport} from './forensics.ts'
 import React,{useEffect,useRef,useState,useMemo} from 'react'
@@ -119,6 +121,7 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
   return ()=>cancelAnimationFrame(frame)
  },[play,dur])
  const cmd=c.command,ok=outcome.status==='ready'
+ const words=alignedWords(cmd)
  const blocked=!current||current.level==='discrepancy'||(current.level==='inspect'&&!note.trim())
  const review=async(verdict:Take['review'])=>{
   if(verdict==='accepted'&&blocked)return
@@ -141,8 +144,9 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
   </section>
   <aside className="panel right">
    <div className="row"><small>INSTRUCTION</small><span className="provider"><AudioLines size={15}/>{cmd.source==='Local'?'Local parser':c.scene?'Sarvam · saved':'Sarvam'}</span></div>
-   <div className="quote">{cmd.words?.length?cmd.words.map((w,i)=><button key={i} className={active===i?'word on':'word'} onClick={()=>setActive(active===i?-1:i)}>{w.text}</button>):cmd.text}</div>
-   {cmd.words?.length?<p className="muted smalltext">{active<0?'Select a word to inspect speech timing':cmd.words[active].start==null||cmd.words[active].end==null?'Word timing unavailable':'Speech clock · '+cmd.words[active].start+' – '+cmd.words[active].end+' s'}</p>:null}
+   <div className="quote">{words.length?words.map((w,i)=><button key={i} aria-pressed={active===i} className={active===i?'word on':'word'} onClick={()=>setActive(active===i?-1:i)}>{w.text}</button>):cmd.text}</div>
+   {!!words.length&&<p className="muted smalltext">{active<0?'Select a word to inspect speech timing':words[active]?.start==null||words[active]?.end==null?'Word timing unavailable':'Speech clock · '+words[active].start+' – '+words[active].end+' s'}</p>}
+   <SpeechEvidence cmd={cmd} active={active}/>
    {cmd.gloss&&<p className="gloss">{cmd.gloss}</p>}
    {cmd.warning&&<p className="warning">{cmd.warning}</p>}
    <TaskLine task={cmd.task}/><CheckTrace cmd={cmd}/>

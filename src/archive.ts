@@ -1,5 +1,6 @@
 import {calibrationSchema,type Calibration} from './calibration.ts'
 import {z} from 'zod'
+import {voiceTraceSchema,timedWords} from './voiceTrace.ts'
 import {evaluate,policy,type Sample,type Result} from './engine.ts'
 import {type Command,type Task} from './domain.ts'
 import {scenarios,type Scene} from './scene.ts'
@@ -21,7 +22,7 @@ const schema=z.strictObject({
  audit:z.object({version:z.literal('visual-audit-1'),level:z.enum(['consistent','inspect','discrepancy']),drift95:z.number().nonnegative().nullable(),conflicts:count,stable:count,total:count,registration:registration.optional()}).optional(),
  calibration:calibrationSchema.optional(),clock:z.object({startUTC:z.iso.datetime(),sourceTime:z.number().nonnegative(),width:z.number().int().positive(),height:z.number().int().positive()}).optional(),
  id,created:z.iso.datetime(),parent:id.optional(),origin:z.enum(['fixture','camera','video','test']),
- command:z.object({check:z.object({choice:z.enum(['supported','contradicted','unclear']),probabilities:z.object({supported:z.number().min(0).max(1),contradicted:z.number().min(0).max(1),unclear:z.number().min(0).max(1)}),ms:z.number().nonnegative()}).optional(),parseMs:z.number().nonnegative().optional(),text:z.string().max(240),task:z.object({object:z.enum(['red','green']),bin:z.enum(['blue','gold'])}),source:z.enum(['Sarvam','Local','Fixture']),gloss:z.string().max(1024).optional(),words:z.array(z.object({text:z.string().max(128),start:word,end:word})).max(150).optional(),evidence:z.array(z.string().max(240)).max(2).optional(),warning:z.string().max(256).optional()}),
+ command:z.object({speech:voiceTraceSchema.optional(),check:z.object({choice:z.enum(['supported','contradicted','unclear']),probabilities:z.object({supported:z.number().min(0).max(1),contradicted:z.number().min(0).max(1),unclear:z.number().min(0).max(1)}),ms:z.number().nonnegative()}).optional(),parseMs:z.number().nonnegative().optional(),text:z.string().max(240),task:z.object({object:z.enum(['red','green']),bin:z.enum(['blue','gold'])}),source:z.enum(['Sarvam','Local','Fixture']),gloss:z.string().max(1024).optional(),words:z.array(z.object({text:z.string().max(128),start:word,end:word})).max(150).optional(),evidence:z.array(z.string().max(240)).max(2).optional(),warning:z.string().max(256).optional()}),
  scene:z.enum(Object.keys(scenarios) as [Scene,...Scene[]]).optional(),
  samples:z.array(z.object({t:z.number().int().nonnegative().max(60000),red:box.nullable(),green:box.nullable()})).min(1).max(320),
  frames:z.array(z.string().max(400000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/)).min(1).max(320).optional(),
@@ -30,6 +31,10 @@ const schema=z.strictObject({
 })
 export function validate(t:Take){
  const v=schema.parse(t)
+ if(v.command.speech){
+  const {source,words=[],speech}=v.command
+  if(source!=='Sarvam'||JSON.stringify(words)!==JSON.stringify(timedWords(words,speech.samples)))throw Error('Invalid speech provenance')
+ }
  if(v.samples.some((s,i)=>i&&s.t<=v.samples[i-1].t))throw Error('Frame order invalid')
  if(v.origin==='fixture'?(!v.scene||v.frames):(!v.frames||v.scene||v.frames.length!==v.samples.length))throw Error('Missing frame evidence')
  if(v.parent===v.id)throw Error('Invalid parent')

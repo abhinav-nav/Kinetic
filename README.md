@@ -24,7 +24,7 @@ Open [the local station](http://127.0.0.1:4173). Keep the same host and port bet
 2. In **Capture**, load the compressed Hidden detour test clip. Check the default command and press Confirm & start. The video is sampled by the same capture path as a local file. Open Review recording. Inspect the timeline and the independent pixel audit.
 3. Choose Start linked retry and select the Clean transfer clip. Confirm again. Check the parent link. An eligible take still needs a reviewer. Test clips stay out of the accepted index even if approved.
 4. Choose **Camera bump** in Capture with the red-to-blue command. Motion alone should pass. In Review, select **Mat alignment → Peak** and drag the comparison divider across the bin edges. A sustained 12 px shift should block approval. This synthetic clip simulates a camera shift.
-5. Try a live correction such as “हरा नहीं, लाल ब्लॉक सुनहरे डिब्बे में रखो।” Check the resulting task, listen to a cue, and try an ambiguous instruction. Speech recording is limited to 11 seconds. Do not move until the task is confirmed.
+5. Try a live correction such as “हरा नहीं, लाल ब्लॉक सुनहरे डिब्बे में रखो।” Check the resulting task, listen to a cue, and try an ambiguous instruction. Wait for Listening and finish before 11 seconds. A timed-out instruction is discarded. Do not move until the task is confirmed.
 6. Go to **Validation**. Filter the controlled benchmark by condition and download the raw results. Use the separate physical test bench for an operator trial.
 
 ## Physical setup
@@ -32,6 +32,10 @@ Open [the local station](http://127.0.0.1:4173). Keep the same host and port bet
 Print [the A4 station mat](public/station.svg) in landscape at actual size. Use matte red and green pieces roughly 20–26 mm wide. Fix a 16:9 camera above the station with diffuse lighting. Keep the full mat within the center crop. In Capture, choose the camera or a consented local video, calibrate the four mat corners clockwise from top left and confirm the rectified preview. Changing sources clears calibration.
 
 Begin with both blocks on the crosses. Hold still for one second. Move only the chosen object and keep it in its landing zone for half a second. A thin pusher or a side grip minimizes occlusion. The app observes a 2D displacement, not a physical grasp. The blue and gold areas are fixed geometric zones. It does not infer arbitrary bins. A significant gap or ambiguous movement triggers review. Each take ends at the first terminal outcome or a 12-second timeout. The detector cannot judge events after recording stops.
+
+## Inspect a spoken instruction
+
+Under Capture, the microphone meter shows input level and elapsed time. Finish speaking to drain the last partial packet. The browser checks the worklet and gateway sample counts before using the transcript. Expand **Speech timing** to inspect levels, timing and the relevant spoken colors. Selecting a word in Review highlights its intervals. Signal measurements are independent of the video clock. The local archive excludes raw audio. See [speech capture and transport tests](docs/speech.md).
 
 ## Triage several clips
 

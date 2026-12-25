@@ -1,7 +1,8 @@
+import {relay} from './relay.ts'
 import {existsSync, mkdirSync, readFileSync, writeFileSync, renameSync} from 'node:fs'
 import WebSocket from 'ws'
 import {z} from 'zod'
-import {cue,mentioned,scopeIssue,type Task,type Command,type Outcome,type Word} from '../src/domain.ts'
+import {cue,deniedSlot,mentioned,scopeIssue,type Task,type Command,type Outcome} from '../src/domain.ts'
 if(existsSync('.env')) process.loadEnvFile('.env')
 const key=process.env.SARVAM_API_KEY?.trim()
 export const configured=Boolean(key)
@@ -32,10 +33,19 @@ const Decision=z.strictObject({object:z.enum(['red','green','unknown']),bin:z.en
 const schema={type:'object',properties:{object:{type:'string',enum:['red','green','unknown']},bin:{type:'string',enum:['blue','gold','unknown']},clear:{type:'boolean'},objectQuote:{type:'string'},binQuote:{type:'string'}},required:['object','bin','clear','objectQuote','binQuote'],additionalProperties:false}
 export function validateDecision(text:string,raw:unknown):Task|null{
  const d=Decision.parse(raw)
- if(!d.clear||d.object==='unknown'||d.bin==='unknown')return null
- const inText=(q:string)=>q.trim()&&text.toLowerCase().includes(q.trim().toLowerCase())
+ if(!d.clear||d.object==='unknown'||d.bin==='unknown'||scopeIssue(text))return null
+ const inText=(q:string)=>{
+  const haystack=text.toLowerCase(),needle=q.trim().toLowerCase()
+  if(!needle)return false
+  const token=/[\p{L}\p{M}\p{N}]/u
+  for(let at=haystack.indexOf(needle);at>=0;at=haystack.indexOf(needle,at+1)){
+   if(!token.test(haystack[at-1]??'')&&!token.test(haystack[at+needle.length]??''))return true
+  }
+  return false
+ }
  if(!inText(d.objectQuote)||!inText(d.binQuote)||!mentioned(d.objectQuote).includes(d.object)||!mentioned(d.binQuote).includes(d.bin))return null
- return {object:d.object,bin:d.bin}
+ const task={object:d.object,bin:d.bin}
+ return deniedSlot(text,task)?null:task
 }
 export async function parse(text:string):Promise<Command>{
  const j=await request('v2/chat/completions',{model:'sarvam-105b-conversations',max_tokens:160,temperature:0,messages:[
@@ -59,46 +69,11 @@ export async function voice(task:Task,status:Outcome,lang:'hi-IN'|'en-IN'){
  cache.set(text,audio)
  return {audio,cached:false}
 }
-export function listen(send:(event:{type:string,text?:string,words?:Word[]})=>void){
+export function listen(send:Parameters<typeof relay>[1]){
  reserve(.13)
  const params=new URLSearchParams({model:'saaras:v4',mode:'codemix',language_code:'auto',endpointing:'manual',sample_rate:'16000',encoding:'linear16',timestamp_granularity:'word',return_timestamps:'true',keyterms:JSON.stringify(['blue bin','gold bin','ब्लॉक','green block','red block'])})
  const socket=new WebSocket('wss://api.sarvam.ai/speech-to-text-realtime/ws?'+params,{headers,handshakeTimeout:7000})
- let ended=false,ready=false,bytes=0,done=false
- const timer=setTimeout(()=>fail(),25000)
- function close(){
-   if(done)return
-   done=true
-   clearTimeout(timer)
-   if(socket.readyState===WebSocket.OPEN){socket.send(JSON.stringify({event:'end'}));socket.close()}else if(socket.readyState===WebSocket.CONNECTING)socket.terminate()
- }
- function fail(){if(!done){close();send({type:'error'})}}
- socket.on('error',fail).on('close',fail)
- socket.on('message',input=>{
-  if(done)return
-  try{
-   const m=JSON.parse(input.toString())
-   if(m.event==='session.begin'&&!ready){
-    ready=true
-    socket.send(JSON.stringify({event:'speech_start'}))
-    send({type:'ready'})
-   }else if(m.event==='transcript.partial')send({type:'partial',text:m.text})
-   else if(m.event==='transcript.final'){
-    const text=z.string().trim().min(1).max(240).parse(m.text)
-    const words=z.array(z.object({text:z.string(),start:z.number().nullable(),end:z.number().nullable()})).max(150).parse(m.words??[])
-    close()
-    send({type:'final',text,words})
-   }else if(m.event==='error')fail()
-  }catch{fail()}
- })
- return {close,push(chunk:Buffer){
-  bytes+=chunk.length
-  if(!ready||done||ended||bytes>384000||chunk.length%2)return fail()
-  socket.send(JSON.stringify({event:'audio_input',audio:chunk.toString('base64')}))
- },end(){
-  if(!ready||done||ended||!bytes)return fail()
-  ended=true
-  socket.send(JSON.stringify({event:'speech_end'}))
- }}
+ return relay(socket,send)
 }
 
 // A separate question about meaning. Only flags possible errors for the operator.

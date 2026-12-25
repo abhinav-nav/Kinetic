@@ -1,0 +1,13 @@
+.mic-level,.speech-proof{background:#edf4f2;border-radius:10px;padding:12px 14px;font-size:13px;color:#224e45;min-width:0}
+.speech-proof{margin:10px 0 0}
+.speech-proof summary{cursor:pointer;font-weight:610}
+.speech-proof p,.form .speech-proof p,.form .mic-level p{font-size:12px;line-height:1.5;margin:8px 0 0;color:#46645d}
+.speech-proof .caution,.form .speech-proof .caution{color:#944214}
+.speech-slot{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid #cdded7}
+.speech-slot strong{overflow-wrap:anywhere}
+.speech-slot span,.mic-level span{font:12px var(--mono)}
+.mic-scale{height:8px;background:#cbdad6;border-radius:4px;overflow:hidden;margin-top:7px}
+.mic-scale i{display:block;height:100%;background:#137664;transition:width 90ms linear}
+.speech-bars{height:50px;display:flex;align-items:center;gap:1px;background:#142e31;border-radius:7px;margin:10px 0 4px;padding:6px 7px}
+.speech-bars i{display:block;min-width:0;background:#8bbcaf;border-radius:2px;flex-basis:0}
+.speech-bars .selected{background:#d0fc84}
