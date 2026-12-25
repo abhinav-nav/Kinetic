@@ -31,8 +31,11 @@ export function validate(t:Take){
  if(v.review!=='pending'&&!v.reviewedAt)throw Error('Missing review date')
  return v
 }
-export function makeTake(c:Capture):Take{
- return validate({...c,id:crypto.randomUUID(),created:new Date().toISOString(),result:evaluate(c.samples,c.command.task,true),review:'pending',note:''})
+export const partialCaptureSchema=schema.pick({id:true,parent:true,origin:true,command:true,clock:true,calibration:true,frames:true,samples:true})
+ .required({clock:true,frames:true})
+ .extend({origin:z.enum(['camera','video','test'])})
+export function makeTake(c:Capture,id:string=crypto.randomUUID()):Take{
+ return validate({...c,id,created:new Date().toISOString(),result:evaluate(c.samples,c.command.task,true),review:'pending',note:''})
 }
 async function digest(data:string){
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data))

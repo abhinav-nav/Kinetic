@@ -1,5 +1,6 @@
 import {LanguageReport} from './Language.tsx'
 import {ReviewInsights} from './ReviewInsights.tsx'
+import {RecoveryPanel} from './RecoveryPanel.tsx'
 import {Recorder} from './Recorder.tsx'
 import React,{useEffect,useState,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -127,7 +128,7 @@ function App(){
  </div>
  {message&&<p className="notice" role="alert">{message}</p>}
  {route==='Replay'&&<Demo {...{scene,change,enabled,save,select}} live={()=>pick('Capture')}/>}
- {route==='Capture'&&<Live enabled={enabled} parent={parent} save={save} open={select}/>}
+ {route==='Capture'&&<Live enabled={enabled} parent={parent} save={t=>update(()=>saveTake(t,true))} open={select}/>}
  {route==='Review'&&(loading?<p className="notice" role="status">Loading and validating evidence…</p>:stored?<>
   <Player key={stored.id} c={stored} stored={stored} enabled={enabled} save={save} select={select} retry={()=>{pick('Capture');retry({...stored,frames:undefined})}}/>
   {stored.parent&&!takes.some(t=>t.id===stored.parent)&&<p className="notice">Parent {stored.parent.slice(0,7)} is missing from this local queue. This retry is unlinked.</p>}
@@ -135,6 +136,7 @@ function App(){
  </>:<section className="panel bench">
  <div className="row archive-summary"><span>{takes.length} takes · {mib(media)} encoded frames{usage?' · '+mib(usage.available)+' estimated site space left':''}</span><button onClick={()=>void refresh()}>Refresh queue</button></div>
  {usage&&usage.available<32*1024*1024&&<p className="notice">Local storage is almost full. Export important takes before clearing space.</p>}
+ <RecoveryPanel/>
  <ReviewInsights takes={takes} select={select}/>
  <div className="row"><div className="switch">{['all','pending','accepted','excluded'].map(x=><button key={x} className={filter===x?'selected':''} onClick={()=>filterBy(x)}>{cap(x)}</button>)}</div>
  <div className="source"><label className="secondary"><Upload/> Import evidence<input type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];if(f)void load(f);e.target.value=''}}/></label>

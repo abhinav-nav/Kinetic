@@ -10,6 +10,7 @@ import {ArrowRight,Camera,CircleStop,Mic,Upload,Square,ScanLine} from 'lucide-re
 import {type Command,type Task,type Word,localCommand,titles,type Outcome,time} from './domain.ts'
 import {type Sample,tracker,evaluate,type Result} from './engine.ts'
 import {type Take,download,pack,makeTake} from './archive.ts'
+import {startJournal,type Interruption} from './recovery.ts'
 import {Overlay,StatusPill,TaskLine,Speak} from './view.tsx'
 import {microphone,post} from './speech.ts'
 function getFrame(v:HTMLVideoElement,ctx:CanvasRenderingContext2D,cal?:Calibration|null){
@@ -29,6 +30,8 @@ export default function Live({enabled,parent,save,open}:Props){
  const [demo,demoClip]=useState<'clean'|'detour'>('detour')
  const [check,inspect]=useState<Preflight|null>(null),[feedIssue,warn]=useState('')
  const [storeError,lost]=useState(false)
+ const [noBackup,backupError]=useState(false)
+ const interrupt=useRef<((why:Interruption)=>void)|null>(null)
  const mic=useRef<ReturnType<typeof microphone>|null>(null)
  const [mode,setMode]=useState<'camera'|'video'|'test'|null>(null),[recording,record]=useState(false)
  const [text,type]=useState(parent?.command.text??'Move the red block into the blue bin.')
@@ -82,7 +85,22 @@ export default function Live({enabled,parent,save,open}:Props){
   if(el){el.pause();el.srcObject=null;el.removeAttribute('src');el.load()}
   if(url.current){URL.revokeObjectURL(url.current);url.current=''}
  }
- useEffect(()=>()=>{release();operation.current++;mic.current?.cancel()},[])
+ useEffect(()=>{
+  function leave(){
+   if(interrupt.current)interrupt.current('Tab hidden')
+   else if(stream.current){release();setMode(null);calibrate(null);edit('')}
+   mic.current?.cancel();status('');part('')
+  }
+  function visibility(){if(document.hidden)leave()}
+  document.addEventListener('visibilitychange',visibility)
+  window.addEventListener('pagehide',leave)
+  return ()=>{
+   document.removeEventListener('visibilitychange',visibility)
+   window.removeEventListener('pagehide',leave)
+   interrupt.current?.('Left capture')
+   release();operation.current++;mic.current?.cancel()
+  }
+ },[])
  async function setup(f?:File,example?:'clean'|'detour'){
   release();calibrate(null);edit('');setMode(null);err('');setFile('');show([]);verdict(undefined);done(undefined)
   const gen=rid.current,el=video.current!
@@ -102,7 +120,7 @@ export default function Live({enabled,parent,save,open}:Props){
     url.current=URL.createObjectURL(f);el.src=url.current;setFile(f.name)
    }else{
     const media=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720}},audio:false})
-    if(gen!==rid.current){media.getTracks().forEach(t=>t.stop());return}
+    if(gen!==rid.current||document.hidden){media.getTracks().forEach(t=>t.stop());return}
     stream.current=media;el.srcObject=media;await el.play()
    }
   }catch{if(rid.current===gen){release();setMode(null);err('Camera unavailable. Check permission or choose a local video.')}}
@@ -124,7 +142,7 @@ export default function Live({enabled,parent,save,open}:Props){
   mic.current=microphone((state,p)=>{status(state);if(p)part(p)},(v,words)=>{status('');part('');type(v);void parse(v,words)})
  }
  async function start(){
-  if(!mode||!cmd?.task||recording||saved)return
+  if(!mode||!cmd?.task||recording||saved||document.hidden||interrupt.current)return
   const v=video.current!, gen=rid.current
   if(mode==='camera'&&(!canStartLive(check,v.currentTime*1000)||v.readyState<2||v.ended)){
    err('Wait for a fresh, stable camera view.');return
@@ -133,34 +151,60 @@ export default function Live({enabled,parent,save,open}:Props){
   const canvas=document.createElement('canvas');canvas.width=640;canvas.height=360
   const context=canvas.getContext('2d',{willReadFrequently:true})!
   const detect=tracker(640,360),data:Sample[]=[],frames:string[]=[]
-  let stopped=false,previous=-100,wall=performance.now()
-  err('');record(true);show([]);verdict(undefined)
+  let stopped=false,previous=-100,wall=performance.now(),fresh=wall
+  let journal:ReturnType<typeof startJournal>|undefined
+  const abort=(why:Interruption)=>{
+   if(stopped||gen!==rid.current)return
+   stopped=true;interrupt.current=null
+   void journal?.seal(why)
+   release();setMode(null);calibrate(null);record(false);show([]);verdict(undefined);setFile('')
+   err(why+'. Capture stopped. '+(data.length?'Check Review for partial frames. ':'')+'Start a new take.')
+  }
+  interrupt.current=abort
+  complete.current=()=>abort('Left capture')
+  err('');backupError(false);record(true);show([]);verdict(undefined)
   if(mode!=='camera'){
-   try{v.currentTime=0;await v.play()}catch{record(false);err('Video playback failed.');return}
+   try{v.currentTime=0;await v.play()}catch{
+    if(gen===rid.current){interrupt.current=null;record(false);err('Video playback failed.')}
+    return
+   }
   }
   if(gen!==rid.current)return
+  if(document.hidden){abort('Tab hidden');return}
+  wall=fresh=performance.now()
   const origin=mode==='camera'?v.currentTime:0
   const clock={startUTC:new Date().toISOString(),sourceTime:origin,width:v.videoWidth,height:v.videoHeight}
+  const header={command,calibration:cal??undefined,clock,origin:source,parent:parent?.id}
+  journal=startJournal(header,()=>{if(gen===rid.current)backupError(true)})
   const finish=async()=>{
-   if(stopped||gen!==rid.current)return
-   stopped=true;cancelAnimationFrame(raf.current);record(false)
+   if(stopped||gen!==rid.current||!journal)return
+   stopped=true;interrupt.current=null;cancelAnimationFrame(raf.current);record(false)
    if(source!=='camera')v.pause()
    if(!data.length){err('No frame evidence. Start a fresh take.');return}
-   const take=makeTake({command,calibration:cal??undefined,clock,origin:source,frames,samples:data,parent:parent?.id})
+   let take:Take
+   try{take=makeTake({...header,frames,samples:data},journal.id)}
+   catch{stopped=false;abort('Frame error');return}
    verdict(take.result);done(take);savingNow(true)
    release();setMode(null)
-   try{await save(take)}catch{lost(true);err('Storage failed. Keep this page open and export the take.')}finally{savingNow(false)}
+   try{await journal.seal();await save(take)}catch{lost(true);err('Storage failed. Keep this page open and export the take.')}finally{savingNow(false)}
   }
   complete.current=()=>void finish()
-  const tick=()=>{
+  const measure=()=>{
    if(stopped||rid.current!==gen)return
+   if(document.hidden){abort('Tab hidden');return}
+   if(v.error){abort('Frame error');return}
+   if(source==='camera'&&(v.ended||!stream.current?.active)){abort('Feed stalled');return}
    const t=Math.round((v.currentTime-origin)*1000)
-   if(v.readyState>=2&&(v.videoWidth!==clock.width||v.videoHeight!==clock.height)){void finish();return}
+   if(v.readyState>=2&&(v.videoWidth!==clock.width||v.videoHeight!==clock.height)){abort('Source changed');return}
+   if(performance.now()-fresh>1500||t<previous){abort('Feed stalled');return}
    if(v.readyState>=2&&t-previous>=75&&t<=15000){
     const pixels=getFrame(v,context,cal)
     if(cal)preview.current?.getContext('2d')?.putImageData(pixels,0,0)
     const sample=detect(pixels,t)
-    data.push(sample);frames.push(canvas.toDataURL('image/jpeg',.68));previous=t
+    const jpeg=canvas.toDataURL('image/jpeg',.68)
+    if(!jpeg.startsWith('data:image/jpeg;base64,')){abort('Frame error');return}
+    data.push(sample);frames.push(jpeg);previous=t;fresh=performance.now()
+    journal!.push(sample,jpeg)
     const state=evaluate(data,command.task)
     show([...data]);verdict(state)
     // Retain a short settled tail so independent lower-rate observers
@@ -172,6 +216,7 @@ export default function Live({enabled,parent,save,open}:Props){
    if(v.ended||performance.now()-wall>15000){void finish();return}
    raf.current=requestAnimationFrame(tick)
   }
+  function tick(){try{measure()}catch{abort('Frame error')}}
   tick()
  }
  const task=cmd?.task||{object:'red',bin:'blue'} as Task
@@ -203,7 +248,7 @@ export default function Live({enabled,parent,save,open}:Props){
   {result&&<p className="notice">{result.reason}</p>}
   <div className="row matlink"><h3>One move per take</h3><a href="/station.svg" download="Kinetic-mat-A4.svg">Download A4 mat ↗</a></div>
   <ol><li>Fix an overhead camera. Align a matte red block with R1 and a green one with G1, on a neutral background.</li><li>Place the blue and gold landing zones under the guides. Confirm the task at right. Keep both blocks still for one second after starting.</li><li>Move one block and keep it in the bin until the capture stops. Avoid covering either block. Capture ends at the first decision or after 12 seconds.</li></ol>
-  <p className="muted">Frames stay in this browser. Use consented footage. Video audio is ignored. Files are center-cropped to 16:9 and sampled in real time.</p>
+  <p className="muted">Use consented footage. Frames are saved locally after you start. Leaving this tab stops capture. Look in Review for interrupted recordings. Files are center-cropped to 16:9 and sampled in real time without audio.</p>
   </>}
   </div>
  </section>
@@ -217,6 +262,7 @@ export default function Live({enabled,parent,save,open}:Props){
   <p className="tiny">Saaras receives microphone audio. Sarvam 105B, Prism and Mayura receive the instruction text. Do not dictate personal details.</p></>}
   {!cmd?.task&&!saved&&<button className="primary" onClick={()=>parse(text.trim())} disabled={!text.trim()||audio||busy}><ScanLine/> {busy?'Parsing…':'Check instruction'}</button>}
   {error&&<p role="alert" className="warning">{error}</p>}
+  {noBackup&&!saved&&<p role="alert" className="warning">Partial recording protection is unavailable. Stay on this page until saving finishes.</p>}
   {cmd?.task&&<>
     <TaskLine task={cmd.task}/><CheckTrace cmd={cmd}/>{cmd.gloss&&<p>{cmd.gloss}</p>}{cmd.warning&&<p className="warning">{cmd.warning}</p>}
     <p className="muted">{cmd.source} · Check both colors before you start. Edit the instruction if incorrect.</p>

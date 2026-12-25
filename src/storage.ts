@@ -4,6 +4,12 @@ export type QueueEntry=Omit<Take,'frames'>&{jpegBytes:number}
 const name='kinetic-station'
 const metadata='queue'
 const evidence='takes'
+export const drafts='drafts',chunks='draftFrames'
+export function draftRange(id:string){return IDBKeyRange.bound([id,0],[id,Number.MAX_SAFE_INTEGER])}
+export function clearDraft(tx:IDBTransaction,id:string){
+ tx.objectStore(drafts).delete(id)
+ tx.objectStore(chunks).delete(draftRange(id))
+}
 const conflict='This take changed in another tab. Refresh the queue before reviewing it.'
 function summary(take:Take):QueueEntry{
  const {frames,...header}=take
@@ -12,12 +18,15 @@ function summary(take:Take):QueueEntry{
 }
 function openArchive(){
  return new Promise<IDBDatabase>((resolve,reject)=>{
-  const request=indexedDB.open(name,2)
+  const request=indexedDB.open(name,3)
   let blocked=false
   request.onblocked=()=>{blocked=true;reject(Error('Close older station tabs, then refresh to upgrade the archive.'))}
   request.onupgradeneeded=e=>{
    const db=request.result
    if(e.oldVersion===0)db.createObjectStore(evidence,{keyPath:'id'})
+   db.createObjectStore(drafts,{keyPath:'id'})
+   db.createObjectStore(chunks,{keyPath:['id','index']})
+   if(e.oldVersion>=2)return
    const queue=db.createObjectStore(metadata,{keyPath:'id'})
    if(e.oldVersion===1){
     // Read one legacy record at a time. The original take store is untouched.
@@ -41,7 +50,7 @@ function openArchive(){
  })
 }
 type Query<T>=(tx:IDBTransaction,done:(result:T)=>void,fail:(reason:string)=>void)=>void
-async function atomic<T>(stores:string[],mode:IDBTransactionMode,run:Query<T>):Promise<T>{
+export async function atomic<T>(stores:string[],mode:IDBTransactionMode,run:Query<T>):Promise<T>{
  const db=await openArchive()
  try{
   return await new Promise<T>((resolve,reject)=>{
@@ -78,9 +87,10 @@ function sameCapture(a:Take,b:Take){
  return immutable(a)===immutable(b)&&a.frames?.length===b.frames?.length&&
   (!a.frames||a.frames.every((s,i)=>s===b.frames?.[i]))
 }
-export async function saveTake(take:Take):Promise<QueueEntry[]>{
+export async function saveTake(take:Take,fromCapture=false):Promise<QueueEntry[]>{
  const item=validate(take)
- return atomic([metadata,evidence],'readwrite',(tx,done,fail)=>{
+ const stores=fromCapture?[metadata,evidence,drafts,chunks]:[metadata,evidence]
+ return atomic(stores,'readwrite',(tx,done,fail)=>{
   const queue=tx.objectStore(metadata),full=tx.objectStore(evidence)
   const read=full.get(item.id)
   read.onsuccess=()=>{
@@ -92,6 +102,9 @@ export async function saveTake(take:Take):Promise<QueueEntry[]>{
     if(!existing||existing.review!=='pending'||!sameCapture(existing,item))return fail(conflict)
    }
    const commit=()=>{
+    // A normal live finish retires its temporary data in this same transaction.
+    // Failed final writes leave the last committed prefix available for recovery.
+    if(fromCapture)clearDraft(tx,item.id)
     full.put(item)
     queue.put(summary(item))
     records(queue,done)
@@ -106,7 +119,13 @@ export async function saveTake(take:Take):Promise<QueueEntry[]>{
     const q=queue.get(key)
     q.onsuccess=()=>ancestor(q.result?.parent)
    }
-   ancestor(item.parent)
+   if(fromCapture){
+    const draft=tx.objectStore(drafts).get(item.id)
+    draft.onsuccess=()=>{
+     if(draft.result?.reason)return fail('A stopped recording cannot be promoted to a completed take.')
+     ancestor(item.parent)
+    }
+   }else ancestor(item.parent)
   }
  })
 }

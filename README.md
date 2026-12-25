@@ -85,6 +85,16 @@ The review list and analytics read a metadata store containing timestamps, task 
 
 Opening a version-one browser archive upgrades it atomically. A cursor builds metadata one record at a time without rewriting the original evidence. If the upgrade is blocked, close other station tabs and refresh. In Review, “encoded frames” is the size of stored data URL text, not the physical disk usage. The site storage estimate depends on the browser and includes other data for this origin.
 
-A review can replace only a pending decision with identical evidence. Stale decisions, duplicate imports and cyclic retry links are rejected. Use Refresh queue after simultaneous edits. Deleting a parent removes its frames, leaves the child in the queue, and marks the link as unavailable. Always export wanted evidence before deleting local data. The queue is local and does not back up a partially recorded take.
+A review can replace only a pending decision with identical evidence. Stale decisions, duplicate imports and cyclic retry links are rejected. Use Refresh queue after simultaneous edits. Deleting a parent removes its frames, leaves the child in the queue, and marks the link as unavailable. Always export wanted evidence before deleting local data.
 
 Run `node_modules/.bin/tsx --test tests/storage.test.ts` to reproduce the transaction checks with an in-memory IndexedDB implementation. They include the archive upgrade, rollback, concurrent writers, delayed imports, bad evidence and a size comparison on artificial frame strings. This is a data-layer test, not a browser heap measurement.
+
+## Recovering interrupted recordings
+
+After **Confirm & start**, Capture writes the first JPEG and its measurement locally, then saves groups of five. Previews and calibration screens do not start a recording. Hiding the tab, leaving Capture, a change in frame dimensions, a read error or a feed stall can interrupt a recording. A deliberate **End take** still finishes the ordinary capture and evaluates the evidence collected so far.
+
+Open **Review → Interrupted recordings**. Choose **Inspect**, scrub to a frame and download the partial JSON if needed. **Discard** permanently removes that draft after confirmation. To rehearse, start the synthetic clean transfer and go to Review before placement. The panel refreshes every five seconds. After an abrupt shutdown, reopen the same browser profile and station address and wait up to 35 seconds from the last write. The delay protects recent writes in other tabs. Interrupted recordings remain local until discarded or site storage is cleared.
+
+The separate `kinetic.interrupted.v1` file contains aligned frames and samples, clock, source, command, optional calibration and retry parent. It has no approval or verdict. It cannot enter the take importer, queue metrics, accepted index or recorder workflow. Collect a fresh take for review. Browser eviction, full storage or an abrupt shutdown can lose recent frames or the entire draft. The journal is best effort and shares the local storage quota with finished takes.
+
+Archive version three adds temporary metadata and frames to existing archives. A normal finish writes the take and queue entry and deletes its temporary data in one transaction. If that transaction fails, committed temporary frames remain recoverable. Keep the page open and use **Save recovery copy** for the complete in-memory take if available. Run `node_modules/.bin/tsx --test tests/recovery.test.ts` to exercise rollback, missing frames, concurrent readers and upgrades using in-memory IndexedDB.

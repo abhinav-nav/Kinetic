@@ -95,14 +95,14 @@ test('accepted export excludes simulations and refuses partial output on missing
  const a=example(),b=example('test'),c=example('video')
  for(const t of [a,b,c]){await saveTake(t);await saveTake(approved(t))}
  assert.deepEqual((await exportIndex()).map(x=>x.id).sort(),[a.id,c.id].sort())
- await seed(2,s=>s.delete(c.id))
+ await seed(3,s=>s.delete(c.id))
  await assert.rejects(exportIndex(),/missing or invalid/)
  await assert.rejects(readTake(c.id),/no longer/)
 })
 test('corrupt media cannot be opened even with an apparently valid header',async()=>{
  const t=example()
  await saveTake(t);await saveTake(approved(t))
- await seed(2,s=>s.put({...approved(t),frames:[]}))
+ await seed(3,s=>s.put({...approved(t),frames:[]}))
  await assert.rejects(readTake(t.id),/failed validation/)
  await assert.rejects(exportIndex(),/missing or invalid/)
 })

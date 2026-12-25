@@ -6,7 +6,7 @@ const key=process.env.SARVAM_API_KEY
 const files=execFileSync('git',['ls-files','-z']).toString().split('\0').filter(Boolean)
 const pub=readdirSync('dist',{recursive:true,withFileTypes:true}).filter(f=>f.isFile()).map(f=>join(f.parentPath,f.name))
 for(const file of files.concat(pub)){
- if(/(^|\/)\.env($|\.(?!example$))|\.runtime\/|\.kinetic\.json$|\.pem$/.test(file))throw Error('Private path in release '+file)
+ if(/(^|\/)\.env($|\.(?!example$))|\.runtime\/|\.(kinetic|interrupted)\.json$|\.pem$/.test(file))throw Error('Private path in release '+file)
  const data=readFileSync(file)
  if(key&&data.includes(key))throw Error('Sensitive content in '+file)
 }
