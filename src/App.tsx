@@ -1,6 +1,7 @@
 import {LanguageReport} from './Language.tsx'
 import {ReviewInsights} from './ReviewInsights.tsx'
 import {RecoveryPanel} from './RecoveryPanel.tsx'
+import {triage,nextBatchTake} from './batch.ts'
 import {Recorder} from './Recorder.tsx'
 import React,{useEffect,useState,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -67,6 +68,7 @@ function Bench({go}:{go:(s:Scene)=>void}){
 function App(){
  const [route,navTo]=useState<Route>('Replay'),[scene,change]=useState<Scene>('detour'),[takes,set]=useState<QueueEntry[]>([]),[stored,choose]=useState<Take>(),[parent,retry]=useState<Take>(),[message,notify]=useState(''),[enabled,enable]=useState(false),[filter,filterBy]=useState('all')
  const sequence=useRef(0),revision=useRef(0)
+ const [batch,batchBy]=useState('')
  const [loading,pending]=useState(false),[exporting,busy]=useState(false)
  const [usage,quota]=useState<{occupied:number,available:number}>()
  async function refresh(){
@@ -91,7 +93,8 @@ function App(){
   }).catch(()=>{})
   return ()=>{cancelled=true}
  },[route,takes,stored])
- const pick=(next:Route)=>{sequence.current++;pending(false);navTo(next);choose(undefined);retry(undefined);notify('');window.scrollTo(0,0)}
+ const pick=(next:Route)=>{sequence.current++;pending(false);navTo(next);choose(undefined);retry(undefined);notify('');if(next!=='Review')batchBy('');window.scrollTo(0,0)}
+ function reviewBatch(id:string){pick('Review');filterBy('all');batchBy(id)}
  const select=async(t:Take)=>{
   pick('Review')
   const token=sequence.current
@@ -136,7 +139,12 @@ function App(){
  const accepted=takes.filter(t=>t.review==='accepted'&&(t.origin==='camera'||t.origin==='video'))
  const mib=(n:number)=>(n/1048576).toFixed(1)+' MiB'
  const media=takes.reduce((sum,t)=>sum+t.jpegBytes,0)
- const subset=takes.filter(t=>filter==='all'||t.review===filter)
+ const batches=new Map<string,number>()
+ for(const t of takes)if(t.batch)batches.set(t.batch.id,(batches.get(t.batch.id)??0)+1)
+ const scope=batches.has(batch)?batch:''
+ const scoped=scope?takes.filter(t=>t.batch?.id===scope).sort((a,b)=>a.batch!.item-b.batch!.item):takes
+ const subset=scoped.filter(t=>filter==='all'||t.review===filter)
+ const next=nextBatchTake(takes,stored)
  return <>
  <header><div className="wrap bar">
  <button className="logo" onClick={()=>pick('Replay')}><svg width="32" height="32" viewBox="0 0 32 32">{[0,9,18].map(n=><path key={n} d={'M'+(n+1)+' 28L'+(n+11)+' 4'} stroke="currentColor" strokeWidth={5}/>)}</svg>Kinetic</button>
@@ -147,12 +155,17 @@ function App(){
  <div className="row title"><div>
  <div className="eyebrow">STATION 01 <ChevronRight size={12}/> TABLETOP SORTING</div>
  <h1>{{Replay:'Evidence replay',Capture:'Capture a take',Review:stored?'Review evidence':'Review queue',Recorder:'Recorder sync',Validation:'Validation lab'}[route]}</h1></div>
- {route==='Review'&&stored?<button className="secondary" onClick={()=>pick('Review')}><ArrowLeft/> All takes</button>:route!=='Capture'?<button className="primary" onClick={()=>pick('Capture')}><Plus/> New capture</button>:<span className="chip"><Camera size={15}/> Single transfer</span>}
+ {route==='Review'&&stored?<button className="secondary" onClick={()=>pick('Review')}><ArrowLeft/> {scope?'Batch queue':'All takes'}</button>:route!=='Capture'?<button className="primary" onClick={()=>pick('Capture')}><Plus/> New capture</button>:<span className="chip"><Camera size={15}/> One transfer per clip</span>}
  </div>
  {message&&<p className="notice" role="alert">{message}</p>}
  {route==='Replay'&&<Demo {...{scene,change,enabled,save,select}} live={()=>pick('Capture')}/>}
- {route==='Capture'&&<Live enabled={enabled} parent={parent} save={t=>update(()=>saveTake(t,true))} open={select}/>}
+ {route==='Capture'&&<Live enabled={enabled} parent={parent} save={t=>update(()=>saveTake(t,!t.batch))} open={select} reviewBatch={reviewBatch}/>}
  {route==='Review'&&(loading?<p className="notice" role="status">Loading and validating evidence…</p>:stored?<>
+  {stored.batch&&<div className="row batch-scope">
+   <button className="sub" onClick={()=>reviewBatch(stored.batch!.id)}>Batch {stored.batch.id.slice(0,7)} · Clip {stored.batch.item} of {stored.batch.total}</button>
+   <strong>Source SHA-256 · {stored.batch.sha256.slice(0,12)}…</strong>
+   {next&&<button className="secondary" onClick={()=>select(next)}>Next pending · {next.batch!.item} <ArrowRight/></button>}
+  </div>}
   <Player key={stored.id} c={stored} stored={stored} enabled={enabled} save={save} select={select} retry={()=>{pick('Capture');retry({...stored,frames:undefined})}}/>
   {stored.parent&&!takes.some(t=>t.id===stored.parent)&&<p className="notice">Parent {stored.parent.slice(0,7)} is missing from this local queue. This retry is unlinked.</p>}
   <div className="row links">{takes.filter(t=>t.id===stored.parent||t.parent===stored.id).map(t=><button key={t.id} className="sub" onClick={()=>select(t)}>{stored.parent===t.id?'Parent':'Retry'} · {shortId(t)} <ArrowRight/></button>)}<button className="sub danger" onClick={()=>erase(stored)}><Trash2/> Delete local take</button></div>
@@ -160,12 +173,19 @@ function App(){
  <div className="row archive-summary"><span>{takes.length} takes · {mib(media)} encoded frames{usage?' · '+mib(usage.available)+' estimated site space left':''}</span><button onClick={()=>void refresh()}>Refresh queue</button></div>
  {usage&&usage.available<32*1024*1024&&<p className="notice">Local storage is almost full. Export important takes before clearing space.</p>}
  <RecoveryPanel/>
- <ReviewInsights takes={takes} select={select}/>
+ {batches.size>0&&<div className="row batch-scope">
+  <select aria-label="Review batch" value={scope} onChange={e=>{batchBy(e.target.value);filterBy('all')}}>
+   <option value="">All takes</option>
+   {[...batches].map(([id,n])=><option value={id} key={id}>Batch {id.slice(0,7)} · {n} {n===1?'take':'takes'}</option>)}
+  </select>
+  {scope&&<span>{scoped.filter(t=>t.review==='pending').length} awaiting review · {scoped.filter(t=>triage(t)==='hold').length} on hold</span>}
+ </div>}
+ <ReviewInsights key={scope} takes={scoped} select={select}/>
  <div className="row"><div className="switch">{['all','pending','accepted','excluded'].map(x=><button key={x} className={filter===x?'selected':''} onClick={()=>filterBy(x)}>{cap(x)}</button>)}</div>
  <div className="source"><label className="secondary"><Upload/> Import evidence<input type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];if(f)void load(f);e.target.value=''}}/></label>
- <button className="secondary" disabled={!accepted.length||exporting} onClick={index}><Download/> Accepted index ({accepted.length})</button></div></div>
+ <button className="secondary" disabled={!accepted.length||exporting} onClick={index}><Download/> {scope?'All accepted':'Accepted index'} ({accepted.length})</button></div></div>
  {!subset.length&&<div className="empty"><Inbox size={40}/><h2>No {filter==='all'?'':filter} takes yet</h2><p>Record a transfer or save a simulation to rehearse the review workflow.</p><button className="primary" onClick={()=>pick('Replay')}>Explore replay <ArrowRight/></button></div>}
- {subset.map(t=><button key={t.id} className="take" onClick={()=>select(t)}><div><small>{shortId(t)} · {t.origin==='fixture'||t.origin==='test'?'SIMULATION':t.origin.toUpperCase()}</small><p>{new Date(t.created).toLocaleString()}</p></div><TaskLine task={t.command.task}/><StatusPill status={t.result.status}/><span>{cap(t.review)}</span><ChevronRight/></button>)}
+ {subset.map(t=><button key={t.id} className="take" onClick={()=>select(t)}><div><small>{t.batch?'#'+t.batch.item+' · ':''}{shortId(t)} · {t.origin==='fixture'||t.origin==='test'?'SIMULATION':t.origin.toUpperCase()}</small><p>{new Date(t.created).toLocaleString()}</p></div><TaskLine task={t.command.task}/>{t.audit?.level==='discrepancy'?<span className="chip block">Audit hold</span>:t.review==='pending'&&t.audit?.level==='inspect'&&t.result.status==='ready'?<span className="chip review">Inspect</span>:<StatusPill status={t.result.status}/>}<span>{cap(t.review)}</span><ChevronRight/></button>)}
  <p className="footnote">Stored on this device only. Accepted index excludes simulations. Import verifies the checksum and replays the decision. Imported files require fresh review.</p>
  </section>)}
  {route==='Recorder'&&<Recorder takes={takes}/>}

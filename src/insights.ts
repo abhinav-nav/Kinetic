@@ -8,6 +8,7 @@ export const taskKey=(t:Take)=>t.command.task.object+' → '+t.command.task.bin
 // Each reason has a single primary bucket. A missing detection can accompany
 // other failures, so the visibility denominator is computed independently.
 export const causes={
+  alignment:['Mat alignment changed','Check the first frame against the largest shift. Secure the mat and camera, recalibrate and repeat.'],
   block:['Wrong block','Replay the first movement. Confirm the requested color and place the other block further from the operator’s path.'],
   bin:['Wrong destination','Check the bin labels against the task, then verify camera alignment with both landing zones.'],
   both:['Both blocks moved','Separate the starting positions and keep the unused hand outside the work area.'],
@@ -23,6 +24,7 @@ export const causes={
 export type Cause=keyof typeof causes
 export function primaryCause(t:Take):Cause|null{
   const {status,reason}=t.result
+  if(t.audit?.registration?.state==='shift')return 'alignment'
   if(t.audit?.level==='discrepancy')return 'audit'
   if(status==='block'||status==='bin')return status
   if(status==='ready')return t.review==='excluded'?'excluded':null

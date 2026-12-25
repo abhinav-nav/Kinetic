@@ -1,7 +1,9 @@
 import {SetupCheck} from './SetupCheck.tsx'
+import {BatchPanel} from './BatchPanel.tsx'
 import {createPreflight,canStartLive,recognizeClip,type Preflight,type Clip} from './preflight.ts'
 import {CheckTrace} from './Language.tsx'
-import {rectify,type Calibration} from './calibration.ts'
+import {getFrame} from './video.ts'
+import type {Calibration} from './calibration.ts'
 import CalibrationPanel from './CalibrationPanel.tsx'
 import clean from './clips/clean.mp4'
 import detour from './clips/detour.mp4'
@@ -16,17 +18,9 @@ import {Overlay,StatusPill,TaskLine,Speak} from './view.tsx'
 import {microphone,post} from './speech.ts'
 const clips={clean,detour,bump}
 const names={clean:'Clean transfer',detour:'Hidden detour',bump:'Camera bump'}
-function getFrame(v:HTMLVideoElement,ctx:CanvasRenderingContext2D,cal?:Calibration|null){
- const sw=Math.min(v.videoWidth,v.videoHeight*16/9),sh=sw*9/16
- ctx.drawImage(v,(v.videoWidth-sw)/2,(v.videoHeight-sh)/2,sw,sh,0,0,640,360)
- const raw=ctx.getImageData(0,0,640,360)
- if(!cal)return raw
- const corrected=rectify(raw,cal)
- ctx.putImageData(corrected,0,0)
- return corrected
-}
-type Props={enabled:boolean,parent?:Take,save:(t:Take)=>Promise<void>,open:(t:Take)=>void}
-export default function Live({enabled,parent,save,open}:Props){
+type Props={enabled:boolean,parent?:Take,save:(t:Take)=>Promise<void>,open:(t:Take)=>void,reviewBatch:(id:string)=>void}
+export default function Live({enabled,parent,save,open,reviewBatch}:Props){
+ const [batch,switchBatch]=useState(false)
  const video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null),url=useRef(''),rid=useRef(0)
  const [cal,calibrate]=useState<Calibration|null>(null),[editing,edit]=useState('')
  const preview=useRef<HTMLCanvasElement>(null)
@@ -223,8 +217,15 @@ export default function Live({enabled,parent,save,open}:Props){
   tick()
  }
  const task=cmd?.task||{object:'red',bin:'blue'} as Task
- return <div className="workgrid">
- <section className="panel visual">
+ return <>
+ {!parent&&!saved&&<div className="switch batch-switch">{['Single take','Batch videos'].map((label,i)=><button key={label} type="button"
+   disabled={recording||!!editing||audio||busy} aria-pressed={batch===!!i} className={batch===!!i?'selected':''}
+   onClick={()=>{
+    if(batch===!!i)return
+    release();calibrate(null);setMode(null);show([]);verdict(undefined);setFile('');err('');backupError(false);switchBatch(!!i)
+   }}>{label}</button>)}</div>}
+ <div className="workgrid">
+ {batch?<BatchPanel command={cmd} clips={clips} running={recording} lock={record} open={reviewBatch} save={save}/>:<section className="panel visual">
   <div className="row head"><h3>{saved?'Decision frame':mode==='camera'?'Live camera':mode==='test'?'Synthetic clip':mode==='video'?'File preview':'Set up the station'}</h3>{result?<StatusPill status={result.status}/>:<small>16:9 · LOCAL</small>}</div>
   <div className={'image capture '+(!mode&&!saved?'blank':'')}>
    <video ref={video} muted playsInline preload="auto" hidden={!!saved||!mode}/>
@@ -255,7 +256,7 @@ export default function Live({enabled,parent,save,open}:Props){
   <p className="muted">Use consented footage. Frames are saved locally after you start. Leaving this tab stops capture. Look in Review for interrupted recordings. Files are center-cropped to 16:9 and sampled in real time without audio.</p>
   </>}
   </div>
- </section>
+ </section>}
  <aside className="panel right form">
   <small>{parent?'RETRY OF '+parent.id.slice(0,7).toUpperCase():'TASK SETUP'}</small>
   <h2>What should move?</h2>
@@ -270,12 +271,14 @@ export default function Live({enabled,parent,save,open}:Props){
   {cmd?.task&&<>
     <TaskLine task={cmd.task}/><CheckTrace cmd={cmd}/>{cmd.gloss&&<p>{cmd.gloss}</p>}{cmd.warning&&<p className="warning">{cmd.warning}</p>}
     <p className="muted">{cmd.source} · Check both colors before you start. Edit the instruction if incorrect.</p>
-    {enabled&&<label className="check"><input type="checkbox" checked={speak} disabled={recording||!!saved} onChange={e=>sound(e.target.checked)}/> Speak result with Bulbul</label>}
+    {batch&&<p className="muted">One task applies to the entire batch. Speech timings belong to that instruction and are independent of each video clock.</p>}
+    {enabled&&!batch&&<label className="check"><input type="checkbox" checked={speak} disabled={recording||!!saved} onChange={e=>sound(e.target.checked)}/> Speak result with Bulbul</label>}
     {cmd.check&&cmd.check.choice!=='supported'&&<p className="warning">The independent reading disagrees. Rephrase the movement before recording.</p>}
-    {!saved&&(recording?<button className="primary stop" onClick={()=>complete.current()}><CircleStop/> End take</button>:<button className="primary" disabled={!mode||!!editing||(mode==='camera'&&check?.phase!=='ready')||!!cmd.check&&cmd.check.choice!=='supported'} onClick={start}>Confirm &amp; start <ArrowRight/></button>)}
-    {!mode&&!saved&&<p className="tiny">Choose a camera or video to continue.</p>}
+    {!batch&&!saved&&(recording?<button className="primary stop" onClick={()=>complete.current()}><CircleStop/> End take</button>:<button className="primary" disabled={!mode||!!editing||(mode==='camera'&&check?.phase!=='ready')||!!cmd.check&&cmd.check.choice!=='supported'} onClick={start}>Confirm &amp; start <ArrowRight/></button>)}
+    {!batch&&!mode&&!saved&&<p className="tiny">Choose a camera or video to continue.</p>}
   </>}
  </aside>
  {editing&&<CalibrationPanel frame={editing} initial={cal} onApply={c=>{calibrate(c);edit('')}} onCancel={()=>edit('')}/>}
  </div>
+ </>
 }

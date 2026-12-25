@@ -101,8 +101,8 @@ function Summary({takes,select,scope}:{scope:Scope}&Props){
 }
 
 export function ReviewInsights({takes,select}:Props){
-  const [scope,choose]=useState<Scope>('recorded')
   const n=takes.filter(t=>scopeOf(t)==='recorded').length
+  const [scope,choose]=useState<Scope>(n||!takes.length?'recorded':'simulated')
   return <section className="ki" aria-label="Review insights">
     <div className="ki-head">
       <h3><ChartNoAxesCombined size={18}/> Queue insights</h3>

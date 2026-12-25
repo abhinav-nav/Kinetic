@@ -33,6 +33,12 @@ Print [the A4 station mat](public/station.svg) in landscape at actual size. Use 
 
 Begin with both blocks on the crosses. Hold still for one second. Move only the chosen object and keep it in its landing zone for half a second. A thin pusher or a side grip minimizes occlusion. The app observes a 2D displacement, not a physical grasp. The blue and gold areas are fixed geometric zones. It does not infer arbitrary bins. A significant gap or ambiguous movement triggers review. Each take ends at the first terminal outcome or a 12-second timeout. The detector cannot judge events after recording stops.
 
+## Triage several clips
+
+In **Capture → Batch videos**, select up to 24 local videos of the same transfer or choose **Try three synthetic clips**. Confirm one task with local rules or Sarvam. Choose red to blue for the demo. The station samples video presentation timestamps and remeasures the saved JPEGs before filing each complete clip for human review. A camera shift and a wrong first movement should hold two of the three demo clips.
+
+Download the triage report before leaving, then open **Review this batch**. The report separates operator uploads and simulations and records duplicates, failures and cancellations. Each saved take carries its source digest and position in the batch. Use a fixed aligned view and clips up to 12 seconds each. See [browser batch review](docs/video.md#browser-batch-review) for limits, repeatability and privacy.
+
 ## Engineering
 
 - `src/engine.ts` segments colored pixels, extracts connected components and estimates normalized footprints. A deterministic temporal rule checks visibility, displacement relative to the initial footprint, dwell and bin overlap. Policy constants, the decision frame and the onset are explicit.

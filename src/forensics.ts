@@ -42,6 +42,9 @@ export type AuditReport = {
   focus: number
 }
 export type AuditInput = Pick<Take,'id'|'origin'|'result'|'samples'|'command'|'scene'|'frames'>
+export function auditSummary(r:AuditReport):NonNullable<Take['audit']>{
+  return {version:r.version,level:r.level,drift95:r.drift95,conflicts:r.conflicts,stable:r.stable,total:r.profiles.length,registration:r.registration}
+}
 type FrameReader = (i: number) => Pixels | Promise<Pixels>
 type Options = { signal?: AbortSignal; progress?: (fraction: number) => void }
 const round = (n: number) => Math.round(n*1000)/1000

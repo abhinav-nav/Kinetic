@@ -83,3 +83,32 @@ Visibility gaps, low frame rates, out-of-plane motion, camera movement and repea
 Each completed clip includes a `registration` summary from the grayscale [background registration check](forensics.md#background-registration). With `--tracks`, `offsets` follows the same order as `tracks`. The initial reference has a null offset. Unresolved matches are distinct from measured zero displacement. The summary counts sustained shifts under `alignmentHolds` and brief or inconclusive cases under `alignmentChecks`.
 
 This measurement covers the entire selected window, including any material after a latched motion verdict. The browser usually stops shortly after that decision. The CLI decodes the input video directly, while Review checks the archived JPEGs. The measured frames and offsets can therefore differ. `observed` and `--strict` continue to evaluate the color and timing labels. A ready motion verdict alone is insufficient for release. Check registration separately and use the full visual audit before approval.
+
+## Browser batch review
+
+Open **Capture → Batch videos**. The operator confirms one transfer for the whole selection. With Sarvam configured, one spoken or typed instruction is checked once. Each saved take keeps that same instruction, language evidence and any available word timing. The words belong to the operator’s instruction session. They are independent of the time axis of each recording.
+
+1. Choose local videos or select **Try three synthetic clips**. For the examples use **Local rules**, leave the red-to-blue instruction and click **Check instruction**. For production trials, separate tasks and simulation sources into different selections.
+2. Check the selected task. Mark simulated inputs using **Mark this whole batch as simulated**. Byte-identical copies of the supplied clips are identified automatically even when renamed. Re-encoded versions require a manual declaration.
+3. Select **Confirm & run**. Keep the station visible. Processing plays one file at a time, muted. The frame reader uses a 16:9 center crop with the default station coordinates. Prepare a fixed, aligned overhead view. Use Single take or the FFmpeg manifest for perspective correction.
+4. Save the **Triage report** before leaving. This JSON file records the outcome for every selected position, including duplicate, failed and stopped inputs. It includes a batch ID, task colors, instruction source, check status, input digests when available, motion decisions and audit summaries. It omits file names, transcript, images, audio and reviewer notes. The digest can link identical copies, so protect it as operational metadata.
+5. **Review this batch** opens the saved records in selection order. Switch between uploads and simulations under Queue insights. Open a take to run a fresh evidence check. After a decision, use **Next pending** for another unresolved item in that batch. The accepted index always covers the whole station and excludes simulations. An exported take retains its batch ID, item number, selection count, original file digest and duration.
+
+| Triage label | Meaning |
+|---|---|
+| Hold | Motion failed or the independent visual audit found a discrepancy. Inspect and exclude or retry. |
+| Inspect | A ready motion result needs attention. An inspection warning requires a reviewer note. |
+| Review | Motion and audit passed the automatic checks. A human still has to approve it. |
+| Duplicate | The same bytes were already saved successfully in this run. The row references that item number. |
+| Failed | Verification, decoding or storage failed. The next item can still run. |
+| Stopped | No new take was committed for this selection entry. |
+
+### File and timing constraints
+
+Select 1–24 files, at most 64 MiB per file, up to 4096 × 2160 and 12 seconds each with a known duration. The browser must support the codec and video frame callbacks. Decoded presentation timestamps drive sampling, with a minimum interval of 75 ms. The reader checks both ends of the sequence within the 320 ms clock-gap allowance. The file must fit the 24 MiB limit for sampled JPEG data URLs. The motion policy still latches the first decision. The visual audit checks the complete sampled file, including the tail.
+
+Video bytes remain on the workstation. The station stores sampled JPEGs and measured positions locally. It does not store the source file or its name in the archive. SHA-256 identifies identical byte streams within a run. Selection dates reflect local processing time, not when the source scene occurred. Hashes do not establish physical origin. New batches can intentionally reuse the same file.
+
+Stopping or hiding the page cancels ongoing decode and verification. An already-started storage transaction can finish. Earlier committed takes remain available via the batch selector in Review. Repeat cancelled or failed clips from the originals. Browser batch runs do not use the live take recovery journal. Their source files are the recovery path. Keep the report to retain the list of unsuccessful items.
+
+Run `npm run test:video` to exercise the FFmpeg CLI and the batch frame reader. The latter uses real decoded H.264 pixels and simulated browser frame callbacks at 12 Hz. It checks the three supplied files through presentation timestamps, JPEG encoding, fresh image audit and pending review. This harness does not measure browser performance or physical camera accuracy. Run `node_modules/.bin/tsx --test tests/batch.test.ts` for the transaction, deduplication, privacy, cancellation and import checks.
