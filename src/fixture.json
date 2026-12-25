@@ -1,0 +1,45 @@
+{
+  "task": {
+    "object": "red",
+    "bin": "blue"
+  },
+  "text": "Lal block neele dibbe mein rakho.",
+  "source": "Sarvam",
+  "evidence": [
+    "Lal block",
+    "neele dibbe"
+  ],
+  "words": [
+    {
+      "text": "Lal",
+      "start": 0.017,
+      "end": 0.336
+    },
+    {
+      "text": "block",
+      "start": 0.336,
+      "end": 0.853
+    },
+    {
+      "text": "neele",
+      "start": 1.036,
+      "end": 1.375
+    },
+    {
+      "text": "dibbe",
+      "start": 1.375,
+      "end": 1.604
+    },
+    {
+      "text": "mein",
+      "start": 1.605,
+      "end": 1.707
+    },
+    {
+      "text": "rakho.",
+      "start": 1.721,
+      "end": 1.989
+    }
+  ],
+  "gloss": "Place the red block in the blue box."
+}

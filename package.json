@@ -1,0 +1,35 @@
+{
+  "name": "kinetic-station",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "npm run build && npm start",
+    "build": "tsc --noEmit && vite build",
+    "start": "tsx server/start.ts --production",
+    "test": "tsx --test tests/*.test.ts",
+    "bench": "tsx scripts/bench.ts",
+    "check": "npm run test && npm run build",
+    "clips": "tsx scripts/clips.ts"
+  },
+  "dependencies": {
+    "lucide-react": "1.96.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "ws": "8.23.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/ws": "8.18.2",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}
