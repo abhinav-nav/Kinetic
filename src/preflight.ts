@@ -76,12 +76,12 @@ export function canStartLive(check:Preflight|null,mediaMs:number){
 }
 
 
-type Clip='clean'|'detour'
+export type Clip='clean'|'detour'|'bump'
 export async function recognizeClip(file:Blob,refs:Record<Clip,string>):Promise<Clip|null>{
  // Avoid reading long operator recordings into memory. The bundled examples
- // are about 45 KiB. Compare the actual distributed bytes, independent of name.
+ // are small. Compare the actual distributed bytes, independent of name.
  if(file.size>1024*1024)return null
- for(const clip of ['clean','detour'] as const){
+ for(const clip of ['clean','detour','bump'] as const){
   const response=await fetch(refs[clip])
   if(!response.ok)throw Error('Example unavailable')
   const source=new Uint8Array(await response.arrayBuffer())

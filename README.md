@@ -23,8 +23,9 @@ Open [the local station](http://127.0.0.1:4173). Keep the same host and port bet
 1. In **Replay**, inspect Hidden detour. Seek to six seconds. Red ends in blue, but green moved first. Jump back to the incident. Use the word buttons for a saved Saaras speech trace. The synthetic video and recorded speech trace have separate time origins.
 2. In **Capture**, load the compressed Hidden detour test clip. Check the default command and press Confirm & start. The video is sampled by the same capture path as a local file. Open Review recording. Inspect the timeline and the independent pixel audit.
 3. Choose Start linked retry and select the Clean transfer clip. Confirm again. Check the parent link. An eligible take still needs a reviewer. Test clips stay out of the accepted index even if approved.
-4. Try a live correction such as “हरा नहीं, लाल ब्लॉक सुनहरे डिब्बे में रखो।” Check the resulting task, listen to a cue, and try an ambiguous instruction. Speech recording is limited to 11 seconds. Do not move until the task is confirmed.
-5. Go to **Validation**. Filter the controlled benchmark by condition and download the raw results. Use the separate physical test bench for an operator trial.
+4. Choose **Camera bump** in Capture with the red-to-blue command. Motion alone should pass. In Review, select **Mat alignment → Peak** and drag the comparison divider across the bin edges. A sustained 12 px shift should block approval. This synthetic clip simulates a camera shift.
+5. Try a live correction such as “हरा नहीं, लाल ब्लॉक सुनहरे डिब्बे में रखो।” Check the resulting task, listen to a cue, and try an ambiguous instruction. Speech recording is limited to 11 seconds. Do not move until the task is confirmed.
+6. Go to **Validation**. Filter the controlled benchmark by condition and download the raw results. Use the separate physical test bench for an operator trial.
 
 ## Physical setup
 
@@ -46,12 +47,15 @@ Begin with both blocks on the crosses. Hold still for one second. Move only the 
 ```sh
 npm run check
 npm run bench
+npm run bench:registration
 npm run build
 ```
 
-`npm run bench` renders 192 deterministic trials from six scene types, four object/zone pairings and eight imaging or timing conditions, then runs the same detector and reducer. The generator provides pixels, never target coordinates, to the detector. Raw outcomes live in [public/bench.json](public/bench.json). Rebuild to serve changed results. Optional `npm run clips` regenerates the two sample MP4 files with FFmpeg and libx264. Tests and benchmark generation require no credentials or physical devices.
+`npm run bench` renders 192 deterministic trials from six scene types, four object/zone pairings and eight imaging or timing conditions, then runs the same detector and reducer. The generator provides pixels, never target coordinates, to the detector. Raw outcomes live in [public/bench.json](public/bench.json). Rebuild to serve changed results. Optional `npm run clips` regenerates the three sample MP4 files with FFmpeg and libx264. Tests and benchmark generation require no credentials or physical devices.
 
 The current controlled run had 192 exact verdicts, including 0 false approvals among 128 non-ready cases. The requested-object final-frame rule passed 96 of those 128. The simulation and detector share geometry and the shapes are simple. These counts say nothing about error rates on a real collection floor. Physical validation is pending.
+
+The separate [alignment benchmark](public/registration.json) uses 52 controlled JPEG sequences rendered from the printable mat. Color tracking alone marked all 12 sustained-shift trials ready. The independent grayscale check held all 12 and held none of 20 stable controls. Four one-frame jumps required inspection and 16 ambiguous scenes produced no reliable alignment decision. See [registration method and limits](docs/forensics.md#background-registration) before interpreting the numbers.
 
 ## Deployment boundary
 

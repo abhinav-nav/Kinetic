@@ -62,8 +62,8 @@ test('warnings for an extreme background are advisory, not automatic exclusions'
 test('renamed compressed examples still have simulated provenance',async()=>{
  const buffer=(clip:string)=>readFileSync('src/clips/'+clip+'.mp4')
  const url=(clip:string)=>'data:video/mp4;base64,'+buffer(clip).toString('base64')
- const refs={clean:url('clean'),detour:url('detour')}
- for(const name of ['clean','detour'])assert.equal(await recognizeClip(new Blob([buffer(name)]),refs),name)
+ const refs={clean:url('clean'),detour:url('detour'),bump:url('bump')}
+ for(const name of ['clean','detour','bump'])assert.equal(await recognizeClip(new Blob([buffer(name)]),refs),name)
  const changed=buffer('clean');changed[1234]^=1
  assert.equal(await recognizeClip(new Blob([changed]),refs),null)
 })

@@ -35,3 +35,16 @@
 .ka-probe span{font-weight:400}
 @media(max-width:900px){.ka .ka-summary{grid-template-columns:repeat(2,1fr)}.ka-inspect{gap:18px}}
 @media(max-width:740px){.ka{padding:16px}.ka-inspect{grid-template-columns:1fr}.ka .ka-summary{gap:14px;padding:11px}.ka-summary b{font-size:15px}.ka .ka-findings button{font-size:13px}.ka-inspect .row{align-items:flex-start}.ka h2{font-size:22px}}
+.ka-frame .ka-divider{position:absolute;inset-block:0;width:2px;box-shadow:0 0 5px #132523;background:white;transform:translateX(-1px)}
+.ka-frame .ka-initial,.ka-frame .ka-current{position:absolute;top:8px;left:8px;color:white;background:#122b2dc9;padding:4px 7px;border-radius:5px;font-size:11px}
+.ka-frame .ka-current{left:auto;right:8px}
+.ka-motion{padding:14px;border-radius:10px;background:#f3f6f3;font-size:13px}
+.ka-motion strong{color:#116254}
+.ka-motion.shift strong,.ka-motion.unknown strong,.ka-motion.transient strong{color:#a44118}
+.ka-motion p{color:#516761;margin:8px 0 0;font-size:12px}
+.ka-motion button{color:#095a50;text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.ka-graph{height:44px;display:flex;align-items:end;gap:1px;margin:12px 0}
+.ka-graph i{display:block;flex:1;min-width:0;background:#478e7a}
+.ka-graph i.blank{background:#d8dfdf}
+.ka-graph i.shift{background:#c15025}
+.ka-graph i.selected{outline:2px solid #10282c}

@@ -3,10 +3,12 @@
 import type { Take } from './archive.ts'
 import { blocks, evaluate, policy, tracker, type Box, type Pixels, type Result, type Sample } from './engine.ts'
 import { draw } from './scene.ts'
+import {registerBackground,summarizeRegistration,shiftThresholdPx,type Registration,type RegistrationSummary} from './registration.ts'
 import type { Block, Task } from './domain.ts'
 
 export type AuditLevel = 'consistent' | 'inspect' | 'discrepancy'
 export type AuditFrame = {
+  background: Registration | null
   sample: Sample
   match: Record<Block, 'aligned' | 'unseen' | 'conflict'>
   drift: Record<Block, number | null>
@@ -21,6 +23,7 @@ export type AuditProfile = {
 }
 export type AuditReport = {
   version: 'visual-audit-1'
+  registration: RegistrationSummary
   id: string
   source: Take['origin']
   level: AuditLevel
@@ -93,6 +96,7 @@ export async function auditPixels(take:AuditInput,read:FrameReader,opts:Options=
   if(!samples.length||samples.length>320)throw Error('Invalid number of observations.')
   const frames:AuditFrame[]=[],under:Sample[]=[],warm:Sample[]=[],drifts:number[]=[]
   let detect:ReturnType<typeof tracker>|undefined
+  let registration:ReturnType<typeof registerBackground>|undefined
   let previous:Uint8ClampedArray|null=null, dim:Pixels|undefined, cast:Pixels|undefined
   let repeatStart=0,repeatedMs=0,repeatAt=0,largestGapMs=0
   let conflicts=0,unobserved=0,firstConflict=-1,firstGap=-1,longestConflict=0,run=0
@@ -107,6 +111,7 @@ export async function auditPixels(take:AuditInput,read:FrameReader,opts:Options=
     if(width*height>1280*720||!width||!height||data.length!==4*width*height)throw Error('Unsupported frame dimensions.')
     if(!detect){
       detect=tracker(width,height)
+      registration=registerBackground(image)
       dim={width,height,data:new Uint8ClampedArray(data.length)}
       cast={width,height,data:new Uint8ClampedArray(data.length)}
     }
@@ -122,7 +127,8 @@ export async function auditPixels(take:AuditInput,read:FrameReader,opts:Options=
     if(t<=reference.at&&t>=reference.at-150&&elapsed>=policy.dwell)decisionRepeat=repeatStart
     previous??=new Uint8ClampedArray(data.length)
     previous.set(data)
-    const frame:AuditFrame={sample,match:{red:'aligned',green:'aligned'},drift:{red:null,green:null},support:{red:null,green:null},gap,duplicate}
+    const background=i===0?null:duplicate&&i>1?frames[i-1].background:registration!.measure(image)
+    const frame:AuditFrame={background,sample,match:{red:'aligned',green:'aligned'},drift:{red:null,green:null},support:{red:null,green:null},gap,duplicate}
     for(const k of blocks){
       const box=original[k]
       const support=box?colorSupport(image,k,box):null
@@ -156,6 +162,14 @@ export async function auditPixels(take:AuditInput,read:FrameReader,opts:Options=
   const abstained=profiles.filter(p=>p.result.status==='review').length
   const findings:AuditReport['findings']=[]
   function flag(severity:AuditLevel,at:number,reason:string){findings.push({severity,at,reason})}
+  const alignment=summarizeRegistration(registration!.landmarks,frames)
+  if(alignment.state==='shift'){
+    flag('discrepancy',alignment.onset!,'Background shifted by at least '+shiftThresholdPx+' px for '+alignment.durationMs+' ms at its longest. Secure the camera and mat, recalibrate and repeat.')
+  }else if(alignment.state==='transient'){
+    flag('inspect',alignment.onset!,'A short background shift reached '+alignment.peakPx+' px. Check the camera mount and mat alignment.')
+  }else if(alignment.state==='unknown'&&(take.origin==='camera'||take.origin==='video')){
+    flag('inspect',frames.find(f=>f.background&&!f.background.offset)?.sample.t??trace[0].t,'Too few reliable background matches. Inspect the mat and camera position manually.')
+  }
   if(replay.status!==reference.status)
     flag('discrepancy',Math.min(reference.at,replay.at),'Decoded frames change the recorded decision. Hold this take and inspect the source.')
   else if(Math.abs(replay.at-reference.at)>200)
@@ -179,7 +193,7 @@ export async function auditPixels(take:AuditInput,read:FrameReader,opts:Options=
   const level=findings[0]?.severity??'consistent'
   const when=findings[0]?.at??reference.at
   const focus=Math.max(0,frames.findLastIndex(f=>f.sample.t<=when))
-  return {version:'visual-audit-1',id:take.id,source:take.origin,level,reference,replay,profiles,frames,findings,conflicts,unobserved,repeatedMs,largestGapMs,stable,abstained,focus,
+  return {version:'visual-audit-1',registration:alignment,id:take.id,source:take.origin,level,reference,replay,profiles,frames,findings,conflicts,unobserved,repeatedMs,largestGapMs,stable,abstained,focus,
     drift95:drifts.length?drifts[Math.ceil(drifts.length*.95)-1]:null}
 }
 

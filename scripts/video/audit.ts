@@ -9,6 +9,7 @@ import {ImageData as NativeImageData} from '@napi-rs/canvas'
 import {z} from 'zod'
 import {calibrationSchema,rectify} from '../../src/calibration.ts'
 import {bins,homes,tracker,evaluate,policy,finalFrame,type Sample} from '../../src/engine.ts'
+import {registerBackground,summarizeRegistration,type Registration} from '../../src/registration.ts'
 
 if(typeof ImageData==='undefined'){
   Object.defineProperty(globalThis,'ImageData',{value:NativeImageData,configurable:true})
@@ -102,6 +103,8 @@ async function decode(file:string,format:string,clip:Clip){
   const child=spawn('ffmpeg',args,{env,stdio:['ignore','pipe','pipe'],timeout:30000,killSignal:'SIGKILL'})
   const track=tracker(width,height)
   const samples:Sample[]=[]
+  const offsets:(Registration|null)[]=[]
+  let reference:ReturnType<typeof registerBackground>|undefined
   const data=new Uint8ClampedArray(frameBytes)
   const digest=createHash('sha256')
   let cursor=0,times='',overflow=false
@@ -126,6 +129,8 @@ async function decode(file:string,format:string,clip:Clip){
           const image=clip.calibration?rectify(pixels,clip.calibration):pixels
           digest.update(image.data)
           samples.push(track(image,0))
+          if(!reference){reference=registerBackground(image);offsets.push(null)}
+          else offsets.push(reference.measure(image))
           cursor=0
         }
       }
@@ -147,7 +152,8 @@ async function decode(file:string,format:string,clip:Clip){
     if((i===0?s.t!==0:s.t<=samples[i-1].t)||s.t>clip.durationMs)throw new ClipError('Invalid media clock.')
   }
   digest.update(times)
-  return {samples,pixelTimelineSha256:digest.digest('hex')}
+  const registration=summarizeRegistration(reference!.landmarks,samples.map((sample,i)=>({sample,background:offsets[i]})))
+  return {samples,offsets,registration,pixelTimelineSha256:digest.digest('hex')}
 }
 
 async function inspect(root:string,clip:Clip,tracks:boolean){
@@ -156,7 +162,7 @@ async function inspect(root:string,clip:Clip,tracks:boolean){
   const format=/^\.(webm|mkv)$/i.test(extname(file))?'matroska':'mov'
   const input=await probe(file,format)
   if(input.durationMs!==null&&clip.startMs>=input.durationMs)throw new ClipError('Start is beyond the video.')
-  const {samples,pixelTimelineSha256}=await decode(file,format,clip)
+  const {samples,offsets,registration,pixelTimelineSha256}=await decode(file,format,clip)
   const last=samples[samples.length-1]
   if(clip.eventMs!==undefined&&clip.eventMs>last.t)throw new ClipError('Event label falls after the last sample.')
   const result=evaluate(samples,clip.task,true)
@@ -166,14 +172,14 @@ async function inspect(root:string,clip:Clip,tracks:boolean){
   const gaps=samples.slice(1).map((s,i)=>s.t-samples[i].t)
   return {
     id:clip.id,task:clip.task,expected:clip.expected??null,observed:result.status,reason:result.reason,
-    source:input,calibration:clip.calibration??null,pixelTimelineSha256,
+    source:input,calibration:clip.calibration??null,pixelTimelineSha256,registration,
     window:{startMs:clip.startMs,requestedMs:clip.durationMs,lastSampleMs:last.t,
       clipped:input.durationMs===null?null:input.durationMs>clip.startMs+clip.durationMs},
     timing:{onsetMs:result.onset,decisionMs,evidenceSpanMs:decisionMs-result.onset,eventMs:clip.eventMs??null,
       labelToDecisionMs:clip.expected===result.status&&clip.eventMs!==undefined?decisionMs-clip.eventMs:null},
     evidence:{frames:samples.length,maxGapMs:Math.max(0,...gaps),missingFrames:missing,
       samplesAfterDecision:samples.filter(s=>s.t>result.at).length,finalFramePass:finalFrame(last,clip.task)},
-    ...(tracks?{tracks:samples}:{})
+    ...(tracks?{tracks:samples,offsets}:{})
   }
 }
 
@@ -189,6 +195,8 @@ function summary(rows:(Success|Failure)[]){
   const hist=(records:(Success|Failure)[])=>Object.fromEntries([...labels,'error'].map(label=>[label,records.filter(r=>r.observed===label).length]))
   return {
     total:rows.length,completed:completed.length,errors:rows.length-completed.length,byVerdict:hist(rows),
+    alignmentHolds:completed.filter(r=>r.registration.state==='shift').length,
+    alignmentChecks:completed.filter(r=>['transient','unknown'].includes(r.registration.state)).length,
     labels:labelled.length?{
       supplied:labelled.length,scored:scored.length,exact,unsafe:unsafe.length,
       falseReady:unsafe.filter(r=>r.observed==='ready').length,

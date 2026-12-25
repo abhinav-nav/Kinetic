@@ -35,3 +35,29 @@ The thresholds are engineering defaults. They need validation against a real sta
 ## Reproduce
 
 From the project root run `npm ci` and `npx --no-install tsx --test tests/forensics.test.ts`. The suite uses deterministic rendered motion and an actual JPEG encode/decode cycle. It includes a clean trace paired with a detour image sequence, a shifted box, a repeated stream, omitted samples, ablation, invalid images and cancellation. No camera, key or external recordings are needed.
+
+## Background registration
+
+A moved camera or a slipping mat can invalidate the assumed landing zones even when every stored box is accurate. The **Mat alignment** check measures translations relative to the first archived frame. It uses no color labels, task, recorded boxes or later position updates as inputs. It operates in rectified image coordinates when calibration is active.
+
+1. Convert to grayscale at 320 × 180. The 640 × 360 capture format is averaged over 2 × 2 regions before matching. Choose up to 40 points on a spatial grid using the smaller eigenvalue of a local gradient matrix. Reject weak corners and patches with low contrast.
+2. Search ±10 working pixels on each axis with 11 × 11 zero-mean normalized cross-correlation patches. Keep peaks of at least 0.80. Discard ambiguous matches if another peak outside a two-pixel radius is within 0.07 of the best score.
+3. Find the strongest group of displacement votes within √2 working pixels of a candidate. Require four agreeing points, at least 60% of matches, at least three quadrants and a span of 28% of image width and 25% of height. Report the median per axis in 640 × 360 coordinates. Rightward and downward shifts are positive.
+4. Inspect the **Mat alignment** strip below the frame. A gray bar indicates an unmeasured comparison, including the reference. Orange indicates displacement of at least 8 px. Choose **Peak** to jump to the largest measured displacement. Sweep the divider across a bin corner to compare its location in the first and selected frames. The playback slider selects the comparison frame independently.
+
+| State | Evidence | Review action |
+|---|---|---|
+| Sustained shift | At least 8 px for at least 200 ms across consecutive measured frames, with no clock gap over 320 ms | Block approval. Secure both camera and mat, recalibrate and repeat. |
+| Brief shift | At least one observation reaches 8 px without meeting the hold rule | Inspect and document before approval. |
+| Inconclusive | No matches, coverage below 70% or an unmeasured run lasting at least 400 ms, with no shift detected | Inspect camera and file evidence manually. Include a note before approval. |
+| Stable | Sufficient coverage without a threshold crossing | Check the remaining evidence and motion decision. |
+
+The audit includes per-frame offsets, match counts and inliers. The review record saves a compact versioned summary. Existing approvals keep their historical audit fields. Import always resets the reviewer decision. Alignment never rewrites the motion verdict. These rules restrict eligibility even if the color detector and pixel replay agree.
+
+A translated image alone cannot distinguish camera movement, scene motion or mat slippage. Measurements are relative to frame one. The check cannot verify the initial calibration, estimate depth or correct arbitrary rotations, zoom, perspective changes, or large translations beyond ±20 source pixels per axis. Dominant moving surfaces and repeated patterns can mislead local correspondence. Missing evidence can yield an inconclusive check. Thresholds are pilot defaults.
+
+### Controlled alignment trials
+
+Run `npm run bench:registration` to regenerate [the alignment results](../public/registration.json). The harness renders the printable SVG at 640 × 360 with two colored blocks, computes the motion decision on those pixels, then JPEG-compresses and decodes 19 frames 100 ms apart for registration. Thirteen conditions each run on four tasks. They include a moving foreground patch, local glare, exposure ramps, small jitter, abrupt and gradual translations, periodic and blank backgrounds, out-of-range displacement and conflicting motion across two halves of the mat. The split case is an engineered disagreement between regions, not a physical parallax simulation.
+
+In this controlled run the estimator flagged 12 of 12 sustained translations, held none of 20 stable trials, identified four transient jumps and abstained on 16 ambiguous cases. The motion detector alone marked all 12 sustained translations ready. Four task variants share the same background per condition. These are synthetic regression checks on a known geometry. Real-world error rates need separate physical recordings. The additional H.264 test in `npm run test:video` checks the bundled Camera bump clip through FFmpeg.

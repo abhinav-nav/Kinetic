@@ -122,7 +122,7 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
  const blocked=!current||current.level==='discrepancy'||(current.level==='inspect'&&!note.trim())
  const review=async(verdict:Take['review'])=>{
   if(verdict==='accepted'&&blocked)return
-  const proof=current?{version:current.version,level:current.level,drift95:current.drift95,conflicts:current.conflicts,stable:current.stable,total:current.profiles.length}:undefined
+  const proof=current?{version:current.version,level:current.level,drift95:current.drift95,conflicts:current.conflicts,stable:current.stable,total:current.profiles.length,registration:current.registration}:undefined
   const r:Take={...(stored||makeTake(c)),audit:proof,review:verdict,note,reviewedAt:new Date().toISOString()}
   try{await save(r);if(alive.current)select(r)}catch{/* Keep the existing review and its note on a write conflict. */}
  }

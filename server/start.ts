@@ -1,7 +1,7 @@
 import {align} from './align.ts'
 import http from 'node:http'
 import {readFile} from 'node:fs/promises'
-import {extname} from 'node:path'
+import {staticAsset} from './static.ts'
 import {WebSocketServer} from 'ws'
 import {z} from 'zod'
 import {configured,usage,budget,listen,interpret,voice} from './sarvam.ts'
@@ -47,9 +47,9 @@ const server=http.createServer(async(req,res)=>{
     return json(200,await voice(task,status,lang))
    }
   }
-  if(req.method==='GET'&&/^\/(?:assets\/[\w.-]+|index\.html|bench\.json|mic\.js|(?:favicon|station)\.svg|bench\.(?:html|js))?$/.test(path)){
-   const file=path==='/'?'/index.html':path
-   const mime:Record<string,string>={'.mp4':'video/mp4','.css':'text/css','.js':'text/javascript','.html':'text/html','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2'}
+  const asset=staticAsset(path)
+  if(req.method==='GET'&&asset){
+   const {file,type}=asset
    const data=await readFile('dist'+file).catch(()=>null)
    if(data&&file.endsWith('.mp4')&&req.headers.range){
     const match=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range)
@@ -58,7 +58,7 @@ const server=http.createServer(async(req,res)=>{
     res.writeHead(206,{'Content-Type':'video/mp4','Accept-Ranges':'bytes','Content-Length':end-start+1,'Content-Range':'bytes '+start+'-'+end+'/'+data.length})
     return res.end(data.subarray(start,end+1))
    }
-   if(data){res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream'});return res.end(data)}
+   if(data){res.writeHead(200,{'Content-Type':type});return res.end(data)}
   }
   return json(404,{error:'Not found'})
  }catch(err){

@@ -4,13 +4,25 @@ import {download, type Take} from './archive.ts'
 import {time, titles} from './domain.ts'
 import {blocks, type Sample} from './engine.ts'
 import {auditTake, renderAuditFrame, type AuditReport} from './forensics.ts'
+import {shiftThresholdPx} from './registration.ts'
 import './audit.css'
 
 type Props = {take: Take, onReport?: (v: AuditReport | null) => void}
 const labels={consistent:'Trace reproduced',inspect:'Inspect evidence',discrepancy:'Evidence mismatch'}
 
-function Frame({take, report, index}:{take:Take,report:AuditReport,index:number}) {
+function Frame({take, report, index,split}:{take:Take,report:AuditReport,index:number,split:number|null}) {
   const el=useRef<HTMLCanvasElement>(null)
+  const ref=useRef<HTMLCanvasElement>(null)
+  const compare=split!==null
+  useEffect(()=>{
+    if(!compare)return
+    const canvas=document.createElement('canvas')
+    let active=true
+    renderAuditFrame(canvas.getContext('2d')!,take,0).then(()=>{
+      if(active)ref.current?.getContext('2d')?.drawImage(canvas,0,0,640,360)
+    }).catch(()=>{if(active)fail(true)})
+    return ()=>{active=false}
+  },[take,compare])
   const [failed,fail]=useState(false)
   useEffect(()=>{
     let stopped=false
@@ -36,7 +48,11 @@ function Frame({take, report, index}:{take:Take,report:AuditReport,index:number}
   }
   return <div className="ka-frame">
     <canvas width={640} height={360} ref={el} aria-label={'Evidence at '+time(take.samples[index].t)}/>
-    {failed?<span>Frame unavailable</span>:<svg viewBox="0 0 640 360" aria-hidden="true">
+    {failed?<span>Frame unavailable</span>:split!==null?<><canvas width={640} height={360} ref={ref}
+      aria-label="First frame" style={{clipPath:'inset(0 '+(100-split)+'% 0 0)'}}/>
+      <i className="ka-divider" style={{left:split+'%'}}/>
+      <span className="ka-initial">First frame</span><span className="ka-current">Selected</span>
+    </>:<svg viewBox="0 0 640 360" aria-hidden="true">
       {boxes(report.frames[index].sample,false)}{boxes(take.samples[index],true)}
     </svg>}
   </div>
@@ -44,7 +60,10 @@ function Frame({take, report, index}:{take:Take,report:AuditReport,index:number}
 
 function Findings({take, report}:{take:Take,report:AuditReport}){
   const [i,select]=useState(report.focus)
+  const [compare,toggle]=useState(false),[split,move]=useState(50)
   const f=report.frames[i]
+  const reg=report.registration,offset=f.background?.offset
+  const state={stable:'Stable',shift:'Sustained shift',transient:'Brief shift',unknown:'Inconclusive'}[reg.state]
   const jump=(t:number)=>select(Math.max(0,report.frames.findLastIndex(x=>x.sample.t<=t)))
   const changed=report.frames.map((v,index)=>blocks.some(k=>v.match[k]==='conflict')?index:-1).filter(n=>n>=0)
   function next(){select(changed.find(x=>x>i)??changed[0])}
@@ -62,8 +81,10 @@ function Findings({take, report}:{take:Take,report:AuditReport}){
     <div className="ka-inspect">
       <div className="ka-location">
         <div className="row"><h3>Compare outlines</h3><span className="mono">Frame {i+1} · {time(f.sample.t)}</span></div>
-        <Frame take={take} index={i} report={report}/>
-        <div className="ka-key"><span>━  Measured</span><span>┄  Recorded</span>
+        <Frame take={take} index={i} report={report} split={compare?split:null}/>
+        {compare&&<input aria-label="First frame comparison divider" type="range" value={split} min={0} max={100} onChange={e=>move(+e.target.value)}/>}
+        <div className="ka-key">{compare?<span>Slide to compare the mat edges</span>:<><span>━  Measured</span><span>┄  Recorded</span></>}
+          <button aria-pressed={compare} onClick={()=>toggle(!compare)}>{compare?'Show outlines':'Compare first frame'}</button>
           {changed.length>0&&<button onClick={next}>Next conflict →</button>}</div>
         <div className="ka-strip" title="Frame order, with red conflicts and orange gaps or visibility loss">
           {report.frames.map((x,n)=><i key={n} className={blocks.some(k=>x.match[k]==='conflict')?'mismatch':x.gap||!x.sample.red||!x.sample.green?'missing':''}/>)}
@@ -74,6 +95,17 @@ function Findings({take, report}:{take:Take,report:AuditReport}){
         <div className="ka-support">{blocks.map(k=><span key={k}>
           <b>{k==='red'?'Red':'Green'}</b> · {f.match[k]}{f.support[k]===null?'':' · '+Math.round(f.support[k]!*100)+'% color fill'}
         </span>)}</div>
+        <div className={'ka-motion '+reg.state}>
+          <div className="row"><h3>Mat alignment</h3><strong>{state}</strong></div>
+          <div className="ka-graph" aria-hidden="true">{report.frames.map((frame,n)=>{
+            const px=frame.background?.offset?.px
+            return <i key={n} className={(px===undefined?'blank':px>=shiftThresholdPx?'shift':'')+(n===i?' selected':'')}
+              style={{height:px===undefined?'100%':Math.min(100,6+px*4)+'%'}}/>
+          })}</div>
+          <div className="row"><span>{!i?'First frame':offset?'Δx '+offset.x+' · Δy '+offset.y+' px':'No reliable match'}</span>
+           {reg.peakAt!==null&&<button onClick={()=>{jump(reg.peakAt!);toggle(true)}}>Peak {reg.peakPx} px · {time(reg.peakAt)} ↗</button>}</div>
+          <p>{reg.measured} of {reg.comparisons} frames matched the first. {f.background&&<>{f.background.inliers} of {f.background.matches} matched points agree here. </>}Orange bars show shifts of 8 px or more. Gray means unmeasured.</p>
+        </div>
       </div>
       <div className="ka-probes">
         <h3>Decision sensitivity</h3>
@@ -88,7 +120,7 @@ function Findings({take, report}:{take:Take,report:AuditReport}){
         </button>
       </div>
     </div>
-    <p className="ka-text">This local check measures agreement with saved evidence. It cannot verify who recorded it, detect all edits or establish physical success. The report contains positions and timings, without image or audio files.</p>
+    <p className="ka-text">The background check compares grayscale landmarks in a 640 × 360 view. It measures image motion and cannot distinguish a moving mat from a moving camera. The audit records positions and timings, omits audio and images, and cannot establish physical success.</p>
   </>
 }
 

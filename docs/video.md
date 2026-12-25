@@ -77,3 +77,9 @@ The station tracks the first displayed video stream, center-cropped to 16∶9 an
 `summary.labels` is null for a completely unlabeled run. In a labeled run the confusion matrix has expected classes in rows and observed classes in columns, including a separate error column. The `scored` denominator excludes unreadable clips. Inspect `errors` before interpreting any ratio. Compare `falseReady` and `baselineFalseReady` using the same `unsafe` denominator. An operator should mark the ground truth before looking at model decisions.
 
 Visibility gaps, low frame rates, out-of-plane motion, camera movement and repeated colors can all defeat single-camera tracking. A shift after the first terminal decision is outside that decision’s scope. Keep the original media when you need to inspect the full recording.
+
+## Checking camera alignment
+
+Each completed clip includes a `registration` summary from the grayscale [background registration check](forensics.md#background-registration). With `--tracks`, `offsets` follows the same order as `tracks`. The initial reference has a null offset. Unresolved matches are distinct from measured zero displacement. The summary counts sustained shifts under `alignmentHolds` and brief or inconclusive cases under `alignmentChecks`.
+
+This measurement covers the entire selected window, including any material after a latched motion verdict. The browser usually stops shortly after that decision. The CLI decodes the input video directly, while Review checks the archived JPEGs. The measured frames and offsets can therefore differ. `observed` and `--strict` continue to evaluate the color and timing labels. A ready motion verdict alone is insufficient for release. Check registration separately and use the full visual audit before approval.

@@ -3,13 +3,20 @@ import {z} from 'zod'
 import {evaluate,policy,type Sample,type Result} from './engine.ts'
 import {type Command,type Task} from './domain.ts'
 import {scenarios,type Scene} from './scene.ts'
+import type {RegistrationSummary} from './registration.ts'
 export type Capture={calibration?:Calibration,clock?:{startUTC:string,sourceTime:number,width:number,height:number},command:Command&{task:Task},samples:Sample[],scene?:Scene,frames?:string[],parent?:string,origin:'fixture'|'camera'|'video'|'test'}
-export type Take=Capture&{audit?:{version:'visual-audit-1',level:'consistent'|'inspect'|'discrepancy',drift95:number|null,conflicts:number,stable:number,total:number},id:string,created:string,result:Result,review:'pending'|'accepted'|'excluded',note:string,reviewedAt?:string}
+export type Take=Capture&{audit?:{version:'visual-audit-1',level:'consistent'|'inspect'|'discrepancy',drift95:number|null,conflicts:number,stable:number,total:number,registration?:RegistrationSummary},id:string,created:string,result:Result,review:'pending'|'accepted'|'excluded',note:string,reviewedAt?:string}
 const box=z.object({x:z.number().min(0).max(1),y:z.number().min(0).max(1),w:z.number().positive().max(1),h:z.number().positive().max(1)})
 const id=z.string().uuid()
 const word=z.number().min(0).max(30).nullable()
+const count=z.number().int().nonnegative()
+const registration=z.object({
+ version:z.literal('translation-1'),state:z.enum(['stable','shift','transient','unknown']),
+ landmarks:count,measured:count,comparisons:count,peakPx:z.number().nonnegative().nullable(),
+ peakAt:count.nullable(),onset:count.nullable(),durationMs:count
+})
 const schema=z.strictObject({
- audit:z.object({version:z.literal('visual-audit-1'),level:z.enum(['consistent','inspect','discrepancy']),drift95:z.number().nonnegative().nullable(),conflicts:z.number().int().nonnegative(),stable:z.number().int().nonnegative(),total:z.number().int().nonnegative()}).optional(),
+ audit:z.object({version:z.literal('visual-audit-1'),level:z.enum(['consistent','inspect','discrepancy']),drift95:z.number().nonnegative().nullable(),conflicts:count,stable:count,total:count,registration:registration.optional()}).optional(),
  calibration:calibrationSchema.optional(),clock:z.object({startUTC:z.iso.datetime(),sourceTime:z.number().nonnegative(),width:z.number().int().positive(),height:z.number().int().positive()}).optional(),
  id,created:z.iso.datetime(),parent:id.optional(),origin:z.enum(['fixture','camera','video','test']),
  command:z.object({check:z.object({choice:z.enum(['supported','contradicted','unclear']),probabilities:z.object({supported:z.number().min(0).max(1),contradicted:z.number().min(0).max(1),unclear:z.number().min(0).max(1)}),ms:z.number().nonnegative()}).optional(),parseMs:z.number().nonnegative().optional(),text:z.string().max(240),task:z.object({object:z.enum(['red','green']),bin:z.enum(['blue','gold'])}),source:z.enum(['Sarvam','Local','Fixture']),gloss:z.string().max(1024).optional(),words:z.array(z.object({text:z.string().max(128),start:word,end:word})).max(150).optional(),evidence:z.array(z.string().max(240)).max(2).optional(),warning:z.string().max(256).optional()}),
@@ -27,6 +34,11 @@ export function validate(t:Take){
  const decision=evaluate(v.samples,v.command.task,true)
  if(JSON.stringify(decision)!==JSON.stringify(v.result))throw Error('Verdict does not replay')
  if(v.review==='accepted'&&(v.origin==='camera'||v.origin==='video')&&(!v.audit||v.audit.level==='discrepancy'||v.audit.level==='inspect'&&!v.note.trim()))throw Error('Visual verification required')
+ const movement=v.audit?.registration
+ if(v.review==='accepted'&&movement&&(v.origin==='camera'||v.origin==='video')){
+  if(movement.state==='shift'||movement.state!=='stable'&&!v.note.trim())throw Error('Background verification required')
+  if(movement.comparisons!==v.samples.length-1||movement.measured>movement.comparisons)throw Error('Invalid registration counts')
+ }
  if(v.review==='accepted'&&decision.status!=='ready')throw Error('Unverified take')
  if(v.review!=='pending'&&!v.reviewedAt)throw Error('Missing review date')
  return v

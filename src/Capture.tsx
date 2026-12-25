@@ -1,10 +1,11 @@
 import {SetupCheck} from './SetupCheck.tsx'
-import {createPreflight,canStartLive,recognizeClip,type Preflight} from './preflight.ts'
+import {createPreflight,canStartLive,recognizeClip,type Preflight,type Clip} from './preflight.ts'
 import {CheckTrace} from './Language.tsx'
 import {rectify,type Calibration} from './calibration.ts'
 import CalibrationPanel from './CalibrationPanel.tsx'
 import clean from './clips/clean.mp4'
 import detour from './clips/detour.mp4'
+import bump from './clips/bump.mp4'
 import React,{useRef,useState,useEffect} from 'react'
 import {ArrowRight,Camera,CircleStop,Mic,Upload,Square,ScanLine} from 'lucide-react'
 import {type Command,type Task,type Word,localCommand,titles,type Outcome,time} from './domain.ts'
@@ -13,6 +14,8 @@ import {type Take,download,pack,makeTake} from './archive.ts'
 import {startJournal,type Interruption} from './recovery.ts'
 import {Overlay,StatusPill,TaskLine,Speak} from './view.tsx'
 import {microphone,post} from './speech.ts'
+const clips={clean,detour,bump}
+const names={clean:'Clean transfer',detour:'Hidden detour',bump:'Camera bump'}
 function getFrame(v:HTMLVideoElement,ctx:CanvasRenderingContext2D,cal?:Calibration|null){
  const sw=Math.min(v.videoWidth,v.videoHeight*16/9),sh=sw*9/16
  ctx.drawImage(v,(v.videoWidth-sw)/2,(v.videoHeight-sh)/2,sw,sh,0,0,640,360)
@@ -27,7 +30,7 @@ export default function Live({enabled,parent,save,open}:Props){
  const video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null),url=useRef(''),rid=useRef(0)
  const [cal,calibrate]=useState<Calibration|null>(null),[editing,edit]=useState('')
  const preview=useRef<HTMLCanvasElement>(null)
- const [demo,demoClip]=useState<'clean'|'detour'>('detour')
+ const [demo,demoClip]=useState<Clip>('detour')
  const [check,inspect]=useState<Preflight|null>(null),[feedIssue,warn]=useState('')
  const [storeError,lost]=useState(false)
  const [noBackup,backupError]=useState(false)
@@ -101,12 +104,12 @@ export default function Live({enabled,parent,save,open}:Props){
    release();operation.current++;mic.current?.cancel()
   }
  },[])
- async function setup(f?:File,example?:'clean'|'detour'){
+ async function setup(f?:File,example?:Clip){
   release();calibrate(null);edit('');setMode(null);err('');setFile('');show([]);verdict(undefined);done(undefined)
   const gen=rid.current,el=video.current!
   try{
    if(f){
-    try{example=await recognizeClip(f,{clean,detour})??undefined}
+    try{example=await recognizeClip(f,clips)??undefined}
     catch{if(gen===rid.current)err('Unable to verify the sample source. Reload the station and retry.');return}
     if(gen!==rid.current)return
    }
@@ -114,8 +117,8 @@ export default function Live({enabled,parent,save,open}:Props){
    el.onerror=()=>{if(rid.current===gen)err('Could not read this video. Try MP4 or WebM.')}
    if(example){
     demoClip(example)
-    el.src=example==='clean'?clean:detour
-    setFile('Synthetic MP4 · '+(example==='clean'?'clean transfer':'hidden detour')+' · excluded from dataset')
+    el.src=clips[example]
+    setFile('Synthetic MP4 · '+names[example]+' · excluded from dataset')
    }else if(f){
     url.current=URL.createObjectURL(f);el.src=url.current;setFile(f.name)
    }else{
@@ -241,10 +244,11 @@ export default function Live({enabled,parent,save,open}:Props){
     {mode&&<button className="secondary" onClick={startCalibration}><ScanLine/>{cal?'Edit calibration':'Calibrate mat'}</button>}
     <label className="secondary"><Upload/> Choose video<input type="file" accept="video/*" onChange={e=>{const f=e.target.files?.[0];if(f)void setup(f);e.target.value=''}}/></label>
   </div>}
-  {!recording&&<div className="examples"><span>Test without a camera</span><button onClick={()=>setup(undefined,'detour')}>Hidden detour</button><button onClick={()=>setup(undefined,'clean')}>Clean transfer</button></div>}
+  {!recording&&<div className="examples"><span>Test without a camera</span>{(['detour','clean','bump'] as const).map(k=><button key={k} onClick={()=>setup(undefined,k)}>{names[k]}</button>)}</div>}
   {cal&&<p className="tiny">Planar correction active · calibrated evidence is saved in mat coordinates.</p>}
   {file&&<p>{file}</p>}
-  {mode==='test'&&<a className="sub" href={demo==='clean'?clean:detour} download={'kinetic-simulated-'+demo+'.mp4'}>Download synthetic clip ↓</a>}
+  {mode==='test'&&demo==='bump'&&<p className="tiny">Use red to blue. Open Review after capture to check whether the mat moved under the transfer.</p>}
+  {mode==='test'&&<a className="sub" href={clips[demo]} download={'kinetic-simulated-'+demo+'.mp4'}>Download synthetic clip ↓</a>}
   {result&&<p className="notice">{result.reason}</p>}
   <div className="row matlink"><h3>One move per take</h3><a href="/station.svg" download="Kinetic-mat-A4.svg">Download A4 mat ↗</a></div>
   <ol><li>Fix an overhead camera. Align a matte red block with R1 and a green one with G1, on a neutral background.</li><li>Place the blue and gold landing zones under the guides. Confirm the task at right. Keep both blocks still for one second after starting.</li><li>Move one block and keep it in the bin until the capture stops. Avoid covering either block. Capture ends at the first decision or after 12 seconds.</li></ol>

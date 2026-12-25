@@ -22,6 +22,28 @@ function Demo({scene,change,enabled,save,select,live}:{scene:Scene,change:(s:Sce
  return <Player key={scene} c={c} scene={scene} change={change} enabled={enabled} save={save} select={select} retry={()=>scene==='clean'?live():change('clean')}/>
 }
 type BenchRow={profile:string,scene:Scene,object:string,bin:string,expected:string,observed:string,baseline:boolean,reason:string}
+type AlignmentBench=typeof import('../public/registration.json')
+function RegistrationReport(){
+ const [data,load]=useState<AlignmentBench>(),[failed,fail]=useState(false)
+ useEffect(()=>{
+  fetch('/registration.json').then(r=>r.json()).then(load).catch(()=>fail(true))
+ },[])
+ if(!data)return failed?<p>Alignment results unavailable. Run npm run bench:registration and rebuild.</p>:null
+ const {rows,stats}=data
+ return <details className="language">
+  <summary>Camera movement · {stats.flagged}/{stats.sustained} sustained shifts flagged</summary>
+  <p>Across {stats.total} synthetic transfers, the color tracker marked {stats.motionReady} of {stats.sustained} sustained shifts ready. Grayscale registration held {stats.flagged} of those {stats.sustained} trials and held {stats.falseHolds} of {stats.stable} stable trials. {stats.matched}/{stats.total} alignment decisions matched the test labels, including inconclusive cases.</p>
+  <p>These tests render the printable mat and JPEG-compress 19 frames for each task and condition. They measure controlled translations. To see the review workflow, try Capture → Camera bump with red to blue.</p>
+  <div className="scroll"><table><thead><tr><th>Condition</th><th>Expected</th><th>Matched</th><th>Motion ready</th><th>Peak shift</th></tr></thead>
+   <tbody>{[...new Set(rows.map(r=>r.condition))].map(c=>{
+    const items=rows.filter(r=>r.condition===c),peaks=items.flatMap(r=>r.peakPx===null?[]:[r.peakPx])
+    return <tr key={c}><td>{c}</td><td>{cap(items[0].expected)}</td><td>{items.filter(r=>r.state===r.expected).length} / {items.length}</td>
+     <td>{items.filter(r=>r.motion==='ready').length} / {items.length}</td><td>{items[0].expected==='unknown'||!peaks.length?'Unresolved':Math.max(...peaks)+' px'}</td></tr>
+   })}</tbody>
+  </table></div>
+  <a href="/registration.json" download="kinetic-alignment-trials.json" className="secondary"><Download/> Download alignment trials</a>
+ </details>
+}
 function Bench({go}:{go:(s:Scene)=>void}){
  const [rows,set]=useState<BenchRow[]>([]),[filter,pick]=useState('All conditions'),[err,fail]=useState(false)
  useEffect(()=>{fetch('/bench.json').then(r=>r.json()).then(j=>set(j.rows)).catch(()=>fail(true))},[])
@@ -38,6 +60,7 @@ function Bench({go}:{go:(s:Scene)=>void}){
   return <tr key={scene}><td>{scenarios[scene]}</td><td>{g.length}</td><td>{cap(g[0]?.expected||'—')}</td><td>{g.filter(r=>r.expected===r.observed).length}/{g.length}</td><td>{g.filter(r=>r.baseline).length}</td><td><button onClick={()=>go(scene)}>Replay <ArrowRight/></button></td></tr>
  })}</tbody></table></div>
  <p>{good.filter(r=>r.observed==='ready').length} of {good.length} clean trials passed. The final-frame baseline checks only where the requested block ends. Simulations share the station geometry. Physical accuracy and latency remain unmeasured.</p></>}
+ <RegistrationReport/>
  <LanguageReport/>
  <div className="source"><a className="secondary" href="/bench.json" download="kinetic-benchmark.json"><Download/> Raw results</a><a className="primary" href="/bench.html" target="_blank" rel="noreferrer">Physical test bench <ArrowRight/></a></div></div>
 }

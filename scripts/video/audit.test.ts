@@ -44,6 +44,22 @@ test('H.264 built-in samples survive media decoding and preserve the hidden deto
   const rerun=await audit(manifest,true)
   assert.deepEqual(rerun,run)
 })
+test('H.264 camera displacement requires a hold even when color motion alone passes',async()=>{
+  await temporary(async dir=>{
+    const path=join(dir,'input.json')
+    await writeFile(path,JSON.stringify({version:1,clips:[{...clip,file:'../../../src/clips/bump.mp4'}]}))
+    const run=await audit(path,true)
+    const r=run.rows[0]
+    if(r.observed==='error')assert.fail(r.error)
+    assert.equal(r.observed,'ready')
+    assert.equal(r.registration.state,'shift')
+    assert.equal(r.registration.peakPx,12)
+    assert.equal(r.registration.onset,1167)
+    assert.equal(r.offsets?.length,r.tracks?.length)
+    assert.equal(r.offsets?.[0],null)
+    assert.equal(run.summary.alignmentHolds,1)
+  })
+})
 test('unlabeled observation windows do not enter accuracy calculations',async()=>{
   await temporary(async dir=>{
     const name=join(dir,'input.json')
