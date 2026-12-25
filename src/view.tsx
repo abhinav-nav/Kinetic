@@ -101,6 +101,8 @@ export function Compare({c,result}:{c:Capture,result:Result}){
  <div className="contrast"><div><small>FINAL FRAME ONLY</small><strong>{passes?'Pass':'Hold'}</strong><p>{passes?'The correct block ends inside the target.':'No confirmed target placement in the last frame.'}</p></div><ChevronsRight/><div><small>KINETIC · FULL TRACE</small><strong>{result.status==='ready'?'Ready':'Hold'}</strong><p>{result.reason}</p></div></div></div>
 }
 export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capture,stored?:Take,enabled:boolean,save:(t:Take)=>Promise<void>,change?:(s:Scene)=>void,scene?:Scene,retry:()=>void,select:(t:Take)=>void}){
+ const alive=useRef(true)
+ useEffect(()=>{alive.current=true;return ()=>{alive.current=false}},[])
  const outcome=useMemo(()=>evaluate(c.samples,c.command.task,true),[c])
  const dur=c.samples.at(-1)!.t
  const [t,seek]=useState(c.scene==='detour'?3000:Math.min(dur,outcome.at+200)),[play,setPlay]=useState(false),[hide,toggle]=useState(false)
@@ -122,7 +124,7 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
   if(verdict==='accepted'&&blocked)return
   const proof=current?{version:current.version,level:current.level,drift95:current.drift95,conflicts:current.conflicts,stable:current.stable,total:current.profiles.length}:undefined
   const r:Take={...(stored||makeTake(c)),audit:proof,review:verdict,note,reviewedAt:new Date().toISOString()}
-  await save(r);select(r)
+  try{await save(r);if(alive.current)select(r)}catch{/* Keep the existing review and its note on a write conflict. */}
  }
  return <>
  <div className="workgrid">
@@ -150,7 +152,7 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
    <Speak task={cmd.task} status={outcome.status as Outcome} enabled={enabled}/>
    <div className="actions">
    {!stored?<><button className="primary" onClick={retry}>{ok?'Record live take':'Try clean transfer'} <ArrowRight/></button>
-   <button className="secondary" onClick={async()=>{const r=makeTake(c);await save(r);select(r)}}><FileCheck2/> Save to review</button></>:<>
+   <button className="secondary" onClick={async()=>{const r=makeTake(c);try{await save(r);if(alive.current)select(r)}catch{/* Queue reports write failures. */}}}><FileCheck2/> Save to review</button></>:<>
     {stored.review==='pending'?<>
     <input placeholder="Reviewer note (optional)" aria-label="Reviewer note" value={note} maxLength={360} onChange={e=>write(e.target.value)}/>
     {ok&&blocked&&<p className="warning">{!current?'Waiting for the independent pixel check below.':current.level==='inspect'?'Inspect the flagged evidence below and add a reviewer note.':'Independent check disagrees. This take must stay out of the dataset.'}</p>}

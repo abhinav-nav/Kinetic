@@ -52,27 +52,6 @@ export function download(name:string,raw:string){
  const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}))
  const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)
 }
-function db(){
- return new Promise<IDBDatabase>((resolve,reject)=>{
-  const open=indexedDB.open('kinetic-station',1)
-  open.onupgradeneeded=()=>open.result.createObjectStore('takes',{keyPath:'id'})
-  open.onsuccess=()=>resolve(open.result)
-  open.onerror=()=>reject(Error('Local storage unavailable'))
- })
-}
-export async function transact(item?:Take|string):Promise<Take[]>{
- const connection=await db()
- return new Promise((resolve,reject)=>{
-  const tx=connection.transaction('takes',item?'readwrite':'readonly'),store=tx.objectStore('takes')
-  if(typeof item==='string')store.delete(item)
-  else if(item)store.put(validate(item))
-  const query=store.getAll()
-  tx.oncomplete=()=>{connection.close();resolve(query.result.sort((a:Take,b:Take)=>b.created.localeCompare(a.created)))}
-  tx.onabort=()=>{connection.close();reject(Error('Unable to save. Check available storage.'))}
- })
-}
-
-
 export function acceptedIndex(takes:Take[]){
  return takes.filter(t=>t.review==='accepted'&&(t.origin==='camera'||t.origin==='video')).map(t=>{
   const v=validate(t)

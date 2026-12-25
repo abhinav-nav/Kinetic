@@ -78,3 +78,13 @@ Capture checks the same center-cropped or rectified pixels used for recording. P
 For a file, the check covers the opening frame only. A file with a bad start can still be inspected. The motion engine decides whether it saw enough evidence. Luma is the estimated average brightness on a 0–255 scale. Bright or dark surfaces trigger hints only. One stable image cannot distinguish a paused physical scene from a frozen picture with an advancing clock. Reviewer remeasurement checks duplicate frames separately.
 
 Each built-in clip can be downloaded under Capture for offline use. Loading an identical copy through Choose video keeps it labeled as a simulation even when renamed. This byte comparison covers only the bundled clips. Edited copies, re-encoded simulations and other uploads require operator verification.
+
+## Local archive and queue memory
+
+The review list and analytics read a metadata store containing timestamps, task data, measurements, decisions and notes. The full JPEG evidence loads on demand for the selected take, recorder alignment or verification of an accepted export. The accepted index is assembled from individually validated records in one database snapshot. A missing or invalid accepted record stops the entire export. Queue memory still scales with the number of measurements. It no longer includes the media for every recording.
+
+Opening a version-one browser archive upgrades it atomically. A cursor builds metadata one record at a time without rewriting the original evidence. If the upgrade is blocked, close other station tabs and refresh. In Review, “encoded frames” is the size of stored data URL text, not the physical disk usage. The site storage estimate depends on the browser and includes other data for this origin.
+
+A review can replace only a pending decision with identical evidence. Stale decisions, duplicate imports and cyclic retry links are rejected. Use Refresh queue after simultaneous edits. Deleting a parent removes its frames, leaves the child in the queue, and marks the link as unavailable. Always export wanted evidence before deleting local data. The queue is local and does not back up a partially recorded take.
+
+Run `node_modules/.bin/tsx --test tests/storage.test.ts` to reproduce the transaction checks with an in-memory IndexedDB implementation. They include the archive upgrade, rollback, concurrent writers, delayed imports, bad evidence and a size comparison on artificial frame strings. This is a data-layer test, not a browser heap measurement.

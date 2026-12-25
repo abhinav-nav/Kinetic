@@ -1,3 +1,4 @@
+import {readTake} from './storage.ts'
 import React,{useEffect,useState} from 'react'
 import {download,pack,type Take} from './archive.ts'
 import {Evidence,shortId} from './view.tsx'
@@ -15,10 +16,11 @@ const defaults=sync.anchors.map(a=>[a.kinetic_ms+'',a.recorder_ms+''])
 export function Recorder({takes}:{takes:Take[]}){
  const [custom,mode]=useState(false),[id,choose]=useState(''),[csv,setCSV]=useState(''),[name,label]=useState(''),[ep,episode]=useState('7'),[rate,fps]=useState('40')
  const [rows,anchors]=useState(defaults),[consent,attest]=useState(false),[fault,drop]=useState(false)
+ const [full,loaded]=useState<Take>()
  const [data,report]=useState<Fit>(),[error,problem]=useState(''),[pending,request]=useState(false),[idx,seek]=useState(0)
  const eligible=takes.filter(t=>t.origin==='camera'||t.origin==='video')
  const selected=custom?eligible.find(t=>t.id===id):example
- function clear(){problem('');report(undefined);seek(0)}
+ function clear(){loaded(undefined);problem('');report(undefined);seek(0)}
  function switchMode(useOwn:boolean){
   clear();mode(useOwn);attest(false);drop(false)
   anchors(useOwn?[['',''],['',''],['','']]:defaults);episode(useOwn?'':'7');fps(useOwn?'':'40')
@@ -29,8 +31,9 @@ export function Recorder({takes}:{takes:Take[]}){
   try{
    const text=custom?csv:fault?source.split('\n').filter(line=>!line.startsWith('244,')).join('\n'):source
    const clock:Anchor[]=rows.map(([a,b])=>({kinetic_ms:+a,recorder_ms:+b}))
-   const {alignment}=await post<{alignment:Fit}>('align',{csv:text,evidence:custom?await pack(selected):file,episode:Number(ep),fps:Number(rate),simulation:!custom,consent:custom?consent:true,anchors:clock})
-   report(alignment);seek(alignment.pairs.findIndex(p=>p.kinetic_ms===alignment.window.decision_ms))
+   const evidence=custom?await readTake(selected.id):example
+   const {alignment}=await post<{alignment:Fit}>('align',{csv:text,evidence:custom?await pack(evidence):file,episode:Number(ep),fps:Number(rate),simulation:!custom,consent:custom?consent:true,anchors:clock})
+   loaded(evidence);report(alignment);seek(alignment.pairs.findIndex(p=>p.kinetic_ms===alignment.window.decision_ms))
   }catch(e){problem((e as Error).message)}finally{request(false)}
  }
  const rowsValid=ep!==''&&rate!==''&&+rate>0&&Number.isInteger(+ep)&&+ep>=0&&rows.every(row=>row.every(n=>n.trim()&&Number.isFinite(+n)))
@@ -57,10 +60,10 @@ export function Recorder({takes}:{takes:Take[]}){
  {data&&<button className="secondary" onClick={()=>download('episode-'+data.source.episode_index+'.alignment.json',JSON.stringify(data,null,2))}><Download/> Download sidecar</button>}</div>
  {error&&<div className="reject" role="alert"><ShieldAlert/><div><strong>Alignment held</strong><p>{error}. No frame mapping was accepted.</p></div></div>}
  </div>
- {data&&pair&&selected&&<div className="panel report">
+ {data&&pair&&selected&&full&&full.id===selected.id&&<div className="panel report">
  <div className="row"><h2>Episode {data.source.episode_index} · frames {data.window.first_frame_index}–{data.window.last_frame_index}</h2><span className="chip">{data.simulation?'Simulation':'Review only'} · {data.window.kind}</span></div>
  <div className="stats">{[['Paired frames',data.quality.matched+' / '+selected.samples.length],['Clock offset',+data.clock.offset_ms.toFixed(2)+' ms'],['Drift',data.clock.skew_ppm+' ppm'],['Max timing error',+data.quality.max_abs_delta_ms.toFixed(2)+' ms']].map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}</div>
- <div className="syncview"><Evidence c={selected} t={pair.kinetic_ms}/><div>
+ <div className="syncview"><Evidence c={full} t={pair.kinetic_ms}/><div>
  <small>PAIRED OBSERVATION</small><h3>Sample {idx} → frame {pair.frame_index}</h3>
  <dl>{[['Camera time',pair.kinetic_ms+' ms'],['Recorder time',pair.recorder_ms+' ms'],['Original index',pair.index],['Nearest-frame error',+pair.delta_ms.toFixed(3)+' ms']].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
  <button className="secondary" onClick={()=>seek(data.pairs.findIndex(p=>p.kinetic_ms===data.window.onset_ms))}>Jump to incident <ArrowRight/></button>
