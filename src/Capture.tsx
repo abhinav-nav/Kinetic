@@ -1,15 +1,30 @@
+import {CheckTrace} from './Language.tsx'
+import {rectify,type Calibration} from './calibration.ts'
+import CalibrationPanel from './CalibrationPanel.tsx'
 import clean from './clips/clean.mp4'
 import detour from './clips/detour.mp4'
 import React,{useRef,useState,useEffect} from 'react'
 import {ArrowRight,Camera,CircleStop,Mic,Upload,Square,ScanLine} from 'lucide-react'
 import {type Command,type Task,type Word,localCommand,titles,type Outcome,time} from './domain.ts'
 import {type Sample,tracker,evaluate,type Result} from './engine.ts'
-import {type Take,type Capture,makeTake} from './archive.ts'
+import {type Take,download,pack,makeTake} from './archive.ts'
 import {Overlay,StatusPill,TaskLine,Speak} from './view.tsx'
 import {microphone,post} from './speech.ts'
+function getFrame(v:HTMLVideoElement,ctx:CanvasRenderingContext2D,cal?:Calibration|null){
+ const sw=Math.min(v.videoWidth,v.videoHeight*16/9),sh=sw*9/16
+ ctx.drawImage(v,(v.videoWidth-sw)/2,(v.videoHeight-sh)/2,sw,sh,0,0,640,360)
+ const raw=ctx.getImageData(0,0,640,360)
+ if(!cal)return raw
+ const corrected=rectify(raw,cal)
+ ctx.putImageData(corrected,0,0)
+ return corrected
+}
 type Props={enabled:boolean,parent?:Take,save:(t:Take)=>Promise<void>,open:(t:Take)=>void}
 export default function Live({enabled,parent,save,open}:Props){
  const video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null),url=useRef(''),rid=useRef(0)
+ const [cal,calibrate]=useState<Calibration|null>(null),[editing,edit]=useState('')
+ const preview=useRef<HTMLCanvasElement>(null)
+ const [storeError,lost]=useState(false)
  const mic=useRef<ReturnType<typeof microphone>|null>(null)
  const [mode,setMode]=useState<'camera'|'video'|'test'|null>(null),[recording,record]=useState(false)
  const [text,type]=useState(parent?.command.text??'Move the red block into the blue bin.')
@@ -20,6 +35,20 @@ export default function Live({enabled,parent,save,open}:Props){
  const [speak,sound]=useState(false),[saving,savingNow]=useState(false)
  const raf=useRef(0),complete=useRef<()=>void>(()=>{}),operation=useRef(0)
  const audio=voice==='Connecting'||voice==='Listening'||voice==='Transcribing'
+ function startCalibration(){
+  const canvas=document.createElement('canvas')
+  canvas.width=640;canvas.height=360
+  if(!video.current||video.current.readyState<2){err('Wait for a camera frame.');return}
+  getFrame(video.current,canvas.getContext('2d')!)
+  edit(canvas.toDataURL('image/png'))
+ }
+ useEffect(()=>{
+  if(!cal||!mode||recording||!preview.current)return
+  const ctx=preview.current.getContext('2d',{willReadFrequently:true})!
+  const draw=()=>{const el=video.current;if(el&&el.readyState>=2)getFrame(el,ctx,cal)}
+  draw()
+  if(mode==='camera'){const id=setInterval(draw,100);return ()=>clearInterval(id)}
+ },[cal,mode,recording])
  function release(){
   rid.current++;cancelAnimationFrame(raf.current)
   stream.current?.getTracks().forEach(t=>t.stop());stream.current=null
@@ -29,7 +58,7 @@ export default function Live({enabled,parent,save,open}:Props){
  }
  useEffect(()=>()=>{release();operation.current++;mic.current?.cancel()},[])
  async function setup(f?:File,example?:'clean'|'detour'){
-  release();setMode(null);err('');setFile('');show([]);verdict(undefined);done(undefined)
+  release();calibrate(null);edit('');setMode(null);err('');setFile('');show([]);verdict(undefined);done(undefined)
   const gen=rid.current,el=video.current!
   try{
    el.onloadeddata=()=>{if(rid.current===gen)setMode(example?'test':f?'video':'camera')}
@@ -52,7 +81,7 @@ export default function Live({enabled,parent,save,open}:Props){
   try{
    const c=model?await post<Command>('task',{text:input}):localCommand(input)
    if(id!==operation.current)return
-   if(!c.task)err('Name one red or green block and one blue or gold bin. Then confirm again.')
+   if(!c.task)err(c.warning||'Name one red or green block and one blue or gold bin. Then confirm again.')
    set({...c,words})
   }catch(e){if(id===operation.current)err((e as Error).message+'. Retry or switch to local mode.')}
   finally{if(id===operation.current)doing(false)}
@@ -76,28 +105,34 @@ export default function Live({enabled,parent,save,open}:Props){
   }
   if(gen!==rid.current)return
   const origin=mode==='camera'?v.currentTime:0
+  const clock={startUTC:new Date().toISOString(),sourceTime:origin,width:v.videoWidth,height:v.videoHeight}
   const finish=async()=>{
    if(stopped||gen!==rid.current)return
    stopped=true;cancelAnimationFrame(raf.current);record(false)
    if(source!=='camera')v.pause()
    if(!data.length){err('No frame evidence. Start a fresh take.');return}
-   const take=makeTake({command,origin:source,frames,samples:data,parent:parent?.id})
+   const take=makeTake({command,calibration:cal??undefined,clock,origin:source,frames,samples:data,parent:parent?.id})
    verdict(take.result);done(take);savingNow(true)
    release();setMode(null)
-   try{await save(take)}catch{err('Storage failed. Keep this page open and export the take.')}finally{savingNow(false)}
+   try{await save(take)}catch{lost(true);err('Storage failed. Keep this page open and export the take.')}finally{savingNow(false)}
   }
   complete.current=()=>void finish()
   const tick=()=>{
    if(stopped||rid.current!==gen)return
    const t=Math.round((v.currentTime-origin)*1000)
-   if(v.readyState>=2&&t-previous>=75){
-    const sw=Math.min(v.videoWidth,v.videoHeight*16/9),sh=sw*9/16
-    context.drawImage(v,(v.videoWidth-sw)/2,(v.videoHeight-sh)/2,sw,sh,0,0,640,360)
-    const sample=detect(context.getImageData(0,0,640,360),t)
+   if(v.readyState>=2&&(v.videoWidth!==clock.width||v.videoHeight!==clock.height)){void finish();return}
+   if(v.readyState>=2&&t-previous>=75&&t<=15000){
+    const pixels=getFrame(v,context,cal)
+    if(cal)preview.current?.getContext('2d')?.putImageData(pixels,0,0)
+    const sample=detect(pixels,t)
     data.push(sample);frames.push(canvas.toDataURL('image/jpeg',.68));previous=t
     const state=evaluate(data,command.task)
     show([...data]);verdict(state)
-    if(!['running','waiting'].includes(state.status)){void finish();return}
+    // Retain a short settled tail so independent lower-rate observers
+    // can measure the same dwell. The original decision time stays immutable.
+    if(state.status==='ready'&&t-state.at<350){
+     if(v.ended){void finish();return}
+    }else if(!['running','waiting'].includes(state.status)){void finish();return}
    }
    if(v.ended||performance.now()-wall>15000){void finish();return}
    raf.current=requestAnimationFrame(tick)
@@ -110,24 +145,27 @@ export default function Live({enabled,parent,save,open}:Props){
   <div className="row head"><h3>{saved?'Decision frame':mode==='camera'?'Live camera':mode==='test'?'Synthetic clip':mode==='video'?'File preview':'Set up the station'}</h3>{result?<StatusPill status={result.status}/>:<small>16:9 · LOCAL</small>}</div>
   <div className={'image capture '+(!mode&&!saved?'blank':'')}>
    <video ref={video} muted playsInline preload="auto" hidden={!!saved||!mode}/>
+   {cal&&mode&&<canvas width="640" height="360" ref={preview}/>}
    {saved&&<img src={saved.frames?.at(-1)} alt="Last captured frame"/>}
    <Overlay guide path={samples} task={task} sample={samples.at(-1)} alert={result?.status==='block'}/>
    {recording&&<span className="rec"><b/>REC · {time(samples.at(-1)?.t||0)}</span>}
   </div>
   <div className="setup">
   {saved?<><h2>{titles[saved.result.status]}</h2><p>{saved.result.reason}</p>
-    <button disabled={saving} className="primary" onClick={()=>open(saved)}>Review recording <ArrowRight/></button>
+     {storeError?<button className="secondary" onClick={async()=>download(saved.id+'.kinetic.json',await pack(saved))}>Save recovery copy</button>:<button disabled={saving} className="primary" onClick={()=>open(saved)}>Review recording <ArrowRight/></button>}
     <Speak task={saved.command.task} status={saved.result.status as Outcome} enabled={enabled} auto={speak}/>
   </>:<>
   {!recording&&<div className="source">
-    <button className="secondary" onClick={()=>mode==='camera'?(release(),setMode(null)):setup()}><Camera/> {mode==='camera'?'Close camera':'Use camera'}</button>
+    <button className="secondary" onClick={()=>mode==='camera'?(release(),setMode(null),calibrate(null)):setup()}><Camera/> {mode==='camera'?'Close camera':'Use camera'}</button>
+    {mode&&<button className="secondary" onClick={startCalibration}><ScanLine/>{cal?'Edit calibration':'Calibrate mat'}</button>}
     <label className="secondary"><Upload/> Choose video<input type="file" accept="video/*" onChange={e=>{const f=e.target.files?.[0];if(f)void setup(f);e.target.value=''}}/></label>
   </div>}
   {!recording&&<div className="examples"><span>Test without a camera</span><button onClick={()=>setup(undefined,'detour')}>Hidden detour</button><button onClick={()=>setup(undefined,'clean')}>Clean transfer</button></div>}
+  {cal&&<p className="tiny">Planar correction active · calibrated evidence is saved in mat coordinates.</p>}
   {file&&<p>{file}</p>}
   {result&&<p className="notice">{result.reason}</p>}
-  <h3>One move per take</h3>
-  <ol><li>Fix an overhead camera. Align a matte red block with R1 and a green one with G1, on a neutral background.</li><li>Place the blue and gold landing zones under the guides. Confirm the task at right. Keep both blocks still for one second after starting.</li><li>Move one block and hold it in the bin for half a second. Avoid covering either block. Capture ends at the first decision or after 12 seconds.</li></ol>
+  <div className="row matlink"><h3>One move per take</h3><a href="/station.svg" download="Kinetic-mat-A4.svg">Download A4 mat ↗</a></div>
+  <ol><li>Fix an overhead camera. Align a matte red block with R1 and a green one with G1, on a neutral background.</li><li>Place the blue and gold landing zones under the guides. Confirm the task at right. Keep both blocks still for one second after starting.</li><li>Move one block and keep it in the bin until the capture stops. Avoid covering either block. Capture ends at the first decision or after 12 seconds.</li></ol>
   <p className="muted">Frames stay in this browser. Use consented footage. Video audio is ignored. Files are center-cropped to 16:9 and sampled in real time.</p>
   </>}
   </div>
@@ -139,15 +177,18 @@ export default function Live({enabled,parent,save,open}:Props){
   <textarea aria-label="Transfer instruction" value={text} maxLength={240} disabled={recording||busy||audio||!!saved} onChange={e=>{set(undefined);type(e.target.value);err('')}}/>
   {model&&<><button disabled={!!saved||recording||busy} className="secondary" onClick={dictate}>{audio?<Square/>:<Mic/>}{audio?voice==='Listening'?'Finish speaking':'Cancel':'Speak instruction'}</button>
   {voice&&<p role="status">{voice} {partial}</p>}
-  <p className="tiny">Saaras receives microphone audio. Sarvam 105B and Mayura receive the instruction text. Do not dictate personal details.</p></>}
+  <p className="tiny">Saaras receives microphone audio. Sarvam 105B, Prism and Mayura receive the instruction text. Do not dictate personal details.</p></>}
   {!cmd?.task&&!saved&&<button className="primary" onClick={()=>parse(text.trim())} disabled={!text.trim()||audio||busy}><ScanLine/> {busy?'Parsing…':'Check instruction'}</button>}
   {error&&<p role="alert" className="warning">{error}</p>}
   {cmd?.task&&<>
-    <TaskLine task={cmd.task}/>{cmd.gloss&&<p>{cmd.gloss}</p>}{cmd.warning&&<p className="warning">{cmd.warning}</p>}
+    <TaskLine task={cmd.task}/><CheckTrace cmd={cmd}/>{cmd.gloss&&<p>{cmd.gloss}</p>}{cmd.warning&&<p className="warning">{cmd.warning}</p>}
     <p className="muted">{cmd.source} · Check both colors before you start. Edit the instruction if incorrect.</p>
     {enabled&&<label className="check"><input type="checkbox" checked={speak} disabled={recording||!!saved} onChange={e=>sound(e.target.checked)}/> Speak result with Bulbul</label>}
-    {!saved&&(recording?<button className="primary stop" onClick={()=>complete.current()}><CircleStop/> End take</button>:<button className="primary" disabled={!mode} onClick={start}>Confirm &amp; start <ArrowRight/></button>)}
+    {cmd.check&&cmd.check.choice!=='supported'&&<p className="warning">The independent reading disagrees. Rephrase the movement before recording.</p>}
+    {!saved&&(recording?<button className="primary stop" onClick={()=>complete.current()}><CircleStop/> End take</button>:<button className="primary" disabled={!mode||!!editing||!!cmd.check&&cmd.check.choice!=='supported'} onClick={start}>Confirm &amp; start <ArrowRight/></button>)}
     {!mode&&!saved&&<p className="tiny">Choose a camera or video to continue.</p>}
   </>}
- </aside></div>
+ </aside>
+ {editing&&<CalibrationPanel frame={editing} initial={cal} onApply={c=>{calibrate(c);edit('')}} onCancel={()=>edit('')}/>}
+ </div>
 }

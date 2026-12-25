@@ -1,0 +1,22 @@
+.kt-cal{width:min(1070px,96vw);max-width:96vw;max-height:94dvh;padding:24px;border:none;border-radius:18px;color:var(--ink);box-shadow:0 16px 64px #01191b40;overscroll-behavior:contain}
+.kt-cal::backdrop{background:#072527a8}
+.kt-cal h2{margin-top:4px}
+.kt-cal>p{margin:9px 0 20px;color:var(--muted);font-size:14px}
+.kt-cal-layout{display:grid;grid-template-columns:1.75fr 1fr;gap:20px}
+.kt-cal-image,.kt-cal-preview{position:relative;aspect-ratio:16/9;width:100%;background:#132f31;border-radius:10px;overflow:hidden}
+.kt-cal-image{touch-action:none;user-select:none;cursor:crosshair}
+.kt-cal-image:focus-visible{outline:3px solid #399c8a;outline-offset:3px}
+.kt-cal-image img,.kt-cal-image svg,.kt-cal-preview canvas,.kt-cal-preview svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.kt-cal-preview{display:grid;place-items:center;color:#d2ebde;font:13px var(--mono);margin:12px 0 16px}
+.kt-cal-points{display:flex;flex-wrap:wrap;gap:5px;margin:14px 0 8px}
+.kt-cal-points button{flex:1;min-height:36px;border-radius:7px;background:#f0f3ef;font-size:12px;font-weight:550;gap:6px;white-space:nowrap;padding:5px}
+.kt-cal-points button[aria-pressed=true]{background:#dff3e6;color:#075646}
+.kt-cal-points span{font:11px var(--mono);background:#153734;color:white;border-radius:50%;width:18px;height:18px;line-height:18px}
+.kt-cal-readout{align-self:start;background:#f4f6f3;padding:16px;border-radius:12px;font-size:14px}
+.kt-cal-readout .row{margin:9px 0}
+.kt-cal-readout strong{font:600 13px var(--mono)}
+.kt-cal-readout .warning,.kt-cal-ok{margin-top:14px;padding:11px;border-radius:8px;font-size:13px}
+.kt-cal-ok{background:#e0f1df;color:#0d604b}
+.kt-cal-group,.kt-cal-footer{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.kt-cal-footer{margin-top:20px;border-top:1px solid var(--line);padding-top:16px;justify-content:space-between}
+@media(max-width:760px){.kt-cal{padding:16px}.kt-cal-layout{grid-template-columns:1fr}.kt-cal-points{display:grid;grid-template-columns:1fr 1fr}.kt-cal-footer{justify-content:center}.kt-cal-footer .primary,.kt-cal-footer .secondary{padding:9px 11px}.kt-cal-readout{padding:11px}.kt-cal-footer .kt-cal-group{justify-content:center}}

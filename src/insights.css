@@ -1,0 +1,32 @@
+.ki{padding:0 0 17px;margin:0 0 21px;border-bottom:1px solid var(--line)}
+.ki-head,.ki h3,.ki-related,.ki-filters,.ki .ki-visit{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ki-head,.ki .ki-visit{justify-content:space-between}
+.ki .ki-empty,.ki .ki-report p{font-size:13px;line-height:1.45;color:#526967;margin:9px 0 0}
+.ki-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:13px;background:#dde7df;border-radius:11px;overflow:hidden}
+.ki-strip>div,.ki-strip>button{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;text-align:left;gap:5px;padding:14px 17px;background:#f1f5ef;min-width:0}
+.ki-strip>button:hover{background:#e7f0e6}
+.ki-strip>button:focus-visible{outline-offset:-4px}
+.ki-strip small{font-size:10px;letter-spacing:.07em}
+.ki-strip b{font-size:23px;letter-spacing:-.045em;font-weight:650}
+.ki-strip span{font-size:12px;color:#536b68}
+.ki button.ki-toggle,.ki .ki-clear{font-size:13px;font-weight:620;color:#12654f;margin-top:12px}
+.ki .ki-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.ki .ki-clear{margin-top:0}
+.ki-grid{display:grid;grid-template-columns:minmax(190px,.8fr) minmax(240px,1.2fr);gap:24px;margin:18px 0}
+.ki .ki-filters{margin-top:15px}
+.ki-filters select{font-size:13px}
+.ki-grid h3{font-size:16px}
+.ki-chart>button{display:grid;grid-template-columns:1fr auto;text-align:left;gap:7px 8px;border-radius:8px;background:#f6f8f6;width:100%;padding:11px 12px;margin-top:9px;font-size:13px}
+.ki-chart>button:hover,.ki .ki-visit:hover,.ki-chart>button.chosen{background:#e5f2e8}
+.ki-chart em{margin-left:8px;padding:1px 5px;font-size:11px;color:#865018;background:#ffedcf}
+.ki-chart .ki-bar{grid-column:1/-1;border-radius:8px;background:#d9e3dc;height:5px;overflow:hidden}
+.ki-bar i{display:block;background:#33836e;height:100%}
+.ki-item{padding:8px 0;border-bottom:1px solid var(--line)}
+.ki .ki-visit{border-radius:8px;flex-wrap:nowrap;text-align:left;padding:8px;width:100%;font-size:13px}
+.ki-visit span span{color:#566c69;display:block;font-size:12px;margin-top:3px}
+.ki-related{padding:0 8px 5px;font-size:12px;color:#536b68}
+.ki-related button{font-weight:600;color:#0e604f;text-decoration:underline;text-underline-offset:3px}
+.ki-links .ki-clear{margin-top:12px}
+.ki .ki-report .ki-note{font-size:12px}
+@media(max-width:900px){.ki-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.ki-strip>div,.ki-strip>button{padding:12px}}
+@media(max-width:680px){.ki-grid{grid-template-columns:1fr}.ki-head .switch{max-width:100%;flex-wrap:wrap}.ki .ki-head .switch button{font-size:12px}.ki-strip small{letter-spacing:0}.ki-strip b{font-size:19px}.ki .ki-filters select{width:100%}}

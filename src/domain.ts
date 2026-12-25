@@ -2,7 +2,8 @@ export type Block = 'red'|'green'
 export type Bin = 'blue'|'gold'
 export type Task = {object:Block,bin:Bin}
 export type Word = {text:string,start:number|null,end:number|null}
-export type Command = {text:string,task:Task|null,source:'Sarvam'|'Local'|'Fixture',gloss?:string,words?:Word[],evidence?:string[],warning?:string}
+export type Check = {choice:'supported'|'contradicted'|'unclear',probabilities:Record<'supported'|'contradicted'|'unclear',number>,ms:number}
+export type Command = {check?:Check,parseMs?:number,text:string,task:Task|null,source:'Sarvam'|'Local'|'Fixture',gloss?:string,words?:Word[],evidence?:string[],warning?:string}
 export type Status = 'waiting'|'running'|'ready'|'block'|'bin'|'review'
 export type Outcome = Exclude<Status,'waiting'|'running'>
 export const titles:Record<Status,string>={waiting:'Checking start',running:'Tracking motion',ready:'Ready for review',block:'Wrong block moved',bin:'Wrong destination',review:'Needs review'}
@@ -22,8 +23,21 @@ export function mentioned(text:string){
 export function localCommand(text:string):Command{
  const ids=mentioned(text), object=ids.find((x):x is Block=>x==='red'||x==='green'),bin=ids.find((x):x is Bin=>x==='blue'||x==='gold')
  const ambiguous=/\b(not|no|never|don't|instead|or|except|without|avoid|then|and|nahi|mat)\b|नहीं|मत|या |और |फिर /iu.test(text)
- return {text,task:!ambiguous&&ids.length===2&&object&&bin?{object,bin}:null,source:'Local'}
+ return {text,task:!scopeIssue(text)&&!ambiguous&&ids.length===2&&object&&bin?{object,bin}:null,source:'Local'}
 }
 export const time=(ms:number)=>(ms/1000).toFixed(2)+'s'
 export const cap=(s:string)=>s[0].toUpperCase()+s.slice(1)
 
+
+// A language model can faithfully extract only the first clause of a longer
+// instruction. Require the entire utterance to fit the one-transfer protocol.
+export function scopeIssue(text:string):string|null{
+ const slots=mentioned(text)
+ const competing=(slots.includes('red')&&slots.includes('green'))||(slots.includes('blue')&&slots.includes('gold'))
+ const correction=/\b(?:not|instead|rather|nahi|nahin|sorry|i mean)\b|नहीं|नही|बल्कि/iu.test(text)
+ const sequence=/\b(?:and then|after that|followed by|next|secondly|phir|fir|uske baad)\b|फिर|उसके बाद|इसके बाद/iu.test(text)
+ const list=/\b(?:and|or|both|also|aur|ya)\b|और|दोनों|(?:^|\s)या(?:\s|$)/iu.test(text)
+ if(sequence||competing&&(list||!correction))return 'Use one transfer per take. Record each move separately.'
+ if(/\b(?:do not|don.t|never|avoid|mat)\s+(?:move|put|place|pick|rakh|rakho|dalo|uthao)\b|मत\s+(?:रख|उठा|डाल)/iu.test(text))return 'A negative instruction cannot start a transfer. State the intended move.'
+ return null
+}

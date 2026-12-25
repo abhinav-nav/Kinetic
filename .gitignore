@@ -9,3 +9,7 @@ dist/
 captures/
 *.kinetic.json
 .runtime/
+
+__pycache__/
+*.pyc
+*.alignment.json

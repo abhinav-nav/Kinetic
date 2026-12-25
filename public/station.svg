@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 297 210" width="297mm" height="210mm">
+<title>Kinetic 01 • print landscape on A4 at actual size</title>
+<rect width="297" height="210" fill="white"/>
+<g font-family="Arial,sans-serif" fill="#10282c">
+<g stroke="#10282c" stroke-width="1.3"><path d="M13 17l3 -6m0 6 3 -6m0 6 3 -6"/></g>
+<text x="25" y="17" font-size="7" font-weight="bold">Kinetic</text>
+<text x="283" y="16.5" font-size="3.7" text-anchor="end">STATION 01   /   SINGLE TRANSFER   /   272 × 153 mm</text>
+<g transform="translate(12.5,28.5)">
+<rect width="272" height="153" fill="#fafaf8" stroke="#596966" stroke-width=".3"/>
+<g fill="none" stroke="#10282c" stroke-width="1.6"><path d="M0 10V0H10 M262 0H272V10 M272 143V153H262 M10 153H0V143"/></g>
+<g text-anchor="middle" font-weight="bold">
+<text x="55.49" y="23" font-size="3.8">R1  /  RED</text>
+<text x="55.49" y="90" font-size="3.8">G1  /  GREEN</text>
+<g stroke="#435956" stroke-dasharray="2 1" stroke-width=".45" fill="none"><rect x="38.896" y="28.305" width="33.184" height="30.6" rx="2"/><rect x="38.896" y="95.013" width="33.184" height="30.6" rx="2"/></g>
+<path d="M52.49 43.6h6m-3 -3v6m-3 63.71h6m-3 -3v6" fill="none" stroke="#859491" stroke-width=".5"/>
+<g fill="none" stroke="#81928e" stroke-width=".5"><path d="M101 76.5h44m-4 -4 4 4 -4 4"/></g>
+<rect x="173.4" y="14.9175" width="72.08" height="54.315" rx="3" fill="#bad5fa" stroke="#285fa4" stroke-width=".5"/>
+<rect x="173.4" y="85.9095" width="72.08" height="54.315" rx="3" fill="#fae3a1" stroke="#a4730b" stroke-width=".5"/>
+<text x="209.44" y="44.075" font-size="5" fill="#214a86">A  /  BLUE</text>
+<text x="209.44" y="115.07" font-size="5" fill="#64440d">B  /  GOLD</text>
+</g></g>
+<text x="12.5" y="191" font-size="3.65" font-weight="bold">Place matte red and green pieces (20–26 mm) on the crosses. Mark the four inside corners of the mat clockwise from top left.</text>
+<text x="12.5" y="198" font-size="3.65">Keep the sheet flat. Pin it down, use diffuse light and keep the full rectangle in view. Print A4 landscape at 100% scale.</text>
+</g></svg>

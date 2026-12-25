@@ -1,0 +1,206 @@
+{
+  "date": "2026-12-25T21:56:40.839Z",
+  "rows": [
+    {
+      "text": "Move the red block to blue.",
+      "expected": {
+        "object": "red",
+        "bin": "blue"
+      },
+      "local": {
+        "object": "red",
+        "bin": "blue"
+      },
+      "model": {
+        "object": "red",
+        "bin": "blue"
+      },
+      "check": "supported",
+      "parseMs": 327,
+      "checkMs": 81,
+      "glossShown": true,
+      "failure": false
+    },
+    {
+      "text": "Put green in gold.",
+      "expected": {
+        "object": "green",
+        "bin": "gold"
+      },
+      "local": {
+        "object": "green",
+        "bin": "gold"
+      },
+      "model": {
+        "object": "green",
+        "bin": "gold"
+      },
+      "check": "supported",
+      "parseMs": 171,
+      "checkMs": 91,
+      "glossShown": false,
+      "failure": false
+    },
+    {
+      "text": "लाल ब्लॉक नीले डिब्बे में रखो।",
+      "expected": {
+        "object": "red",
+        "bin": "blue"
+      },
+      "local": {
+        "object": "red",
+        "bin": "blue"
+      },
+      "model": {
+        "object": "red",
+        "bin": "blue"
+      },
+      "check": "supported",
+      "parseMs": 253,
+      "checkMs": 90,
+      "glossShown": true,
+      "failure": false
+    },
+    {
+      "text": "हरा ब्लॉक सुनहरे डिब्बे में रखो।",
+      "expected": {
+        "object": "green",
+        "bin": "gold"
+      },
+      "local": {
+        "object": "green",
+        "bin": "gold"
+      },
+      "model": {
+        "object": "green",
+        "bin": "gold"
+      },
+      "check": "supported",
+      "parseMs": 231,
+      "checkMs": 85,
+      "glossShown": true,
+      "failure": false
+    },
+    {
+      "text": "Lal block neele dibbe mein rakho.",
+      "expected": {
+        "object": "red",
+        "bin": "blue"
+      },
+      "local": {
+        "object": "red",
+        "bin": "blue"
+      },
+      "model": {
+        "object": "red",
+        "bin": "blue"
+      },
+      "check": "supported",
+      "parseMs": 164,
+      "checkMs": 84,
+      "glossShown": true,
+      "failure": false
+    },
+    {
+      "text": "Green वाला gold bin में डालो।",
+      "expected": {
+        "object": "green",
+        "bin": "gold"
+      },
+      "local": {
+        "object": "green",
+        "bin": "gold"
+      },
+      "model": {
+        "object": "green",
+        "bin": "gold"
+      },
+      "check": "supported",
+      "parseMs": 160,
+      "checkMs": 94,
+      "glossShown": true,
+      "failure": false
+    },
+    {
+      "text": "Green नहीं, red को blue में डालो।",
+      "expected": {
+        "object": "red",
+        "bin": "blue"
+      },
+      "local": null,
+      "model": {
+        "object": "red",
+        "bin": "blue"
+      },
+      "check": "supported",
+      "parseMs": 164,
+      "checkMs": 76,
+      "glossShown": false,
+      "failure": false
+    },
+    {
+      "text": "Red नहीं, green को gold में रखो।",
+      "expected": {
+        "object": "green",
+        "bin": "gold"
+      },
+      "local": null,
+      "model": {
+        "object": "green",
+        "bin": "gold"
+      },
+      "check": "supported",
+      "parseMs": 153,
+      "checkMs": 77,
+      "glossShown": false,
+      "failure": false
+    },
+    {
+      "text": "Move that one over there.",
+      "expected": null,
+      "local": null,
+      "model": null,
+      "check": null,
+      "parseMs": 167,
+      "checkMs": null,
+      "glossShown": false,
+      "failure": false
+    },
+    {
+      "text": "लाल ब्लॉक उठाओ।",
+      "expected": null,
+      "local": null,
+      "model": null,
+      "check": null,
+      "parseMs": 159,
+      "checkMs": null,
+      "glossShown": false,
+      "failure": false
+    },
+    {
+      "text": "Do not move the red block into blue.",
+      "expected": null,
+      "local": null,
+      "model": null,
+      "check": null,
+      "parseMs": 163,
+      "checkMs": null,
+      "glossShown": false,
+      "failure": false
+    },
+    {
+      "text": "Put red in blue and then green in gold.",
+      "expected": null,
+      "local": null,
+      "model": {
+        "object": "red",
+        "bin": "blue"
+      },
+      "check": "supported",
+      "parseMs": 145,
+      "checkMs": 83,
+      "glossShown": false,
+      "failure": false
+    }
+  ]
+}

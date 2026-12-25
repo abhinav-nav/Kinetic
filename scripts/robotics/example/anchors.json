@@ -1,0 +1,22 @@
+{
+  "take_id": "10000000-0000-4000-8000-000000000007",
+  "take_sha256": "00e7938264599c8848c60e3e2ecdc5ccc174ef6cd7b2633d3c7afa1025efd993",
+  "episode_index": 7,
+  "shard_sha256": "1951727bbcb8094379568a8036d4072f16159add31000030be44b3424ceba929",
+  "index_clock_sha256": "117aa5c09b472dc198024b98fb5f69b50d23fa35148a9b3d36eb5e67eb3310fb",
+  "fps": 40,
+  "anchors": [
+    {
+      "kinetic_ms": 0,
+      "recorder_ms": 400
+    },
+    {
+      "kinetic_ms": 3000,
+      "recorder_ms": 3403.6
+    },
+    {
+      "kinetic_ms": 6000,
+      "recorder_ms": 6407.2
+    }
+  ]
+}

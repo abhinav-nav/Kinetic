@@ -1,10 +1,10 @@
+import {align} from './align.ts'
 import http from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {extname} from 'node:path'
 import {WebSocketServer} from 'ws'
 import {z} from 'zod'
-import {configured,usage,budget,listen,parse,gloss,voice} from './sarvam.ts'
-import {mentioned} from '../src/domain.ts'
+import {configured,usage,budget,listen,interpret,voice} from './sarvam.ts'
 const port=Number(process.env.PORT||4173)
 const validHost=(h?:string)=>h==='127.0.0.1:'+port||h==='localhost:'+port
 const same=(req:http.IncomingMessage)=>validHost(req.headers.host)&&req.headers.origin==='http://'+req.headers.host
@@ -28,19 +28,18 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==='POST'&&path.startsWith('/api/')){
    if(!same(req)||req.headers['content-type']!=='application/json')return json(403,{error:'Use the local application'})
    if(!allow())return json(429,{error:'Station rate limit'})
-   let raw=''
-   for await(const chunk of req){raw+=chunk;if(raw.length>4096)return json(413,{error:'Input too long'})}
-   const body=JSON.parse(raw)
+   const max=path==='/api/align'?38*1024*1024:4096
+   let size=0
+   const chunks:Buffer[]=[]
+   for await(const chunk of req){size+=chunk.length;if(size>max)return json(413,{error:'Input too long'});chunks.push(chunk)}
+   const body=JSON.parse(Buffer.concat(chunks).toString('utf8'))
+   if(path==='/api/align'){
+    const report=await align(body)
+    return json(report.error?422:200,report)
+   }
    if(path==='/api/task'){
     const {text}=Input.parse(body)
-    const command=await parse(text)
-    if(command.task){
-     try{
-      const translated=await gloss(text), ids=mentioned(translated)
-      if(ids.length===2&&ids.includes(command.task.object)&&ids.includes(command.task.bin))command.gloss=translated
-      else command.warning='Translation uncertain. Verify the original command.'
-     }catch{command.warning='Translation unavailable. Check the original.'}
-    }
+    const command=await interpret(text)
     return json(200,command)
    }
    if(path==='/api/voice'){
@@ -48,7 +47,7 @@ const server=http.createServer(async(req,res)=>{
     return json(200,await voice(task,status,lang))
    }
   }
-  if(req.method==='GET'&&/^\/(?:assets\/[\w.-]+|index\.html|bench\.json|mic\.js|favicon\.svg|bench\.(?:html|js))?$/.test(path)){
+  if(req.method==='GET'&&/^\/(?:assets\/[\w.-]+|index\.html|bench\.json|mic\.js|(?:favicon|station)\.svg|bench\.(?:html|js))?$/.test(path)){
    const file=path==='/'?'/index.html':path
    const mime:Record<string,string>={'.mp4':'video/mp4','.css':'text/css','.js':'text/javascript','.html':'text/html','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2'}
    const data=await readFile('dist'+file).catch(()=>null)

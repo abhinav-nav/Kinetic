@@ -1,0 +1,72 @@
+# Kinetic
+
+Capture-time quality checks for narrated tabletop demonstrations. Kinetic compares a confirmed instruction against a full sequence of overhead camera measurements. It holds failed takes, links retries and lets a reviewer inspect saved pixels before accepting evidence.
+
+## Open the station
+
+Use Node 22.13 or newer and npm. Tested on Node 26.7 with a Chromium-based browser. From this folder run
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+Open [the local station](http://127.0.0.1:4173). Keep the same host and port between sessions to retain access to browser storage. Server binds to loopback only. For a one-command build and start after install, use `npm run dev`.
+
+- **Offline path.** Replay works without a key. Under Capture choose Local rules and use a short command such as “Move the red block into the blue bin.” All frame processing and storage are in the browser.
+- **Speech path.** Put a Sarvam API key in a private `.env` next to `package.json` using `.env.example` as a guide, or set the process environment. Restart the server. Never put the key into browser code, screenshots or exports. The header shows configuration, not account validity.
+- **Data.** With Sarvam selected, instruction text and optional microphone audio go through the local gateway to Sarvam. Bulbul receives short corrective phrases. No video is sent to Sarvam. Evidence files can contain private images, notes and transcripts. Use consented footage, download needed records and delete local takes after use.
+
+## Three-minute walkthrough
+
+1. In **Replay**, inspect Hidden detour. Seek to six seconds. Red ends in blue, but green moved first. Jump back to the incident. Use the word buttons for a saved Saaras speech trace. The synthetic video and recorded speech trace have separate time origins.
+2. In **Capture**, load the compressed Hidden detour test clip. Check the default command and press Confirm & start. The video is sampled by the same capture path as a local file. Open Review recording. Inspect the timeline and the independent pixel audit.
+3. Choose Start linked retry and select the Clean transfer clip. Confirm again. Check the parent link. An eligible take still needs a reviewer. Test clips stay out of the accepted index even if approved.
+4. Try a live correction such as “हरा नहीं, लाल ब्लॉक सुनहरे डिब्बे में रखो।” Check the resulting task, listen to a cue, and try an ambiguous instruction. Speech recording is limited to 11 seconds. Do not move until the task is confirmed.
+5. Go to **Validation**. Filter the controlled benchmark by condition and download the raw results. Use the separate physical test bench for an operator trial.
+
+## Physical setup
+
+Print [the A4 station mat](public/station.svg) in landscape at actual size. Use matte red and green pieces roughly 20–26 mm wide. Fix a 16:9 camera above the station with diffuse lighting. Keep the full mat within the center crop. In Capture, choose the camera or a consented local video, calibrate the four mat corners clockwise from top left and confirm the rectified preview. Changing sources clears calibration.
+
+Begin with both blocks on the crosses. Hold still for one second. Move only the chosen object and keep it in its landing zone for half a second. A thin pusher or a side grip minimizes occlusion. The app observes a 2D displacement, not a physical grasp. The blue and gold areas are fixed geometric zones. It does not infer arbitrary bins. A significant gap or ambiguous movement triggers review. Each take ends at the first terminal outcome or a 12-second timeout. The detector cannot judge events after recording stops.
+
+## Engineering
+
+- `src/engine.ts` segments colored pixels, extracts connected components and estimates normalized footprints. A deterministic temporal rule checks visibility, displacement relative to the initial footprint, dwell and bin overlap. Policy constants, the decision frame and the onset are explicit.
+- `src/calibration.ts` maps a quadrilateral into station coordinates using a validated planar homography. Calibrated frames are the archived evidence. A 3D trajectory cannot be inferred from that transform.
+- `src/archive.ts` stores sampled JPEGs, media times in milliseconds, task provenance, decisions, notes and retry IDs in IndexedDB. An export is a versioned JSON evidence bundle with a SHA-256 checksum. Import validates and replays it, then resets review. Checksums detect corruption. They provide no sender authentication.
+- `src/forensics.ts` measures saved images again. The audit can disagree with the stored trace or request manual inspection. Full disagreement blocks approval. An inspection warning needs a note. Only approved camera or file takes enter the accepted index. That index references evidence, not robot actions.
+- `server/sarvam.ts` implements [Saaras v4](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/realtime-streaming) final word timing, [105B Conversations](https://docs.sarvam.ai/api/token-factory/chat-completions) structured task extraction with evidence checks, [Mayura](https://docs.sarvam.ai/api/api-guides-tutorials/models/mayura) review gloss and [Bulbul v4 Flash](https://docs.sarvam.ai/api-reference/text-to-speech/convert) spoken correction. Translations do not change task IDs. Unknown terms require operator clarification. The local fallback is a restricted color-slot parser.
+- Gateway limits include same-origin POST and WebSocket checks, input sizes, a rate limit, finite audio duration and an estimated eight-unit reservation ceiling persisted in `.runtime/usage.json`. Reservations include failed calls. They are a local safeguard, not an account balance. Review [actual billing](https://docs.sarvam.ai/api/getting-started/pricing) in Indus. This service is for one trusted workstation. Do not expose its port publicly.
+
+## Reproduction
+
+```sh
+npm run check
+npm run bench
+npm run build
+```
+
+`npm run bench` renders 192 deterministic trials from six scene types, four object/zone pairings and eight imaging or timing conditions, then runs the same detector and reducer. The generator provides pixels, never target coordinates, to the detector. Raw outcomes live in [public/bench.json](public/bench.json). Rebuild to serve changed results. Optional `npm run clips` regenerates the two sample MP4 files with FFmpeg and libx264. Tests and benchmark generation require no credentials or physical devices.
+
+The current controlled run had 192 exact verdicts, including 0 false approvals among 128 non-ready cases. The requested-object final-frame rule passed 96 of those 128. The simulation and detector share geometry and the shapes are simple. These counts say nothing about error rates on a real collection floor. Physical validation is pending.
+
+## Deployment boundary
+
+This is a single-station pilot. Storage is local, subject to browser quota, and can be cleared. There is no multi-user identity, remote durable store, signed evidence, continuous operator monitoring, or enterprise permission model. Avoid concurrent writers. A reviewer can verify agreement with the station policy. They cannot certify physics, robot safety or suitability for training from this alone.
+
+## Recorder integration
+
+The [alignment CLI](docs/robotics.md) reads a Kinetic export and a separate recorder clock. It fits a clock map from paired anchors, checks evidence integrity, and writes a QA sidecar with the original episode and frame identifiers. The source recording is left untouched. Use explicit consent for a real recording. Use the synthetic flag for the included example. Neither the browser nor the joiner generates robot control actions.
+
+See [station calibration](docs/calibration.md) for angle limits and [independent verification](docs/forensics.md) for image remeasurement and stress tests. A successful take keeps a short extra tail for sampling checks. Motion decisions stay latched at the first decisive frame.
+
+### Practical checks
+
+- **Recorder** runs the alignment engine in the local UI. Try the supplied example, then turn on the missing-frame switch. The intact clock join should pair 61 samples and highlight frames 112–120. A gap should produce no mapping. Your own CSV must contain only the ordered numeric columns shown in the UI, at most 2 MB. Use clock observations measured independently of the desired result. Local temporary copies are removed on completion. Python 3.10+ is required for this feature and the integration tests.
+- **Review** separates built-in simulations from camera and file takes. The insights panel shows repeat failures, recovery of a rejected task, and missing-object windows. Uploads are operator supplied. Kinetic cannot establish that an arbitrary uploaded video depicts a physical scene.
+- **Capture** sends proposed 105B language tasks to [Sarvam Prism](https://docs.sarvam.ai/api-reference/decisions/systemone) for a separate text check. Explicit disagreement asks for a rephrase. Service failures are visible. Scores are diagnostic and never determine motion. The stored text run matched 11 of 12 prompts, versus 10 of 12 for the restricted parser. Both models accepted the first clause of one two-transfer command. A new deterministic scope check blocks that construction, with regression tests. Inspect [the original run](public/language.json). To rerun with your own credits use `npm run bench:language -- --use-credits`, which updates the local report. Keep the earlier run for comparison.
+- **Batch video** runs with FFmpeg 6+ and ffprobe. Try `npm run audit:video -- scripts/video/example.json --strict` and `npm run test:video`. See [the manifest and scoring guide](docs/video.md). This path stays offline.
+- **Integration tests** run with `npm run test:robotics`. Optional Parquet tests use PyArrow as documented in the recorder guide. Run `npm run verify-release` after building to check tracked files and compiled assets for private paths and the configured token.

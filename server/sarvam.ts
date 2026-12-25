@@ -1,7 +1,7 @@
 import {existsSync, mkdirSync, readFileSync, writeFileSync, renameSync} from 'node:fs'
 import WebSocket from 'ws'
 import {z} from 'zod'
-import {cue,mentioned,type Task,type Command,type Outcome,type Word} from '../src/domain.ts'
+import {cue,mentioned,scopeIssue,type Task,type Command,type Outcome,type Word} from '../src/domain.ts'
 if(existsSync('.env')) process.loadEnvFile('.env')
 const key=process.env.SARVAM_API_KEY?.trim()
 export const configured=Boolean(key)
@@ -99,4 +99,35 @@ export function listen(send:(event:{type:string,text?:string,words?:Word[]})=>vo
   ended=true
   socket.send(JSON.stringify({event:'speech_end'}))
  }}
+}
+
+// A separate question about meaning. Only flags possible errors for the operator.
+export async function assess(text:string,task:Task){
+ const state=JSON.stringify({utterance:text,proposed:'Move the '+task.object+' block to the '+task.bin+' bin.'})
+ const start=performance.now()
+ const answer=await request('v2/systemone',{model:'sarvam-prism',state,questions:{
+  instruction:{type:'choice',instructions:'Compare the speaker’s final intended instruction to the proposed single transfer. Resolve an explicit correction in Hindi, English or code-mixed input. Gold and yellow mean the same bin. If no move is requested or the object or destination is missing, choose unclear.',
+  criteria:{supported:'The requested block and destination are clear and match the proposed transfer.',contradicted:'The speaker requests a different transfer or explicitly forbids the proposed transfer.',unclear:'The speaker does not request one complete move or leaves a choice ambiguous.'}}
+ }},.003)
+ const parsed=z.object({choice:z.enum(['supported','contradicted','unclear']),probabilities:z.object({supported:z.number().min(0).max(1),contradicted:z.number().min(0).max(1),unclear:z.number().min(0).max(1)})}).parse(answer.answers.instruction)
+ return {...parsed,ms:Math.round(performance.now()-start)}
+}
+
+export async function interpret(text:string):Promise<Command>{
+ const issue=scopeIssue(text)
+ if(issue)return {text,source:'Sarvam',task:null,warning:issue}
+ const started=performance.now()
+ const command=await parse(text)
+ command.parseMs=Math.round(performance.now()-started)
+ if(command.task){
+  const [translation,check]=await Promise.allSettled([gloss(text),assess(text,command.task)])
+  if(translation.status==='fulfilled'){
+   const ids=mentioned(translation.value)
+   if(ids.length===2&&ids.includes(command.task.object)&&ids.includes(command.task.bin))command.gloss=translation.value
+   else command.warning='Translation uncertain. Verify the original command.'
+  }else command.warning='Translation unavailable. Check the original.'
+  if(check.status==='fulfilled')command.check=check.value
+  else command.warning=[command.warning,'Independent check unavailable. Verify the task.'].filter(Boolean).join(' ')
+ }
+ return command
 }

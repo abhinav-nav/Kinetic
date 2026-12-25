@@ -1,3 +1,6 @@
+import {CheckTrace} from './Language.tsx'
+import {AuditPanel} from './AuditPanel.tsx'
+import type {AuditReport} from './forensics.ts'
 import React,{useEffect,useRef,useState,useMemo} from 'react'
 import {ArrowRight,AudioLines,Check,ChevronsRight,Clock3,Download,FileCheck2,Pause,Play,RotateCcw,ScanLine,TriangleAlert,Volume2,X} from 'lucide-react'
 import {type Capture,type Take,makeTake,download,pack} from './archive.ts'
@@ -101,6 +104,8 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
  const outcome=useMemo(()=>evaluate(c.samples,c.command.task,true),[c])
  const dur=c.samples.at(-1)!.t
  const [t,seek]=useState(c.scene==='detour'?3000:Math.min(dur,outcome.at+200)),[play,setPlay]=useState(false),[hide,toggle]=useState(false)
+ const [audit,report]=useState<AuditReport|null>(null)
+ const current=audit&&audit.id===stored?.id?audit:null
  const [note,write]=useState(''),[active,setActive]=useState(-1)
  const at=(v:number)=>{seek(v);setPlay(false)}
  useEffect(()=>{
@@ -112,8 +117,11 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
   return ()=>cancelAnimationFrame(frame)
  },[play,dur])
  const cmd=c.command,ok=outcome.status==='ready'
+ const blocked=!current||current.level==='discrepancy'||(current.level==='inspect'&&!note.trim())
  const review=async(verdict:Take['review'])=>{
-  const r:Take={...(stored||makeTake(c)),review:verdict,note,reviewedAt:new Date().toISOString()}
+  if(verdict==='accepted'&&blocked)return
+  const proof=current?{version:current.version,level:current.level,drift95:current.drift95,conflicts:current.conflicts,stable:current.stable,total:current.profiles.length}:undefined
+  const r:Take={...(stored||makeTake(c)),audit:proof,review:verdict,note,reviewedAt:new Date().toISOString()}
   await save(r);select(r)
  }
  return <>
@@ -135,7 +143,7 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
    {cmd.words?.length?<p className="muted smalltext">{active<0?'Select a word to inspect speech timing':cmd.words[active].start==null||cmd.words[active].end==null?'Word timing unavailable':'Speech clock · '+cmd.words[active].start+' – '+cmd.words[active].end+' s'}</p>:null}
    {cmd.gloss&&<p className="gloss">{cmd.gloss}</p>}
    {cmd.warning&&<p className="warning">{cmd.warning}</p>}
-   <TaskLine task={cmd.task}/>
+   <TaskLine task={cmd.task}/><CheckTrace cmd={cmd}/>
    <div className={'verdict '+(ok?'positive':'')}><div className="row"><span>{ok?<Check/>:<TriangleAlert/>} {time(outcome.at)}</span><StatusPill status={outcome.status}/></div>
    <h2>{titles[outcome.status]}</h2><p>{outcome.reason}</p>
    <button onClick={()=>at(Math.max(0,outcome.onset-100))}>Inspect onset at {time(outcome.onset)} <ArrowRight size={15}/></button></div>
@@ -145,7 +153,8 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
    <button className="secondary" onClick={async()=>{const r=makeTake(c);await save(r);select(r)}}><FileCheck2/> Save to review</button></>:<>
     {stored.review==='pending'?<>
     <input placeholder="Reviewer note (optional)" aria-label="Reviewer note" value={note} maxLength={360} onChange={e=>write(e.target.value)}/>
-    {ok&&<button className="primary" onClick={()=>review('accepted')}><Check/> Approve take</button>}
+    {ok&&blocked&&<p className="warning">{!current?'Waiting for the independent pixel check below.':current.level==='inspect'?'Inspect the flagged evidence below and add a reviewer note.':'Independent check disagrees. This take must stay out of the dataset.'}</p>}
+    {ok&&<button disabled={blocked} className="primary" onClick={()=>review('accepted')}><Check/> Approve take</button>}
     <button className="secondary" onClick={()=>review('excluded')}><X/> Exclude from dataset</button>
     </>:<p className="reviewed">{cap(stored.review)} · {stored.note||'No note'}</p>}
     <button className={ok?'secondary':'primary'} onClick={retry}>Start linked retry <ArrowRight/></button>
@@ -154,6 +163,7 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
    </div>
   </aside>
  </div>
+ {stored&&<AuditPanel take={stored} onReport={report}/>}
  <Compare c={c} result={outcome}/>
  {c.scene&&<p className="footnote">Synthetic motion · Saved Saaras v4 transcript of Bulbul-generated speech · 105B Conversations task extraction · Mayura translation. Speech and motion have separate clocks.</p>}
  </>

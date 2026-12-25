@@ -73,3 +73,24 @@ test('held take cannot become accepted via the export format',()=>{
  assert.throws(()=>validate({...t,review:'accepted',reviewedAt:t.created}))
 })
 
+test('synthetic approval and MP4 tests stay out of the accepted index',async()=>{
+ const {acceptedIndex}=await import('../src/archive.ts')
+ const t=makeTake(c),review={review:'accepted' as const,reviewedAt:new Date().toISOString()}
+ const clip={...t,origin:'test' as const,scene:undefined,frames:t.samples.map(()=>'data:image/jpeg;base64,AAAA')}
+ assert.equal(acceptedIndex([{...t,...review},{...clip,...review}]).length,0)
+ const camera={...clip,origin:'camera' as const,...review}
+ assert.throws(()=>validate(camera))
+ const audit={version:'visual-audit-1' as const,level:'inspect' as const,stable:2,total:3,drift95:.03,conflicts:0}
+ assert.throws(()=>validate({...camera,audit}))
+ assert.throws(()=>validate({...camera,audit:{...audit,level:'discrepancy'},note:'Checked'}))
+ assert.equal(acceptedIndex([{...camera,audit,note:'Checked'}]).length,1)
+})
+test('multiple transfers never reach the parser, even when two models would agree',async()=>{
+ const {scopeIssue}=await import('../src/domain.ts')
+ const {interpret}=await import('../server/sarvam.ts')
+ for(const t of ['Put red in blue and then green in gold.', 'लाल को नीले में रखो फिर हरा सुनहरे में रखो।','red to blue, green to gold', 'Move red or green to blue', 'do not move red to blue']){
+   assert(scopeIssue(t))
+   assert.equal((await interpret(t)).task,null)
+ }
+ for(const t of ['Green नहीं, red block को blue bin में रखो','pick red and place in blue','move green to yellow'])assert.equal(scopeIssue(t),null)
+})
