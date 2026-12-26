@@ -1,0 +1,990 @@
+{
+  "version": "kinetic.forecast.v1",
+  "alpha": 0.01,
+  "method": "Predict the change from the command at t-1 using states through t and the last state difference when available. Fit a separate ridge regression per dataset and offset.",
+  "hold": "Predict the command at t-1 unchanged.",
+  "error": "Mean absolute error per channel in training target standard deviations. Average over channels and valid anchors within each validation group, then equally over groups. Lower is better.",
+  "limits": "Offline diagnostic on selected recordings. No images, label text, task IDs or future observations as inputs. No evidence of improved policies, robot success or causal gains from labelling.",
+  "datasets": {
+    "ur5": {
+      "repo": "EvntCN/ur5-pickplace-2obj",
+      "revision": "cf97f1fe4c89049a58195ff6ef3c95fbaf079f39",
+      "run": "314f4475826646f5504ee148ad06ec1060a861e5acac1388236e539f0d9f0602",
+      "manifestSha256": "28eef7330f850b53af3cb49954f8d7e2804e31139857974e44cc53a847c9af86",
+      "draft": true,
+      "groupUnit": "recording",
+      "fps": 30,
+      "history": 2,
+      "horizon": 16,
+      "states": [
+        "robot_x",
+        "robot_y",
+        "robot_z",
+        "q1",
+        "q2",
+        "q3",
+        "q4",
+        "q5",
+        "q6",
+        "gripper"
+      ],
+      "actions": [
+        "target_x",
+        "target_y",
+        "target_z"
+      ],
+      "scores": [
+        {
+          "step": 1,
+          "trainWindows": 15401,
+          "validationWindows": 3420,
+          "trainGroups": 27,
+          "validationGroups": 6,
+          "ridge": 0.0268802,
+          "hold": 0.0415281,
+          "reductionPct": 35.2724356,
+          "groupsImproved": 6,
+          "groups": [
+            {
+              "episodes": [
+                4
+              ],
+              "windows": 583,
+              "ridge": 0.0333167,
+              "hold": 0.0446589
+            },
+            {
+              "episodes": [
+                9
+              ],
+              "windows": 472,
+              "ridge": 0.0337947,
+              "hold": 0.0508932
+            },
+            {
+              "episodes": [
+                15,
+                16
+              ],
+              "windows": 741,
+              "ridge": 0.0250236,
+              "hold": 0.040173
+            },
+            {
+              "episodes": [
+                25
+              ],
+              "windows": 328,
+              "ridge": 0.0213941,
+              "hold": 0.0389965
+            },
+            {
+              "episodes": [
+                34,
+                35
+              ],
+              "windows": 811,
+              "ridge": 0.0249746,
+              "hold": 0.0378574
+            },
+            {
+              "episodes": [
+                44
+              ],
+              "windows": 485,
+              "ridge": 0.0227772,
+              "hold": 0.0365898
+            }
+          ],
+          "scale": [
+            0.0589014,
+            0.1072766,
+            0.0573484
+          ],
+          "worst": {
+            "episode": 4,
+            "anchor": 41,
+            "target": 42,
+            "channel": "target_x",
+            "held": -0.378205,
+            "forecast": -0.3766554,
+            "recorded": -0.351832,
+            "meanError": 0.2881711
+          }
+        },
+        {
+          "step": 8,
+          "trainWindows": 15142,
+          "validationWindows": 3364,
+          "trainGroups": 27,
+          "validationGroups": 6,
+          "ridge": 0.1232152,
+          "hold": 0.1835863,
+          "reductionPct": 32.8843117,
+          "groupsImproved": 6,
+          "groups": [
+            {
+              "episodes": [
+                4
+              ],
+              "windows": 576,
+              "ridge": 0.1358148,
+              "hold": 0.1958585
+            },
+            {
+              "episodes": [
+                9
+              ],
+              "windows": 465,
+              "ridge": 0.1469013,
+              "hold": 0.2242931
+            },
+            {
+              "episodes": [
+                15,
+                16
+              ],
+              "windows": 727,
+              "ridge": 0.1276863,
+              "hold": 0.1778661
+            },
+            {
+              "episodes": [
+                25
+              ],
+              "windows": 321,
+              "ridge": 0.1017864,
+              "hold": 0.1739615
+            },
+            {
+              "episodes": [
+                34,
+                35
+              ],
+              "windows": 797,
+              "ridge": 0.116685,
+              "hold": 0.1671873
+            },
+            {
+              "episodes": [
+                44
+              ],
+              "windows": 478,
+              "ridge": 0.1104173,
+              "hold": 0.1623512
+            }
+          ],
+          "scale": [
+            0.0592522,
+            0.1079108,
+            0.0554342
+          ],
+          "worst": {
+            "episode": 9,
+            "anchor": 25,
+            "target": 33,
+            "channel": "target_z",
+            "held": 0.355927,
+            "forecast": 0.3333429,
+            "recorded": 0.289321,
+            "meanError": 0.5553423
+          }
+        },
+        {
+          "step": 15,
+          "trainWindows": 14883,
+          "validationWindows": 3308,
+          "trainGroups": 27,
+          "validationGroups": 6,
+          "ridge": 0.2122642,
+          "hold": 0.3189098,
+          "reductionPct": 33.4406986,
+          "groupsImproved": 6,
+          "groups": [
+            {
+              "episodes": [
+                4
+              ],
+              "windows": 569,
+              "ridge": 0.2212453,
+              "hold": 0.3382485
+            },
+            {
+              "episodes": [
+                9
+              ],
+              "windows": 458,
+              "ridge": 0.2438067,
+              "hold": 0.3881653
+            },
+            {
+              "episodes": [
+                15,
+                16
+              ],
+              "windows": 713,
+              "ridge": 0.2258025,
+              "hold": 0.3074111
+            },
+            {
+              "episodes": [
+                25
+              ],
+              "windows": 314,
+              "ridge": 0.1792757,
+              "hold": 0.305569
+            },
+            {
+              "episodes": [
+                34,
+                35
+              ],
+              "windows": 783,
+              "ridge": 0.1989598,
+              "hold": 0.290297
+            },
+            {
+              "episodes": [
+                44
+              ],
+              "windows": 471,
+              "ridge": 0.204495,
+              "hold": 0.2837681
+            }
+          ],
+          "scale": [
+            0.0595243,
+            0.108483,
+            0.0538008
+          ],
+          "worst": {
+            "episode": 25,
+            "anchor": 152,
+            "target": 167,
+            "channel": "target_z",
+            "held": 0.188554,
+            "forecast": 0.2277179,
+            "recorded": 0.323305,
+            "meanError": 0.7478709
+          }
+        }
+      ]
+    },
+    "so101": {
+      "repo": "Z0217/so101-pick-cube-dataset",
+      "revision": "b9561855e37f51239ef81539744063e2039aacea",
+      "run": "314f4475826646f5504ee148ad06ec1060a861e5acac1388236e539f0d9f0602",
+      "manifestSha256": "a3650438643520957af6108b696b1efbfd4525dcbbdca0fd571a2ea2a3a0d287",
+      "draft": true,
+      "groupUnit": "episode",
+      "fps": 30,
+      "history": 2,
+      "horizon": 16,
+      "states": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "actions": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos"
+      ],
+      "scores": [
+        {
+          "step": 1,
+          "trainWindows": 15370,
+          "validationWindows": 3708,
+          "trainGroups": 40,
+          "validationGroups": 10,
+          "ridge": 0.0414057,
+          "hold": 0.0413755,
+          "reductionPct": -0.0729175,
+          "groupsImproved": 6,
+          "groups": [
+            {
+              "episodes": [
+                4
+              ],
+              "windows": 431,
+              "ridge": 0.0363389,
+              "hold": 0.0374328
+            },
+            {
+              "episodes": [
+                9
+              ],
+              "windows": 407,
+              "ridge": 0.0369445,
+              "hold": 0.0372777
+            },
+            {
+              "episodes": [
+                14
+              ],
+              "windows": 416,
+              "ridge": 0.0383893,
+              "hold": 0.0356163
+            },
+            {
+              "episodes": [
+                19
+              ],
+              "windows": 401,
+              "ridge": 0.0325344,
+              "hold": 0.0332923
+            },
+            {
+              "episodes": [
+                24
+              ],
+              "windows": 423,
+              "ridge": 0.0398401,
+              "hold": 0.0397536
+            },
+            {
+              "episodes": [
+                29
+              ],
+              "windows": 328,
+              "ridge": 0.0435268,
+              "hold": 0.0452988
+            },
+            {
+              "episodes": [
+                34
+              ],
+              "windows": 334,
+              "ridge": 0.0408014,
+              "hold": 0.0410032
+            },
+            {
+              "episodes": [
+                39
+              ],
+              "windows": 333,
+              "ridge": 0.0461256,
+              "hold": 0.0456456
+            },
+            {
+              "episodes": [
+                44
+              ],
+              "windows": 351,
+              "ridge": 0.0464994,
+              "hold": 0.0489791
+            },
+            {
+              "episodes": [
+                49
+              ],
+              "windows": 284,
+              "ridge": 0.0530567,
+              "hold": 0.0494561
+            }
+          ],
+          "scale": [
+            13.1269467,
+            48.2412786,
+            43.1978402,
+            10.7749455,
+            2.2195314
+          ],
+          "worst": {
+            "episode": 39,
+            "anchor": 180,
+            "target": 181,
+            "channel": "wrist_flex.pos",
+            "held": 84.5132751,
+            "forecast": 86.0204147,
+            "recorded": 97.5221252,
+            "meanError": 0.476561
+          }
+        },
+        {
+          "step": 8,
+          "trainWindows": 15090,
+          "validationWindows": 3638,
+          "trainGroups": 40,
+          "validationGroups": 10,
+          "ridge": 0.1920455,
+          "hold": 0.1816562,
+          "reductionPct": -5.7191799,
+          "groupsImproved": 2,
+          "groups": [
+            {
+              "episodes": [
+                4
+              ],
+              "windows": 424,
+              "ridge": 0.1750932,
+              "hold": 0.1645186
+            },
+            {
+              "episodes": [
+                9
+              ],
+              "windows": 400,
+              "ridge": 0.1750415,
+              "hold": 0.1611658
+            },
+            {
+              "episodes": [
+                14
+              ],
+              "windows": 409,
+              "ridge": 0.1817601,
+              "hold": 0.1552622
+            },
+            {
+              "episodes": [
+                19
+              ],
+              "windows": 394,
+              "ridge": 0.1600452,
+              "hold": 0.1473989
+            },
+            {
+              "episodes": [
+                24
+              ],
+              "windows": 416,
+              "ridge": 0.194636,
+              "hold": 0.1758262
+            },
+            {
+              "episodes": [
+                29
+              ],
+              "windows": 321,
+              "ridge": 0.1987785,
+              "hold": 0.1997921
+            },
+            {
+              "episodes": [
+                34
+              ],
+              "windows": 327,
+              "ridge": 0.1862012,
+              "hold": 0.1799939
+            },
+            {
+              "episodes": [
+                39
+              ],
+              "windows": 326,
+              "ridge": 0.199835,
+              "hold": 0.1994967
+            },
+            {
+              "episodes": [
+                44
+              ],
+              "windows": 344,
+              "ridge": 0.2100889,
+              "hold": 0.2168763
+            },
+            {
+              "episodes": [
+                49
+              ],
+              "windows": 277,
+              "ridge": 0.2389751,
+              "hold": 0.2162315
+            }
+          ],
+          "scale": [
+            13.2165982,
+            47.9465302,
+            42.7690694,
+            10.8676822,
+            2.2332395
+          ],
+          "worst": {
+            "episode": 49,
+            "anchor": 152,
+            "target": 160,
+            "channel": "wrist_flex.pos",
+            "held": 64.8672562,
+            "forecast": 69.5671199,
+            "recorded": 98.5840683,
+            "meanError": 0.9879889
+          }
+        },
+        {
+          "step": 15,
+          "trainWindows": 14810,
+          "validationWindows": 3568,
+          "trainGroups": 40,
+          "validationGroups": 10,
+          "ridge": 0.317215,
+          "hold": 0.3129644,
+          "reductionPct": -1.3581834,
+          "groupsImproved": 4,
+          "groups": [
+            {
+              "episodes": [
+                4
+              ],
+              "windows": 417,
+              "ridge": 0.2951443,
+              "hold": 0.2853658
+            },
+            {
+              "episodes": [
+                9
+              ],
+              "windows": 393,
+              "ridge": 0.2980611,
+              "hold": 0.2764131
+            },
+            {
+              "episodes": [
+                14
+              ],
+              "windows": 402,
+              "ridge": 0.3041741,
+              "hold": 0.2667337
+            },
+            {
+              "episodes": [
+                19
+              ],
+              "windows": 387,
+              "ridge": 0.2696168,
+              "hold": 0.2580085
+            },
+            {
+              "episodes": [
+                24
+              ],
+              "windows": 409,
+              "ridge": 0.3332098,
+              "hold": 0.3079292
+            },
+            {
+              "episodes": [
+                29
+              ],
+              "windows": 314,
+              "ridge": 0.3342172,
+              "hold": 0.3492106
+            },
+            {
+              "episodes": [
+                34
+              ],
+              "windows": 320,
+              "ridge": 0.3041873,
+              "hold": 0.3085775
+            },
+            {
+              "episodes": [
+                39
+              ],
+              "windows": 319,
+              "ridge": 0.3177525,
+              "hold": 0.3361506
+            },
+            {
+              "episodes": [
+                44
+              ],
+              "windows": 337,
+              "ridge": 0.3379588,
+              "hold": 0.3742723
+            },
+            {
+              "episodes": [
+                49
+              ],
+              "windows": 270,
+              "ridge": 0.3778285,
+              "hold": 0.3669828
+            }
+          ],
+          "scale": [
+            13.3078421,
+            47.6097737,
+            42.2869401,
+            10.9628481,
+            2.247317
+          ],
+          "worst": {
+            "episode": 49,
+            "anchor": 153,
+            "target": 168,
+            "channel": "wrist_flex.pos",
+            "held": 65.4867249,
+            "forecast": 73.7738156,
+            "recorded": 100.0,
+            "meanError": 1.3207996
+          }
+        }
+      ]
+    },
+    "d1v1": {
+      "repo": "lsalomme/so101-d1v1-cube-pick-place",
+      "revision": "e1f5a9e312bcef6686021c386e0b5eab6c61f32c",
+      "run": "314f4475826646f5504ee148ad06ec1060a861e5acac1388236e539f0d9f0602",
+      "manifestSha256": "63fddec25126dbcdb681bb0b47a321be434dab9d95703a8d7921efdf21167f18",
+      "draft": true,
+      "groupUnit": "episode",
+      "fps": 30,
+      "history": 2,
+      "horizon": 16,
+      "states": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "actions": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos"
+      ],
+      "scores": [
+        {
+          "step": 1,
+          "trainWindows": 16666,
+          "validationWindows": 4398,
+          "trainGroups": 39,
+          "validationGroups": 10,
+          "ridge": 0.0176289,
+          "hold": 0.026016,
+          "reductionPct": 32.2380856,
+          "groupsImproved": 10,
+          "groups": [
+            {
+              "episodes": [
+                4
+              ],
+              "windows": 461,
+              "ridge": 0.0235097,
+              "hold": 0.0309864
+            },
+            {
+              "episodes": [
+                9
+              ],
+              "windows": 419,
+              "ridge": 0.0159837,
+              "hold": 0.02254
+            },
+            {
+              "episodes": [
+                14
+              ],
+              "windows": 506,
+              "ridge": 0.0155872,
+              "hold": 0.0228654
+            },
+            {
+              "episodes": [
+                19
+              ],
+              "windows": 387,
+              "ridge": 0.0173904,
+              "hold": 0.0291906
+            },
+            {
+              "episodes": [
+                24
+              ],
+              "windows": 467,
+              "ridge": 0.016761,
+              "hold": 0.0258781
+            },
+            {
+              "episodes": [
+                29
+              ],
+              "windows": 455,
+              "ridge": 0.0184112,
+              "hold": 0.0285623
+            },
+            {
+              "episodes": [
+                34
+              ],
+              "windows": 421,
+              "ridge": 0.0185237,
+              "hold": 0.0259016
+            },
+            {
+              "episodes": [
+                39
+              ],
+              "windows": 407,
+              "ridge": 0.0190674,
+              "hold": 0.0277997
+            },
+            {
+              "episodes": [
+                44
+              ],
+              "windows": 454,
+              "ridge": 0.0162528,
+              "hold": 0.0229062
+            },
+            {
+              "episodes": [
+                49
+              ],
+              "windows": 421,
+              "ridge": 0.0148023,
+              "hold": 0.02353
+            }
+          ],
+          "scale": [
+            8.7955106,
+            48.8828018,
+            39.6733797,
+            14.7244303,
+            15.9156333
+          ],
+          "worst": {
+            "episode": 4,
+            "anchor": 167,
+            "target": 168,
+            "channel": "wrist_roll.pos",
+            "held": -29.4945049,
+            "forecast": -29.5939787,
+            "recorded": -37.4065933,
+            "meanError": 0.1155577
+          }
+        },
+        {
+          "step": 8,
+          "trainWindows": 16393,
+          "validationWindows": 4328,
+          "trainGroups": 39,
+          "validationGroups": 10,
+          "ridge": 0.0880269,
+          "hold": 0.116459,
+          "reductionPct": 24.4138469,
+          "groupsImproved": 10,
+          "groups": [
+            {
+              "episodes": [
+                4
+              ],
+              "windows": 454,
+              "ridge": 0.1125445,
+              "hold": 0.1391506
+            },
+            {
+              "episodes": [
+                9
+              ],
+              "windows": 412,
+              "ridge": 0.0779695,
+              "hold": 0.1013179
+            },
+            {
+              "episodes": [
+                14
+              ],
+              "windows": 499,
+              "ridge": 0.0792378,
+              "hold": 0.1025396
+            },
+            {
+              "episodes": [
+                19
+              ],
+              "windows": 380,
+              "ridge": 0.0829312,
+              "hold": 0.1312108
+            },
+            {
+              "episodes": [
+                24
+              ],
+              "windows": 460,
+              "ridge": 0.0894095,
+              "hold": 0.1147603
+            },
+            {
+              "episodes": [
+                29
+              ],
+              "windows": 448,
+              "ridge": 0.0908829,
+              "hold": 0.1263478
+            },
+            {
+              "episodes": [
+                34
+              ],
+              "windows": 414,
+              "ridge": 0.0915228,
+              "hold": 0.115508
+            },
+            {
+              "episodes": [
+                39
+              ],
+              "windows": 400,
+              "ridge": 0.0947324,
+              "hold": 0.1240253
+            },
+            {
+              "episodes": [
+                44
+              ],
+              "windows": 447,
+              "ridge": 0.0825151,
+              "hold": 0.1031902
+            },
+            {
+              "episodes": [
+                49
+              ],
+              "windows": 414,
+              "ridge": 0.0785229,
+              "hold": 0.1065393
+            }
+          ],
+          "scale": [
+            8.8505816,
+            48.1641103,
+            39.0922272,
+            14.8175115,
+            16.0268725
+          ],
+          "worst": {
+            "episode": 24,
+            "anchor": 108,
+            "target": 116,
+            "channel": "wrist_roll.pos",
+            "held": -21.1428566,
+            "forecast": -24.6469036,
+            "recorded": -38.0219765,
+            "meanError": 0.3989959
+          }
+        },
+        {
+          "step": 15,
+          "trainWindows": 16120,
+          "validationWindows": 4258,
+          "trainGroups": 39,
+          "validationGroups": 10,
+          "ridge": 0.1623792,
+          "hold": 0.2056838,
+          "reductionPct": 21.0540084,
+          "groupsImproved": 10,
+          "groups": [
+            {
+              "episodes": [
+                4
+              ],
+              "windows": 447,
+              "ridge": 0.2039091,
+              "hold": 0.2449614
+            },
+            {
+              "episodes": [
+                9
+              ],
+              "windows": 405,
+              "ridge": 0.143669,
+              "hold": 0.1783924
+            },
+            {
+              "episodes": [
+                14
+              ],
+              "windows": 492,
+              "ridge": 0.1500179,
+              "hold": 0.1814106
+            },
+            {
+              "episodes": [
+                19
+              ],
+              "windows": 373,
+              "ridge": 0.1530471,
+              "hold": 0.2332845
+            },
+            {
+              "episodes": [
+                24
+              ],
+              "windows": 453,
+              "ridge": 0.1710311,
+              "hold": 0.1998427
+            },
+            {
+              "episodes": [
+                29
+              ],
+              "windows": 441,
+              "ridge": 0.1647158,
+              "hold": 0.2202572
+            },
+            {
+              "episodes": [
+                34
+              ],
+              "windows": 407,
+              "ridge": 0.1648339,
+              "hold": 0.2047294
+            },
+            {
+              "episodes": [
+                39
+              ],
+              "windows": 393,
+              "ridge": 0.1728086,
+              "hold": 0.2202704
+            },
+            {
+              "episodes": [
+                44
+              ],
+              "windows": 440,
+              "ridge": 0.1529155,
+              "hold": 0.1839064
+            },
+            {
+              "episodes": [
+                49
+              ],
+              "windows": 407,
+              "ridge": 0.1468436,
+              "hold": 0.1897833
+            }
+          ],
+          "scale": [
+            8.9071715,
+            47.3700993,
+            38.4526616,
+            14.9131286,
+            16.1406743
+          ],
+          "worst": {
+            "episode": 4,
+            "anchor": 355,
+            "target": 370,
+            "channel": "wrist_flex.pos",
+            "held": 56.0879135,
+            "forecast": 57.1007436,
+            "recorded": 85.9780197,
+            "meanError": 0.6631453
+          }
+        }
+      ]
+    }
+  }
+}

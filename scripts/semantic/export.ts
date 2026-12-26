@@ -5,6 +5,7 @@ import {fromField} from '../../src/desk.ts'
 import {fieldData} from '../../src/field.ts'
 import {attach} from '../../src/mining.ts'
 import {plan,exportSplit,taskCoverage} from '../../src/training.ts'
+import {hash} from './gateway.ts'
 import {keys} from './evidence.ts'
 import {defaultWindows,countWindows} from '../../src/actionWindows.ts'
 
@@ -31,6 +32,13 @@ for(const key of keys){
 files['summary.json']=strToU8(JSON.stringify(summary,null,2))
 files['benchmark.json']=readFileSync('src/mining-bench.json')
 files['read_training.py']=readFileSync('scripts/semantic/read_training.py')
+files['forecast.py']=readFileSync('scripts/semantic/forecast.py')
+const forecast=readFileSync('src/forecast.json')
+const recorded=JSON.parse(forecast.toString('utf8')).datasets
+if(keys.every(k=>recorded[k]?.manifestSha256===hash(Buffer.from(files[k+'/manifest.json'])))){
+ files['forecast.json']=forecast
+ writeFileSync(join(out,'Kinetic-motion-forecast.json'),forecast)
+}
 files['README.md']=strToU8(`# Kinetic training drafts
 
 All proposals in this archive are **unreviewed**. Review the evidence before using them. No robot success or safety has been established. Open the recordings in Kinetic, choose Training labels, confirm or exclude each episode, and download a new split with the draft option off.
@@ -54,6 +62,12 @@ valid_actions = ~data["action_is_pad"][indices]
 \`\`\`
 
 Exclude padded actions from loss. The arrays come from unreviewed drafts. The examples are for checking your pipeline. Run \`python3 read_training.py ur5 --allow-draft --arrays\` to compare both partitions against the source CSVs and verify the boundaries. This optional check requires NumPy.
+
+## Test a motion forecast
+
+With NumPy installed, run \`python3 forecast.py . --allow-draft${files['forecast.json']?' --check forecast.json':''}\` to fit and evaluate all three datasets. Use \`python3 forecast.py ur5 --allow-draft\` to inspect one. The script compares a ridge regression using state history to repeating the previous command. It skips padded inputs and targets. Scores use training standard deviations and give each held-out recording or episode equal weight. This diagnostic does not establish the effect of the proposed labels or success on hardware.
+
+## Coverage and provenance
 
 Check training/coverage.json for exact instruction text found only in validation and the recovery counts on each side. Task IDs index text within one export. They are not a guarantee that a training example exists for every label.
 

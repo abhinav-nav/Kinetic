@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {ArrowUpRight,ArrowRight,Menu,X,Play,Pause,Download,ArrowDown} from 'lucide-react'
+import {Forecast} from './Forecast.tsx'
 import {Brand} from './Brand.tsx'
 import {Orbit} from './Orbit.tsx'
 import {loadField,boundaries,type FieldResult} from './field.ts'
@@ -181,7 +182,9 @@ function Benchmarks(){
    <div><strong>17 <i>/</i> 19</strong><p>Tagged UR5 cuts where Clef flagged displacement. It also flagged 2 of 15 continuous controls. A pixel rule flagged 14 cuts and 3 controls.</p></div>
   </div>
   <p className="limitations">Kinetic found 9 possible recoveries. One had a single-frame gripper pulse and was withheld. These checks use selected frames and known recording boundaries. A reviewer still needs to verify the action and outcome.</p>
-  <button className="text-link" onClick={()=>void downloadBenchmark()}>Download benchmark data <Download/></button>
+  <div className="bench-links"><button className="text-link" onClick={()=>void downloadBenchmark()}>Download benchmark data <Download/></button>
+   <a href="#forecast" className="text-link">See training check <ArrowDown/></a>
+  </div>
   <div className="numbers">
    <div><strong>48 <i>/</i> 50</strong><p>SO-101 episodes begin or end with at least half a second of identical commands and joint readings.</p></div>
    <div><strong>53 <i>→</i> 34</strong><p>UR5 episodes trace back to 34 recordings. Keep segments from the same run together when splitting the dataset.</p></div>
@@ -222,6 +225,7 @@ export default function Home(){
         <h3>{title}</h3><p>{desc}</p><ArrowUpRight/></a>)}
     </section>
     <Benchmarks/>
+    <Forecast/>
     <section className="home-end"><h2>Make the call.</h2><p>Review 153 physical robot episodes. No account, camera or API key needed.</p>
      <a className="launch" href="/?station&set=so101">Open SO-101 <ArrowRight/></a>
     </section>

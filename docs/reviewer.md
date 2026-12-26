@@ -24,6 +24,12 @@ Choose **Open LeRobot folder** for a [prepared local recording](docs/field.md). 
 
 Imported CSV and JSONL logs open in Signals. The optional three-axis model is illustrative. Use it only for matching joint offsets in radians. Overview keeps your work in memory as you switch station tools. For installed datasets, **Save review in this tab** can restore decisions and notes on reload. Uncheck it to clear that dataset’s tab copy. Imported folders and logs stay in memory only. Export before you replace the data, reload or leave the station.
 
+## Inspect a forecasting error
+
+Under **Benchmarks**, follow **See training check**. Switch between one, eight and fifteen frames ahead. **Largest miss** on UR5 at fifteen frames opens episode 25. Jump from **Input F152** to **Target F167**, or replay the movement with context. The recorded Z command rose faster than the forecast. This tells you where to inspect the signals. It does not mean a reviewer should reject the example. **All forecasts** opens a separate tab to preserve your station.
+
+For offline reproduction, extract the training drafts and run `python3 forecast.py . --allow-draft --check forecast.json` with NumPy installed. The combined drafts contain pending proposals. The test checks future commands and cannot measure the effect of labels or robot performance.
+
 ## Inspect a robot log
 
 For synthetic practice, [open the example](http://127.0.0.1:4174/?station=trajectories&example=1). Episode 1 has a gap between frames 19 and 23. Select another action or state channel to see the same interval. Choose **Export report** for JSON or **Export issues** for CSV. The example has four generated episodes. You can download its input under **File format and limits**.

@@ -15,7 +15,7 @@ Keep, exclude, add notes or undo. Export review downloads local decisions. Impor
 
 **Prepare split** exports only kept episodes unless you explicitly include pending ones. Holds and exclusions always stay out. No trim runs by default. The ZIP contains numeric train and validation CSVs, review JSON and a manifest with the pinned source, camera files, SHA-256 of the viewing copies, frame offsets and half-open intervals. Original frame numbers and timestamps survive trimming. To locate a source image, add its camera offset to the CSV frame number. Video is referenced separately. Where no source groups are supplied, Kinetic partitions by episode without a guarantee against related recordings. Check that both sets contain enough reviewed examples before training. The files are working inputs for a data pipeline, separate from signed-in team approvals.
 
-The motion audit uses local calculations. Separate batch inference uses selected image crops and task metadata. The station reads those results offline. No policy was trained or evaluated, no robot was controlled and these counts measure neither task accuracy nor robot safety.
+The motion audit uses local calculations. Separate batch inference uses selected image crops and task metadata. The station reads those results offline. The separate [motion forecast](mining.md#test-the-export-on-a-held-out-command) measures held-out command error on the drafts. No robot was controlled. The results cannot establish task completion or robot safety.
 
 ## Prepare a local LeRobot snapshot
 

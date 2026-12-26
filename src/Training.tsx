@@ -4,6 +4,7 @@ import type {Dataset} from './desk.ts'
 import {fieldStats} from './field.ts'
 import {plan,exportSplit,taskCoverage} from './training.ts'
 import {bytesPerAnchor,countWindows,defaultWindows,maxArrayBytes} from './actionWindows.ts'
+import forecast from '../scripts/semantic/forecast.py?raw'
 import reader from '../scripts/semantic/read_training.py?raw'
 
 export function Training({data,labels=false,filtered=false}:{data:Dataset,labels?:boolean,filtered?:boolean}){
@@ -26,7 +27,7 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
  const omitted=p.episodes.length-result.train-result.validation
  function save(){
   try{
-   const bytes=exportSplit(data,options,reader)
+   const bytes=exportSplit(data,options,reader,forecast)
    const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/zip'}))
    const a=document.createElement('a')
    a.href=url;a.download='kinetic-'+(field.key??'field')+(semantic?'-labels':'')+(result.pending?'-draft':'')+'-split.zip'
@@ -69,6 +70,8 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
      {result.rows>0&&<p className="split-masks">{(a.full+b.full).toLocaleString('en-US')} complete windows · {(a.padded+b.padded).toLocaleString('en-US')} padded. {protectedCount>0?protectedCount.toLocaleString('en-US')+' would cross episode boundaries if rows were simply concatenated. ':''}Padded targets must be excluded from loss.</p>}
      <p>Run the bundled reader with NumPy to verify the arrays.</p>
      <code>python3 read_training.py . --arrays{result.pending?' --allow-draft':''}</code>
+     {horizon>1&&result.train>0&&result.validation>0?<><p>Fit a motion forecast on train and score held-out commands.</p>
+      <code>python3 forecast.py .{result.pending?' --allow-draft':''}</code></>:<p>To test a motion forecast, include train and validation episodes and at least two action steps.</p>}
     </>}
    </details>}
    {oversize&&<p role="alert">This array selection exceeds 64 MiB. Reduce action steps or turn off NumPy arrays.</p>}

@@ -51,6 +51,33 @@ Indices are local to one partition and repeat the nearest retained sample at eit
 
 For the combined drafts, substitute `"ur5"`, `"so101"` or `"d1v1"` for `"."` and explicitly set `allow_draft=True` for offline inspection. Run `npm run test:training` from source with NumPy installed to reproduce the boundary comparison. Across six partitions the default settings give 56,947 complete windows and 2,304 with some padding. Padding only the outer edges of each flat partition would mix episodes in 2,208 windows. Checking every exported row showed zero crossings. The masks exclude 17,280 action positions and 144 state positions. These results measure data integrity and do not estimate policy performance.
 
+## Test the export on a held-out command
+
+After extracting the combined drafts, install NumPy and run the following in the extracted folder.
+
+```sh
+python3 forecast.py . --allow-draft --check forecast.json
+python3 forecast.py ur5 --allow-draft --output ur5-results.json
+```
+
+The first command refits nine models from scratch and checks each group, score and largest error against the shipped results. The second writes one dataset’s results to a new file. For your own station ZIP with arrays, run `python3 forecast.py .` in its extracted directory. It needs examples in both partitions, at least two action steps and movement on all scored channels in train. Only use `--allow-draft` if intentionally inspecting pending labels.
+
+For each dataset, the script reads both partitions through the same validator as the reader. For each offset k it keeps anchors with complete state history, a real command at t−1 in the same episode and an unpadded command at t+k. The default history is two states through t. Inputs also include the change between those states. A separate ridge regression predicts the change in command since t−1, with feature normalization fitted on train, an unpenalized intercept and a penalty of 0.01 per window. Hold repeats the command at t−1. No future states, labels, image pixels or task IDs enter either forecast. Source synchronization may differ across collections.
+
+The default 16 actions cover offsets 0 through 15. We compare offsets 1, 8 and 15. Shorter exports skip unavailable offsets and each export also tests its last step. UR5 targets are XYZ translation. SO-101 targets are five arm joints. Both omit gripper targets. For each channel, divide absolute error by the training target standard deviation. Average over channels and valid windows within each validation group, then weight groups equally. UR5 has recording IDs. The two SO-101 sets have only episode IDs, so related recordings could occur on both sides.
+
+At 15 frames or 500 ms, 45,813 training windows and 11,134 held-out windows remained across the three separate models.
+
+| Dataset | Validation windows | Hold | Ridge | Error change | Groups with lower error |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| UR5 | 3,308 | 0.3189 | 0.2123 | −33.4% | 6 of 6 |
+| SO-101 red | 3,568 | 0.3130 | 0.3172 | +1.4% | 4 of 10 |
+| SO-101 blue | 4,258 | 0.2057 | 0.1624 | −21.1% | 10 of 10 |
+
+On the landing page, choose **See training check** and **Largest miss**. The link opens the window with the highest mean normalized absolute error and selects the channel with the largest miss there. Input, target and replay controls return to the original camera and channel. The inspector values are in original command units. A forecasting error alone gives no reason to exclude a recording.
+
+This is an offline diagnostic using unreviewed proposals selected after inspecting entire episodes. Overlapping windows are correlated. The comparison tests the exported signals and the evaluation pipeline. It cannot establish a benefit from Sarvam labels, task completion or control performance.
+
 ## Reproduce in the source edition
 
 Use Node 22.13 or newer and run `npm ci` in the source directory. Install FFmpeg for crop extraction. The portable station includes the saved results, the offline reader and the field converter. Fresh inference requires the source edition.

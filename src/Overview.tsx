@@ -6,6 +6,7 @@ import {dataset,decide,issueRow,names,reviewFile,scale,series,type Dataset,type 
 import {collections,sourceURL,loadField,importFolder,type Key,type Field,type Clip,type FieldResult} from './field.ts'
 import {fromField,command,restoreReview,queue,reviewed as isReviewed} from './desk.ts'
 import {Recording,type Excerpt} from './Recording.tsx'
+import {ForecastEvidence,forecastFor,type ForecastCase} from './Forecast.tsx'
 import {FlagEditor,FlagPreview} from './FlagEditor.tsx'
 import {exportFlags,flagReasons,isFlagFile,previewFlags,type LabelFlag} from './labelFlags.ts'
 import {LabelPanel} from './LabelPanel.tsx'
@@ -79,12 +80,12 @@ function FolderCheck({result}:{result:NonNullable<Field['inspection']>}){
  </details>
 }
 
-function EpisodePlayer({ep,label,related,accepted,flag,example,field,clip,sibling,onSibling,reportDecision,reviewed,note,annotate,undo,canUndo}:{
- ep:Episode,label?:Label,related:(n:number)=>void,accepted?:string,example:boolean,field?:Field,clip?:Clip,sibling?:Clip,onSibling:()=>void,reportDecision:(d:Decision|undefined,accept?:boolean,flag?:LabelFlag)=>void,flag?:LabelFlag,reviewed?:Decision,note:string,
+function EpisodePlayer({ep,label,forecast,related,accepted,flag,example,field,clip,sibling,onSibling,reportDecision,reviewed,note,annotate,undo,canUndo}:{
+ ep:Episode,label?:Label,forecast?:ForecastCase,related:(n:number)=>void,accepted?:string,example:boolean,field?:Field,clip?:Clip,sibling?:Clip,onSibling:()=>void,reportDecision:(d:Decision|undefined,accept?:boolean,flag?:LabelFlag)=>void,flag?:LabelFlag,reviewed?:Decision,note:string,
  annotate:(text:string)=>void,undo:()=>void,canUndo:boolean
 }){
  const [issueIndex,inspect]=useState(0),issue=ep.issues[issueIndex]
- const [row,setRow]=useState(()=>(label&&flag?.frame)??label?.events[0]?.frame??issueRow(ep,issue)),[playing,setPlaying]=useState(false)
+ const [row,setRow]=useState(()=>forecast?.anchor??(label&&flag?.frame)??label?.events[0]?.frame??issueRow(ep,issue)),[playing,setPlaying]=useState(false)
  const [excerpt,limit]=useState<Excerpt>()
  const play=useCallback((next:boolean)=>{limit(undefined);setPlaying(next)},[])
  const views=label&&field?cameraRoles(field.pack):undefined
@@ -97,14 +98,24 @@ function EpisodePlayer({ep,label,related,accepted,flag,example,field,clip,siblin
   watch(views!.external);show('camera');setRow(from);limit({from,through,index:i});setPlaying(true)
  }
  function displayAxis(v:typeof issue){return v?.source==='action'&&ep.actionByState&&v.axis!=null?Math.max(0,ep.actionByState.indexOf(v.axis)):v?.axis??0}
- const [axis,select]=useState(()=>label&&field?robotChannels(field.pack).gripperState:displayAxis(issue))
- const [camera,watch]=useState((label&&flag?.camera)??(label?.events.length&&views?views.wrist:0))
+ const [axis,select]=useState(()=>forecast?.axis??(label&&field?robotChannels(field.pack).gripperState:displayAxis(issue)))
+ const [camera,watch]=useState(forecast?.view??(label&&flag?.camera)??(label?.events.length&&views?views.wrist:0))
  const cam=clip?.cameras[camera]
  const repeats=useMemo(()=>clip?.cameras.flatMap((c,k)=>c.repeats.map(n=>({n,k}))).sort((a,b)=>a.n-b.n)??[],[clip])
  function chooseCamera(k:number){play(false);watch(k);show('camera')}
  function nextRepeat(){
   const next=repeats.find(x=>x.n>row)??repeats[0]
   chooseCamera(next.k);seek(next.n)
+ }
+ function jumpToForecast(n:number){
+  if(!forecast)return
+  select(forecast.axis);chooseCamera(forecast.view);seek(n)
+ }
+ function replayForecast(){
+  if(!forecast)return
+  if(excerpt&&excerpt.index===undefined){play(false);return}
+  const from=Math.max(0,forecast.anchor-12),through=Math.min(last,forecast.target+12)
+  jumpToForecast(from);limit({from,through});setPlaying(true)
  }
  const [source,setSource]=useState<'action'|'state'>('action')
  const [mode,show]=useState<'arm'|'signals'|'camera'>(field?'camera':example?'arm':'signals')
@@ -164,7 +175,7 @@ function EpisodePlayer({ep,label,related,accepted,flag,example,field,clip,siblin
     {mode==='camera'&&field&&cam?<Recording key={cam.file} file={cam.file} {...{field,row,last,playing,speed,setRow,play,excerpt}}/>:mode==='signals'?channels:<Suspense fallback={<div className="dk-loading">Preparing 3D view…</div>}>
       <Arm episode={ep} index={row} source={source} fallback={channels}/>
     </Suspense>}
-    {excerpt&&<div className="dk-stamp ml-preview" role="status">Grip {excerpt.index+1} · F{excerpt.from}–{excerpt.through}</div>}
+    {excerpt&&<div className="dk-stamp ml-preview" role="status">{excerpt.index===undefined?'Forecast':'Grip '+(excerpt.index+1)} · F{excerpt.from}–{excerpt.through}</div>}
     {mode==='arm'&&<div className="dk-stamp"><i/> Simulated path</div>}
     {info&&<div className="dk-help"><button onClick={()=>describe(false)} aria-label="Close model details"><X/></button>
      <strong>Reach model</strong><p>This illustrative arm uses the first three channels as joint offsets in radians. It assumes a fixed base and a vertical tool. Use Signals for other robots or units.</p>
@@ -183,6 +194,7 @@ function EpisodePlayer({ep,label,related,accepted,flag,example,field,clip,siblin
      <select value={speed} aria-label="Playback speed" onChange={e=>rate(+e.target.value)}>{[.25,.5,1,2].map(n=><option key={n} value={n}>{n}×</option>)}</select>
     </div>
    </div>
+   {forecast&&<ForecastEvidence item={forecast} go={jumpToForecast} play={replayForecast} active={!!excerpt&&excerpt.index===undefined}/>}
    <div className="dk-traces">
     <div className="dk-line">
      <select aria-label="Axis" value={axis} onChange={e=>select(+e.target.value)}>{Array.from({length:maxAxis},(_,i)=><option key={i} value={i}>{field?.pack.states[i]?.replace('.pos','').replace('robot_','')??'Axis '+i}</option>)}</select>
@@ -192,6 +204,7 @@ function EpisodePlayer({ep,label,related,accepted,flag,example,field,clip,siblin
     <div className="dk-timeline">
      {!label&&issue&&<div className="dk-zone" style={{left:fraction(start)*100+'%',width:(fraction(end)-fraction(start))*100+'%'}}/>}
      {label?.events.map(e=><div key={e.frame} className="dk-zone ml-interval" style={{left:fraction(e.close)*100+'%',width:(fraction(e.open)-fraction(e.close))*100+'%'}}/>)}
+     {forecast&&axis===forecast.axis&&<div className="dk-zone fc-zone" style={{left:fraction(forecast.anchor)*100+'%',width:(fraction(forecast.target)-fraction(forecast.anchor))*100+'%'}}/>}
      <Plot {...{ep,row,axis,seek}}/>
      {flag&&<i className="ml-flag-mark" style={{left:fraction(flag.frame)*100+'%'}}/>}
      <input aria-label="Episode playhead" aria-valuetext={'Frame '+r.frame} type="range" min={0} max={last} value={row}
@@ -266,13 +279,15 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
   if(!field?.key||!['flagged','subset','recovery','eligible','unresolved','pending','hold','inspect','clean','wrap','idle','paired'].includes(name))return 'all'
   return queue(initial,name,labels).some(item=>item.n===initial.episode)?name:'all'
  })
+ const [study,resetStudy]=useState(()=>forecastFor(initial,Number(new URLSearchParams(location.search).get('forecast'))))
+ const forecast=labels&&study&&study.key===field?.key&&study.episode===clip?.id?study:undefined
  const sibling=clip?.source?pack?.episodes.find(c=>c.source===clip.source&&c.id!==clip.id):undefined
  useEffect(()=>{
   cache.current=data
   if(new URLSearchParams(location.search).get('station')!=='')return
-  if(field?.key)history.replaceState(null,'','/?station&set='+field.key+'&episode='+clip!.id+(labels?'&labels':'')+(filter==='all'?'':'&queue='+filter))
+  if(field?.key)history.replaceState(null,'','/?station&set='+field.key+'&episode='+clip!.id+(labels?'&labels':'')+(forecast?'&forecast='+forecast.step:'')+(filter==='all'?'':'&queue='+filter))
   else if(!data.report.synthetic)history.replaceState(null,'','/?station')
- },[cache,data,field,clip,labels,filter])
+ },[cache,data,field,clip,labels,filter,forecast])
  const [replace,ask]=useState<Dataset>()
  const [incoming,preview]=useState<ReturnType<typeof previewFlags>>()
  const [revision,bump]=useState(0)
@@ -313,7 +328,7 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
  }
  function open(next:Dataset,force=false){
   if(!force&&Object.values(checks).some(c=>c.decision||c.note?.trim())){ask(next);return}
-  update(next);bump(n=>n+1);ask(undefined);choose('all');remember(undefined);say('');fail('')
+  resetStudy(undefined);update(next);bump(n=>n+1);ask(undefined);choose('all');remember(undefined);say('');fail('')
  }
  function change(index:number){update({...data,episode:index})}
  function decision(d:Decision|undefined,accept=false,flag?:LabelFlag){
@@ -459,7 +474,7 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
     </div>
     {filter==='flagged'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>{total===1?'One flag to resolve':total+' flags to resolve'}</div>:!!total&&<div className="dk-meter"><progress aria-label="Reviewed episodes" value={done} max={total}/>{done===total?filter==='all'?'Review complete':'Selection reviewed':done+' / '+total+' reviewed'}</div>}
    </div>
-   {!!visible.length&&<EpisodePlayer key={revision+':'+idx+':'+labels} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} flag={review?.flag} related={n=>follow(pack!.episodes.findIndex(c=>c.id===n))} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
+   {!!visible.length&&<EpisodePlayer forecast={forecast} key={revision+':'+idx+':'+labels} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} flag={review?.flag} related={n=>follow(pack!.episodes.findIndex(c=>c.id===n))} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
     note={review?.note??''} annotate={note=>update({...data,checks:{...checks,[idx]:{...review,note}}})}/>}
    {!visible.length&&<div className="dk-review ml-empty"><h3>No episodes match this filter</h3><p>Choose another filter to continue reviewing.</p></div>}
   </div>

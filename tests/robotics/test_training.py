@@ -13,6 +13,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/semantic'))
 from read_training import load_windows  # noqa: E402
+from forecast import report, matches, evaluate, samples, fit, predict, ALPHA  # noqa: E402
 
 
 class TrainingInterop(unittest.TestCase):
@@ -32,6 +33,60 @@ class TrainingInterop(unittest.TestCase):
         path = self.folder / self._testMethodName
         shutil.copytree(self.folder / key, path)
         return path
+
+    def test_forecasts_reproduce_every_group_and_highlight(self):
+        reference = json.loads((self.folder / 'forecast.json').read_text())
+        self.assertEqual(reference, json.loads((ROOT / 'src/forecast.json').read_text()))
+        result = report(self.folder, allow_draft=True)
+        self.assertTrue(matches(result, reference))
+        counts = [0, 0]
+        for key, dataset in result['datasets'].items():
+            self.assertEqual([s['step'] for s in dataset['scores']], [1, 8, 15])
+            row = dataset['scores'][-1]
+            self.assertEqual(row['validationGroups'], 6 if key == 'ur5' else 10)
+            self.assertEqual(row['ridge'] < row['hold'], key != 'so101')
+            self.assertEqual(row['validationWindows'], sum(g['windows'] for g in row['groups']))
+            counts[0] += row['trainWindows']
+            counts[1] += row['validationWindows']
+        self.assertEqual(counts, [45813, 11134])
+        result['datasets']['ur5']['scores'][0]['worst']['episode'] += 1
+        self.assertFalse(matches(result, reference))
+
+    def test_forecasts_require_consent_and_two_partitions(self):
+        with self.assertRaisesRegex(ValueError, 'Unreviewed'):
+            evaluate(self.folder / 'ur5')
+        with self.assertRaisesRegex(ValueError, 'both train and validation'):
+            evaluate(self.folder / 'so101-fixture')
+
+    def test_forecast_features_stop_before_the_target(self):
+        a = load_windows(self.folder / 'ur5', 'validation', allow_draft=True)
+        before = samples(a, 15, [0, 1, 2], [0, 1, 2])
+        self.assertEqual(before['frame'][99], 100)
+        np.testing.assert_array_equal(before['previous'][99], a['action'][99, :3])
+        np.testing.assert_array_equal(before['y'][99], a['action'][115, :3])
+        a['action'][100:] += 99
+        a['state'][101:] += 99
+        after = samples(a, 15, [0, 1, 2], [0, 1, 2])
+        for field in ('x', 'previous'):
+            np.testing.assert_array_equal(before[field][:100], after[field][:100])
+        self.assertFalse(np.array_equal(before['y'][99], after['y'][99]))
+        with self.assertRaisesRegex(ValueError, 'future offset'):
+            samples(a, 16, [0], [0])
+
+    def test_ridge_matches_independent_augmented_least_squares(self):
+        train, test = [samples(load_windows(self.folder / 'd1v1', side, allow_draft=True),
+                               8, list(range(6)), list(range(5))) for side in ('train', 'validation')]
+        x = train['x']
+        z = (x - x.mean(axis=0)) / x.std(axis=0)
+        target = train['y'] - train['previous']
+        features = np.column_stack([np.ones(len(z)), z])
+        penalty = np.sqrt(ALPHA * len(z)) * np.eye(features.shape[1])[1:]
+        weights = np.linalg.lstsq(np.vstack([features, penalty]),
+                                  np.vstack([target, np.zeros((len(penalty), 5))]), rcond=None)[0]
+        inputs = (test['x'] - x.mean(axis=0)) / x.std(axis=0)
+        expected = test['previous'] + np.column_stack([np.ones(len(inputs)), inputs]) @ weights
+        actual = predict(fit(train), test['x'], test['previous'])
+        np.testing.assert_allclose(actual, expected, rtol=1e-9, atol=1e-9)
 
     def test_full_export_and_partition_boundaries(self):
         count = targets = would_cross = padded = 0

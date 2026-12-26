@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import type {Field} from './field.ts'
 
-export type Excerpt={from:number,through:number,index:number}
+export type Excerpt={from:number,through:number,index?:number}
 export function Recording({field,file,row,last,playing,speed,setRow,play,excerpt}:{
  field:Field,file:string,excerpt?:Excerpt,row:number,last:number,playing:boolean,speed:number,setRow:(n:number)=>void,play:(b:boolean)=>void
 }){

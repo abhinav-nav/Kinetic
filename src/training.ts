@@ -52,7 +52,7 @@ export function taskCoverage(data:Dataset,report:ReturnType<typeof plan>){
  const validationOnly=[...validation.tasks].filter(([text])=>!train.tasks.has(text)).map(([instruction,rows])=>({instruction,...rows}))
  return {version:'kinetic.coverage.v1',train:train.counts,validation:validation.counts,validationOnly}
 }
-export function exportSplit(data:Dataset,options:Options,reader?:string){
+export function exportSplit(data:Dataset,options:Options,reader?:string,forecast?:string){
  if(options.windows&&!options.semantic)throw Error('Action windows require a semantic export.')
  if(!data.field||data.report.synthetic)throw Error('A recorded field dataset is required.')
  const p=data.field.pack,report=plan(data,options)
@@ -94,6 +94,7 @@ export function exportSplit(data:Dataset,options:Options,reader?:string){
   semanticFiles['training/coverage.json']=strToU8(JSON.stringify(taskCoverage(data,report),null,2))
   if(options.windows)Object.assign(semanticFiles,buildWindows(p,report.items,options.windows,splits))
   if(reader)semanticFiles['read_training.py']=strToU8(reader)
+  if(options.windows&&forecast)semanticFiles['forecast.py']=strToU8(forecast)
   const jsonLines=(rows:unknown[])=>strToU8(rows.map(x=>JSON.stringify(x)).join('\n')+'\n')
   semanticFiles['training/tasks.jsonl']=jsonLines(tasks.map((task,task_index)=>({task_index,task})))
   semanticFiles['training/annotations.jsonl']=jsonLines(evidence)
