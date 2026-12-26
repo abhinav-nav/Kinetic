@@ -117,6 +117,27 @@ test('CLI reports strict mismatches and refuses to replace an earlier report',as
     assert.equal(await readFile(out,'utf8'),original)
   })
 })
+test('compressed post-placement occlusion survives a correct first decision and final frame',async()=>{
+  await temporary(async dir=>{
+    const name=join(dir,'input.json'),file=join(dir,'censored.mkv')
+    await promisify(execFile)('ffmpeg',['-nostdin','-v','error','-threads','1','-filter_threads','1',
+      '-protocol_whitelist','file','-i',join(root,'../../src/clips/clean.mp4'),'-an',
+      '-vf',"drawbox=x=430:y=35:w=130:h=130:c=gray:t=fill:enable='between(t,4.4,5.25)'",
+      '-fps_mode','passthrough','-c:v','mpeg4','-q:v','3','-threads','1',file],
+      {env:{PATH:process.env.PATH},timeout:15000})
+    await writeFile(name,JSON.stringify({version:1,clips:[{...clip,file:'censored.mkv',expected:'ready'}]}))
+    const {rows,summary}=await audit(name)
+    const r=rows[0]
+    if(r.observed==='error')assert.fail(r.error)
+    assert.equal(r.observed,'ready')
+    assert.equal(r.evidence.finalFramePass,true)
+    assert.equal(summary.continuityHolds,1)
+    assert.equal(summary.continuityChecks,0)
+    assert.equal(r.continuity?.kind,'missing')
+    assert.ok(r.continuity&&r.continuity.at>r.timing.decisionMs)
+  })
+})
+
 test('a real gap in compressed timestamps forces review instead of duplicated evidence',async()=>{
   await temporary(async dir=>{
     const name=join(dir,'input.json'),file=join(dir,'interrupted.mkv')

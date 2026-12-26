@@ -14,6 +14,7 @@ import React,{useRef,useState,useEffect} from 'react'
 import {ArrowRight,Camera,CircleStop,Mic,Upload,Square,ScanLine} from 'lucide-react'
 import {type Command,type Task,type Word,localCommand,titles,type Outcome,time} from './domain.ts'
 import {type Sample,tracker,evaluate,type Result} from './engine.ts'
+import {checkingPlacement,continuity} from './continuity.ts'
 import {type Take,download,pack,makeTake} from './archive.ts'
 import {startJournal,type Interruption} from './recovery.ts'
 import {Overlay,StatusPill,TaskLine,Speak} from './view.tsx'
@@ -211,9 +212,8 @@ export default function Live({enabled,parent,save,open,reviewBatch}:Props){
     journal!.push(sample,jpeg)
     const state=evaluate(data,command.task)
     show([...data]);verdict(state)
-    // Retain a short settled tail so independent lower-rate observers
-    // can measure the same dwell. The original decision time stays immutable.
-    if(state.status==='ready'&&t-state.at<350){
+    // Keep the first decision time and observe whether placement persists.
+    if(checkingPlacement(state,t)){
      if(v.ended){void finish();return}
     }else if(!['running','waiting'].includes(state.status)){void finish();return}
    }
@@ -224,6 +224,8 @@ export default function Live({enabled,parent,save,open,reviewBatch}:Props){
   tick()
  }
  const task=cmd?.task||{object:'red',bin:'blue'} as Task
+ const checking=recording&&result?.status==='ready'
+ const late=saved&&continuity(saved.samples,saved.command.task,saved.result)
  return <>
  {!parent&&!saved&&<div className="switch batch-switch">{['Single take','Batch videos'].map((label,i)=><button key={label} type="button"
    disabled={recording||!!editing||audio||busy} aria-pressed={batch===!!i} className={batch===!!i?'selected':''}
@@ -233,7 +235,7 @@ export default function Live({enabled,parent,save,open,reviewBatch}:Props){
    }}>{label}</button>)}</div>}
  <div className="workgrid">
  {batch?<BatchPanel command={cmd} clips={clips} running={recording} lock={record} open={reviewBatch} save={save}/>:<section className="panel visual">
-  <div className="row head"><h3>{saved?'Decision frame':mode==='camera'?'Live camera':mode==='test'?'Synthetic clip':mode==='video'?'File preview':'Set up the station'}</h3>{result?<StatusPill status={result.status}/>:<small>16:9 · LOCAL</small>}</div>
+  <div className="row head"><h3>{saved?'Last recorded frame':mode==='camera'?'Live camera':mode==='test'?'Synthetic clip':mode==='video'?'File preview':'Set up the station'}</h3>{checking?<span className="chip">Checking placement</span>:late?<span className="chip review">{late.severity==='discrepancy'?'Held':'Inspect'}</span>:result?<StatusPill status={result.status}/>:<small>16:9 · LOCAL</small>}</div>
   <div className={'image capture '+(!mode&&!saved?'blank':'')}>
    <video ref={video} muted playsInline preload="auto" hidden={!!saved||!mode}/>
    {cal&&mode&&<canvas width="640" height="360" ref={preview}/>}
@@ -243,9 +245,9 @@ export default function Live({enabled,parent,save,open,reviewBatch}:Props){
   </div>
   {mode&&!recording&&!saved&&!editing&&<SetupCheck check={check} problem={feedIssue}/>}
   <div className="setup">
-  {saved?<><h2>{titles[saved.result.status]}</h2><p>{saved.result.reason}</p>
+  {saved?<><h2>{late?late.severity==='discrepancy'?'Placement changed':'Inspect placement':titles[saved.result.status]}</h2><p>{late?.reason??saved.result.reason}</p>
      {storeError?<button className="secondary" onClick={async()=>download(saved.id+'.kinetic.json',await pack(saved))}>Save recovery copy</button>:<button disabled={saving} className="primary" onClick={()=>open(saved)}>Review recording <ArrowRight/></button>}
-    <Speak task={saved.command.task} status={saved.result.status as Outcome} enabled={enabled} auto={speak}/>
+    {!late&&<Speak task={saved.command.task} status={saved.result.status as Outcome} enabled={enabled} auto={speak}/>}
   </>:<>
   {!recording&&<div className="source">
     <button className="secondary" onClick={()=>mode==='camera'?(release(),setMode(null),calibrate(null)):setup()}><Camera/> {mode==='camera'?'Close camera':'Use camera'}</button>
@@ -257,9 +259,9 @@ export default function Live({enabled,parent,save,open,reviewBatch}:Props){
   {file&&<p>{file}</p>}
   {mode==='test'&&demo==='bump'&&<p className="tiny">Use red to blue. Open Review after capture to check whether the mat moved under the transfer.</p>}
   {mode==='test'&&<a className="sub" href={clips[demo]} download={'kinetic-simulated-'+demo+'.mp4'}>Download synthetic clip ↓</a>}
-  {result&&<p className="notice">{result.reason}</p>}
+  {result&&<p className="notice">{checking?'Keep both blocks still and visible until capture stops.':result.reason}</p>}
   <div className="row matlink"><h3>One move per take</h3><a href="/station.svg" download="Kinetic-mat-A4.svg">Download A4 mat ↗</a></div>
-  <ol><li>Fix an overhead camera. Align a matte red block with R1 and a green one with G1, on a neutral background.</li><li>Place the blue and gold landing zones under the guides. Confirm the task at right. Keep both blocks still for one second after starting.</li><li>Move one block and keep it in the bin until the capture stops. Avoid covering either block. Capture ends at the first decision or after 12 seconds.</li></ol>
+  <ol><li>Fix an overhead camera. Align a matte red block with R1 and a green one with G1, on a neutral background.</li><li>Place the blue and gold landing zones under the guides. Confirm the task at right. Keep both blocks still for one second after starting.</li><li>Move one block. Keep both visible and still until capture stops. After placement the station checks for another 0.75 seconds, subject to the 12-second limit and available video.</li></ol>
   <p className="muted">Use consented footage. Frames are saved locally after you start. Leaving this tab stops capture. Look in Review for interrupted recordings. Files are center-cropped to 16:9 and sampled in real time without audio.</p>
   </>}
   </div>

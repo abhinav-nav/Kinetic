@@ -7,7 +7,7 @@ import {auditTake, renderAuditFrame, type AuditReport} from './forensics.ts'
 import {shiftThresholdPx} from './registration.ts'
 import './audit.css'
 
-type Props = {take: Take, onReport?: (v: AuditReport | null) => void}
+type Props = {take: Take, onReport?: (v: AuditReport | null) => void,inspect?:(ms:number)=>void}
 const labels={consistent:'Trace reproduced',inspect:'Inspect evidence',discrepancy:'Evidence mismatch'}
 
 function Frame({take, report, index,split}:{take:Take,report:AuditReport,index:number,split:number|null}) {
@@ -58,10 +58,11 @@ function Frame({take, report, index,split}:{take:Take,report:AuditReport,index:n
   </div>
 }
 
-function Findings({take, report}:{take:Take,report:AuditReport}){
+function Findings({take, report,inspect}:{take:Take,report:AuditReport,inspect?:Props['inspect']}){
   const [i,select]=useState(report.focus)
   const [compare,toggle]=useState(false),[split,move]=useState(50)
   const f=report.frames[i]
+  const after=report.frames.filter(x=>x.sample.t>report.reference.at).length
   const reg=report.registration,offset=f.background?.offset
   const state={stable:'Stable',shift:'Sustained shift',transient:'Brief shift',unknown:'Inconclusive'}[reg.state]
   const jump=(t:number)=>select(Math.max(0,report.frames.findLastIndex(x=>x.sample.t<=t)))
@@ -74,6 +75,9 @@ function Findings({take, report}:{take:Take,report:AuditReport}){
       <div><small>TRACK DRIFT · P95</small><b>{report.drift95===null?'No matches':(report.drift95*100).toFixed(1)+'%'}</b><span>Relative to recorded box</span></div>
       <div><small>STRESS TESTS</small><b>{report.stable} / {report.profiles.length} agree</b><span>{report.abstained} requested review</span></div>
     </div>
+    {report.reference.status==='ready'&&<p className="ka-text">{after
+     ?after+' later '+(after===1?'sample':'samples')+' over '+time(take.samples.at(-1)!.t-report.reference.at)+' checked after the recorded placement.'
+     :'Recording ends at placement. No later frames are available to check.'}</p>}
     {report.findings.length>0?<div className="ka-findings">
       {report.findings.map(({at,reason,severity},j)=>
         <button key={j} onClick={()=>jump(at)} className={severity}><span>{time(at)}</span>{reason}</button>)}
@@ -85,6 +89,7 @@ function Findings({take, report}:{take:Take,report:AuditReport}){
         {compare&&<input aria-label="First frame comparison divider" type="range" value={split} min={0} max={100} onChange={e=>move(+e.target.value)}/>}
         <div className="ka-key">{compare?<span>Slide to compare the mat edges</span>:<><span>━  Measured</span><span>┄  Recorded</span></>}
           <button aria-pressed={compare} onClick={()=>toggle(!compare)}>{compare?'Show outlines':'Compare first frame'}</button>
+          {inspect&&<button onClick={()=>inspect(f.sample.t)}>Show in player ↑</button>}
           {changed.length>0&&<button onClick={next}>Next conflict →</button>}</div>
         <div className="ka-strip" title="Frame order, with red conflicts and orange gaps or visibility loss">
           {report.frames.map((x,n)=><i key={n} className={blocks.some(k=>x.match[k]==='conflict')?'mismatch':x.gap||!x.sample.red||!x.sample.green?'missing':''}/>)}
@@ -124,7 +129,7 @@ function Findings({take, report}:{take:Take,report:AuditReport}){
   </>
 }
 
-export function AuditPanel({take,onReport}:Props){
+export function AuditPanel({take,onReport,inspect}:Props){
   const [report,save]=useState<AuditReport|null>(null)
   const [progress,update]=useState(0)
   const [failed,fail]=useState(false)
@@ -154,7 +159,7 @@ export function AuditPanel({take,onReport}:Props){
     <p className="ka-text">{take.origin==='fixture'?'Regenerated simulation':take.origin==='test'?'Synthetic video · decoded JPEGs':'Decoded JPEGs'} · The tracker starts fresh on each frame. It uses the recorded instruction and timestamps.</p>
     {failed?<div className="ka-fail"><p>Some evidence could not be decoded. Hold this take, check the original file and try again.</p>
       <button className="secondary" onClick={()=>retry(run+1)}><RefreshCw/> Retry audit</button></div>:
-      ready?<Findings key={ready.id} take={take} report={ready}/>:<progress aria-label="Frames decoded" max={1} value={progress}/>}
+      ready?<Findings key={ready.id} take={take} report={ready} inspect={inspect}/>:<progress aria-label="Frames decoded" max={1} value={progress}/>}
   </section>
 }
 export default AuditPanel

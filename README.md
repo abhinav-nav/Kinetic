@@ -25,13 +25,19 @@ Open [the local station](http://127.0.0.1:4173). Keep the same host and port bet
 3. Choose Start linked retry and select the Clean transfer clip. Confirm again. Check the parent link. An eligible take still needs a reviewer. Test clips stay out of the accepted index even if approved.
 4. Choose **Camera bump** in Capture with the red-to-blue command. Motion alone should pass. In Review, select **Mat alignment → Peak** and drag the comparison divider across the bin edges. A sustained 12 px shift should block approval. This synthetic clip simulates a camera shift.
 5. Try a live correction such as “हरा नहीं, लाल ब्लॉक सुनहरे डिब्बे में रखो।” Check the resulting task, listen to a cue, and try an ambiguous instruction. Wait for Listening and finish before 11 seconds. A timed-out instruction is discarded. Do not move until the task is confirmed.
-6. Go to **Validation**. Filter the controlled benchmark by condition and download the raw results. Use the separate physical test bench for an operator trial.
+6. Go to **Validation → After placement → Replay exit and return**. The block settles, leaves the bin and returns. Both the first decision and the final image look correct. Choose **Loop change** to see why the audit holds the clip.
+
+### Inspect an event
+
+Use the frame buttons to step through measured samples. Focus either player slider for keyboard control. Left and right move one recorded frame. Home and End jump to the first and last frames. Space plays or pauses. O and D seek to the original onset and decision. L repeats the flagged interval at half speed. In the visual audit, **Show in player** opens the exact selected frame. Keyboard commands cannot approve or exclude takes.
 
 ## Physical setup
 
 Print [the A4 station mat](public/station.svg) in landscape at actual size. Use matte red and green pieces roughly 20–26 mm wide. Fix a 16:9 camera above the station with diffuse lighting. Keep the full mat within the center crop. In Capture, choose the camera or a consented local video, calibrate the four mat corners clockwise from top left and confirm the rectified preview. Changing sources clears calibration.
 
-Begin with both blocks on the crosses. Hold still for one second. Move only the chosen object and keep it in its landing zone for half a second. A thin pusher or a side grip minimizes occlusion. The app observes a 2D displacement, not a physical grasp. The blue and gold areas are fixed geometric zones. It does not infer arbitrary bins. A significant gap or ambiguous movement triggers review. Each take ends at the first terminal outcome or a 12-second timeout. The detector cannot judge events after recording stops.
+Begin with both blocks on the crosses. Hold still for one second. Move only the chosen object. Keep both blocks visible and still until capture stops. A thin pusher or a side grip minimizes occlusion. The app observes 2D displacement in fixed geometric zones. It cannot detect grasp success or infer arbitrary bins. A significant gap or ambiguous movement triggers review.
+
+After the first 500 ms stable placement, single capture aims to observe another 750 ms within the 12-second limit. Ending the take or reaching the end of the file can shorten this check. Other terminal decisions stop capture immediately. For full-file coverage, choose **Batch videos**. No method here can judge events after recording stops.
 
 ## Inspect a spoken instruction
 
@@ -62,6 +68,7 @@ Choose **Review → Check & prepare** for the whole station or one batch. Downlo
 npm run check
 npm run bench
 npm run bench:registration
+npm run bench:continuity
 npm run build
 ```
 
@@ -70,6 +77,8 @@ npm run build
 The current controlled run had 192 exact verdicts, including 0 false approvals among 128 non-ready cases. The requested-object final-frame rule passed 96 of those 128. The simulation and detector share geometry and the shapes are simple. These counts say nothing about error rates on a real collection floor. Physical validation is pending.
 
 The separate [alignment benchmark](public/registration.json) uses 52 controlled JPEG sequences rendered from the printable mat. Color tracking alone marked all 12 sustained-shift trials ready. The independent grayscale check held all 12 and held none of 20 stable controls. Four one-frame jumps required inspection and 16 ambiguous scenes produced no reliable alignment decision. See [registration method and limits](docs/forensics.md#background-registration) before interpreting the numbers.
+
+The [post-placement benchmark](src/continuity-bench.json) covers 32 synthetic JPEG sequences. All 20 adverse sequences passed the initial motion rule, including eight that also passed the final-frame check. The audit held all 20. Eight stable sequences passed and four brief visibility losses required inspection. See [placement checks](docs/forensics.md#after-placement) for the thresholds, evidence limits and repeatable example.
 
 ## Deployment boundary
 

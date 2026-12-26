@@ -73,6 +73,7 @@ The station tracks the first displayed video stream, center-cropped to 16∶9 an
 | `labelToDecisionMs` | Decision minus the human mark, in matched error cases only. A negative value means the detector fired before the reviewer’s mark. The summary gives the nearest-rank p95 and the matching sample count. |
 | `window.clipped` | The full video continues beyond the selected window. Null means no duration metadata. |
 | `evidence.samplesAfterDecision` | Later samples inside the selected window. The temporal verdict latches on the first terminal condition, while the final-frame comparison considers the last sampled image. |
+| `continuity` | The strongest issue in later samples after a successful placement. A null value can also mean that the clip ended at the decision. Check the sample count before claiming coverage. |
 
 `summary.labels` is null for a completely unlabeled run. In a labeled run the confusion matrix has expected classes in rows and observed classes in columns, including a separate error column. The `scored` denominator excludes unreadable clips. Inspect `errors` before interpreting any ratio. Compare `falseReady` and `baselineFalseReady` using the same `unsafe` denominator. An operator should mark the ground truth before looking at model decisions.
 
@@ -83,6 +84,10 @@ Visibility gaps, low frame rates, out-of-plane motion, camera movement and repea
 Each completed clip includes a `registration` summary from the grayscale [background registration check](forensics.md#background-registration). With `--tracks`, `offsets` follows the same order as `tracks`. The initial reference has a null offset. Unresolved matches are distinct from measured zero displacement. The summary counts sustained shifts under `alignmentHolds` and brief or inconclusive cases under `alignmentChecks`.
 
 This measurement covers the entire selected window, including any material after a latched motion verdict. The browser usually stops shortly after that decision. The CLI decodes the input video directly, while Review checks the archived JPEGs. The measured frames and offsets can therefore differ. `observed` and `--strict` continue to evaluate the color and timing labels. A ready motion verdict alone is insufficient for release. Check registration separately and use the full visual audit before approval.
+
+### After the first decision
+
+The CLI records the first motion decision in `observed`. Scoring and `--strict` compare this decision with the motion label. Inspect `summary.continuityHolds` and `summary.continuityChecks` separately. A discrepancy after a successful transfer prevents approval in the station. A brief anomaly needs human inspection and a note. The CLI examines the original decoded video, while browser Review checks both the recorded trace and stored JPEGs. See [the placement policy](forensics.md#after-placement).
 
 ## Browser batch review
 

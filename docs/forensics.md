@@ -61,3 +61,36 @@ A translated image alone cannot distinguish camera movement, scene motion or mat
 Run `npm run bench:registration` to regenerate [the alignment results](../public/registration.json). The harness renders the printable SVG at 640 × 360 with two colored blocks, computes the motion decision on those pixels, then JPEG-compresses and decodes 19 frames 100 ms apart for registration. Thirteen conditions each run on four tasks. They include a moving foreground patch, local glare, exposure ramps, small jitter, abrupt and gradual translations, periodic and blank backgrounds, out-of-range displacement and conflicting motion across two halves of the mat. The split case is an engineered disagreement between regions, not a physical parallax simulation.
 
 In this controlled run the estimator flagged 12 of 12 sustained translations, held none of 20 stable trials, identified four transient jumps and abstained on 16 ambiguous cases. The motion detector alone marked all 12 sustained translations ready. Four task variants share the same background per condition. These are synthetic regression checks on a known geometry. Real-world error rates need separate physical recordings. The additional H.264 test in `npm run test:video` checks the bundled Camera bump clip through FFmpeg.
+
+## After placement
+
+Open **Replay → Exit and return**. Wait for the amber audit hold, then use **Loop change**. The block rests in the destination for half a second, leaves it and returns before the last frame. Saving the example for review reruns tracking from the rendered pixels. It cannot enter the accepted index.
+
+The live motion reducer keeps the timestamp and result of the first terminal event. On a successful placement, a separate check compares each later sample with both boxes at that first decision. The audit repeats this independently on decoded frames. Its JSON records the two findings in `continuity.recorded` and `continuity.decoded`. The first observed issue begins at `at`. The `through` field identifies the confirming observation or the last affected frame of a short recovered event. The most severe finding takes precedence. Duplicate findings at the same onset appear once in the interface.
+
+| Evidence after placement | Result |
+|---|---|
+| No later samples | No coverage. The audit explicitly reports this limit. |
+| Both tracks remain visible, stable and the target stays in its zone | No additional restriction. The other visual checks still apply. |
+| Movement, scale change or loss of destination overlap followed by recovery before persistence is confirmed | Inspect the evidence. A note is required before approval. |
+| A run starting with movement, a scale change or loss of overlap stays abnormal for 200 ms | Hold, even if the last frame looks correct. |
+| A run starting with a missing block lasts 600 ms, including recovery at the threshold | Hold. Shorter recovered losses require inspection. |
+| A clock gap over 320 ms or an abnormal last observation | Hold. |
+
+Displacement uses the distance between centers divided along each axis by the corresponding reference box dimension. A distance over 0.42 triggers the movement test. The area ratio must remain in [0.48, 1.85]. At least 80% of the target footprint must overlap the confirmed zone. Consecutive abnormal samples form one run, even if the reason changes. No missing coordinates are interpolated.
+
+Single capture targets 750 ms of additional observation after a stable placement. End of media, the 12-second transfer limit or an operator stop can shorten that observation. Batch and command-line analysis check through the last sample of the selected window. No check proves stability outside the available recording. Occlusion, lighting changes or tracker jitter can mimic a second action.
+
+The recorded trace is checked again when saving an approval, exporting an accepted index, building a QA receipt and reconciling that receipt with evidence. Older evidence stays readable for individual recovery. If a previous approval no longer passes, retain the individual archive and review a fresh copy or replacement before building a collection. A receipt alone cannot independently reconstruct the pixels.
+
+### Reproduce the placement trials
+
+Run `npm run bench:continuity` and then `npm run build`. The [raw results](../src/continuity-bench.json) include the task, condition, observed outcome and timing. Each of eight controlled scenarios runs across the four object and bin combinations. Each sequence renders 27 frames 100 ms apart on the printable mat. The harness measures pixels before JPEG encoding and again after decoding, with the same thresholds as the station.
+
+| Cases | Trials | Observed outcome |
+|---|---:|---|
+| Settled and small jitter | 8 | 8 consistent |
+| Exit, exit and return, second action, late occlusion and final-frame exit | 20 | 20 held |
+| Brief visibility loss | 4 | 4 marked for inspection |
+
+All 20 adverse trials had an early successful motion decision. Eight also passed the last-frame placement test. Both traces agreed on the severity of all 32 checks. A separate compressed-video test covers the target briefly after placement using FFmpeg and verifies that the CLI detects this even when the initial decision and final picture pass. These controlled tests share the same geometry and color assumptions as the station. They do not measure performance on independent human demonstrations.

@@ -7,6 +7,11 @@ export const bins: Record<Bin,Box>={blue:{x:.77,y:.275,w:.265,h:.355},gold:{x:.7
 export const homes:Record<Block,Box>={red:{x:.204,y:.285,w:.122,h:.2},green:{x:.204,y:.721,w:.122,h:.2}}
 export const policy={version:'1.0',missing:600,dwell:500,move:200,timeout:12000,minStart:400,gap:320,minOverlap:.8}
 const dist=(a:Box,b:Box)=>Math.hypot((a.x-b.x)/b.w,(a.y-b.y)/b.h)
+export const displaced=(a:Box,b:Box)=>dist(a,b)>.42
+export function rescaled(a:Box,b:Box){
+ const area=(a.w*a.h)/(b.w*b.h)
+ return area<.48||area>1.85
+}
 export function overlap(a:Box,b:Box){
  const axis=(x:number,u:number,y:number,v:number)=>Math.max(0,Math.min(x+u/2,y+v/2)-Math.max(x-u/2,y-v/2))
  return axis(a.x,a.w,b.x,b.w)*axis(a.y,a.h,b.y,b.h)/(a.w*a.h)
@@ -45,12 +50,9 @@ export function evaluate(samples:Sample[],task:Task,finished=false):Result{
     if(t-first>=policy.minStart)armed=true
     continue
    }
-   if(blocks.some(k=>{
-    const area=(frame[k]!.w*frame[k]!.h)/(start![k].w*start![k].h)
-    return area<.48||area>1.85
-   }))return result('review','Object scale changed. Check camera position or occlusion.')
-   const changed=dist(a,start![target])>.42
-   if(dist(b,start![extra])>.42){
+   if(blocks.some(k=>rescaled(frame[k]!,start![k]!)))return result('review','Object scale changed. Check camera position or occlusion.')
+   const changed=displaced(a,start![target])
+   if(displaced(b,start![extra])){
     if(move<0)move=t
     dwell=-1;anchor=null
     if(t-move>=policy.move)return changed||moved?result('review','Both blocks moved during one transfer.',move):result('block','The '+extra+' block moved while '+target+' stayed home.',move)

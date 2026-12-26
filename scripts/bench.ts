@@ -1,6 +1,7 @@
 import {createCanvas} from '@napi-rs/canvas'
 import {evaluate,finalFrame} from '../src/engine.ts'
-import {simulate,scenarios,type Scene} from '../src/scene.ts'
+import {simulate,motionScenarios as scenarios} from '../src/scene.ts'
+type Scene=keyof typeof scenarios
 import {writeFileSync} from 'node:fs'
 const expected={detour:'block',clean:'ready',wrongBin:'bin',occluded:'review',double:'review',cross:'ready'}
 const conditions=[

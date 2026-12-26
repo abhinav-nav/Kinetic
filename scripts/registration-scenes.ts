@@ -31,11 +31,12 @@ function offset(condition:Condition,i:number){
  if(condition==='Outside search')return [38,26]
  return [0,0]
 }
-export async function makeSequence(condition:Condition,task:Task={object:'red',bin:'blue'}){
+export type Extension='Settled'|'Jitter'|'Exit'|'Exit and return'|'Second action'|'Brief loss'|'Late occlusion'|'Last frame exit'
+export async function makeSequence(condition:Condition,task:Task={object:'red',bin:'blue'},extension?:Extension){
  const bg=await printArea(),canvas=createCanvas(W,H),ctx=canvas.getContext('2d')
  const reader=createCanvas(W,H).getContext('2d')
  const detect=tracker(W,H),samples:Sample[]=[],frames:string[]=[]
- for(let i=0;i<=18;i++){
+ for(let i=0;i<=(extension?26:18);i++){
   const [x,y]=offset(condition,i)
   ctx.fillStyle='#f9f9f9';ctx.fillRect(0,0,W,H)
   if(condition==='Repeated pattern'){
@@ -58,7 +59,15 @@ export async function makeSequence(condition:Condition,task:Task={object:'red',b
   for(const k of blocks){
    const start=homes[k],end=bins[task.bin]
    const p=k===task.object?Math.min(1,Math.max(0,(i-6)/4)):0
-   const bx=W*(start.x+(end.x-start.x)*p),by=H*(start.y+(end.y-start.y)*p)
+   let bx=W*(start.x+(end.x-start.x)*p)
+   const by=H*(start.y+(end.y-start.y)*p)
+   if(extension&&i>=17){
+    if(extension==='Jitter')bx+=(i%3-1)*3
+    if(k===task.object){
+     if(extension==='Late occlusion'||(extension==='Brief loss'&&i===19))continue
+     if(extension==='Exit'||extension==='Exit and return'&&i<=21||extension==='Last frame exit'&&i===26)bx-=140
+    }else if(extension==='Second action')bx+=Math.min(5,i-16)*19
+   }
    ctx.fillStyle=k==='red'?'#d02b26':'#198347'
    ctx.fillRect(Math.round(bx)-25+x,Math.round(by)-25+y,50,50)
   }
@@ -67,7 +76,7 @@ export async function makeSequence(condition:Condition,task:Task={object:'red',b
   }
   // A changing border prevents a bit-identical frame hold. It is outside the
   // search area and never included among reference points.
-  ctx.fillStyle='rgb('+i*11+',98,98)';ctx.fillRect(0,0,8,8)
+  ctx.fillStyle='rgb('+(i*11%256)+',98,98)';ctx.fillRect(0,0,8,8)
   samples.push(detect(ctx.getImageData(0,0,W,H),i*100))
   frames.push(canvas.toDataURL('image/jpeg',.68))
  }

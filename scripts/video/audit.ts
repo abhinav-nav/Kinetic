@@ -10,6 +10,7 @@ import {z} from 'zod'
 import {calibrationSchema,rectify} from '../../src/calibration.ts'
 import {bins,homes,tracker,evaluate,policy,finalFrame,type Sample} from '../../src/engine.ts'
 import {registerBackground,summarizeRegistration,type Registration} from '../../src/registration.ts'
+import {continuity} from '../../src/continuity.ts'
 
 if(typeof ImageData==='undefined'){
   Object.defineProperty(globalThis,'ImageData',{value:NativeImageData,configurable:true})
@@ -173,6 +174,7 @@ async function inspect(root:string,clip:Clip,tracks:boolean){
   return {
     id:clip.id,task:clip.task,expected:clip.expected??null,observed:result.status,reason:result.reason,
     source:input,calibration:clip.calibration??null,pixelTimelineSha256,registration,
+    continuity:continuity(samples,clip.task,result),
     window:{startMs:clip.startMs,requestedMs:clip.durationMs,lastSampleMs:last.t,
       clipped:input.durationMs===null?null:input.durationMs>clip.startMs+clip.durationMs},
     timing:{onsetMs:result.onset,decisionMs,evidenceSpanMs:decisionMs-result.onset,eventMs:clip.eventMs??null,
@@ -196,6 +198,8 @@ function summary(rows:(Success|Failure)[]){
   return {
     total:rows.length,completed:completed.length,errors:rows.length-completed.length,byVerdict:hist(rows),
     alignmentHolds:completed.filter(r=>r.registration.state==='shift').length,
+    continuityHolds:completed.filter(r=>r.continuity?.severity==='discrepancy').length,
+    continuityChecks:completed.filter(r=>r.continuity?.severity==='inspect').length,
     alignmentChecks:completed.filter(r=>['transient','unknown'].includes(r.registration.state)).length,
     labels:labelled.length?{
       supplied:labelled.length,scored:scored.length,exact,unsafe:unsafe.length,

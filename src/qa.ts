@@ -3,6 +3,7 @@ import {digest,type Take} from './archive.ts'
 import {policy} from './engine.ts'
 import {causes,primaryCause,visibility,type Cause} from './insights.ts'
 import {verifiedRows} from './storage.ts'
+import {requireContinuity} from './continuity.ts'
 
 const id=z.string().uuid(),stamp=z.iso.datetime(),n=z.number().int().nonnegative()
 const hash=z.string().regex(/^[a-f0-9]{64}$/)
@@ -29,6 +30,7 @@ export const maxReportSize=16*1024*1024
 // Positive allowlist. Keep notes, source phrases, speech, words, frame data
 // and raw tracks out of the handoff, even if future takes gain more fields.
 export function measurements(t:Take){
+ requireContinuity(t)
  const loss=visibility(t.samples,t.result.at)
  return {
   id:t.id,created:t.created,origin:t.origin,parent:t.parent??null,batch:t.batch??null,

@@ -10,6 +10,9 @@ import {type Block,type Task,type Status,type Command,type Outcome,cap,cue,time,
 import {blocks,bins,homes,evaluate,finalFrame,type Sample,type Result} from './engine.ts'
 import {type Scene,scenarios,draw} from './scene.ts'
 import {post} from './speech.ts'
+import {StepBack,StepForward,Repeat} from 'lucide-react'
+import {continuity,type ContinuityIssue} from './continuity.ts'
+import {eventWindow,frameIndex,loopTime,playerKey,stepTime} from './playback.ts'
 export const shortId=(t:Take)=>t.id.slice(0,7).toUpperCase()
 export function TaskLine({task}:{task:Task}){
  return <div className="taskline"><span><i className={task.object}/>{cap(task.object)} block</span><ArrowRight size={17}/><span><i className={task.bin}/>{cap(task.bin)} bin</span></div>
@@ -42,7 +45,7 @@ export function Overlay({sample,path,task,alert=false,guide=false}:{sample?:Samp
 }
 export function Evidence({c,t,hidden=false}:{c:Capture,t:number,hidden?:boolean}){
  const canvas=useRef<HTMLCanvasElement>(null)
- const idx=Math.max(0,c.samples.findLastIndex(s=>s.t<=t)),frame=c.samples[idx]
+ const idx=frameIndex(c.samples,t),frame=c.samples[idx]
  const visible=c.samples.slice(0,idx+1)
  const outcome=evaluate(visible,c.command.task)
  useEffect(()=>{if(c.scene)draw(canvas.current!.getContext('2d')!,c.scene,frame.t,c.command.task)},[c,frame])
@@ -50,10 +53,10 @@ export function Evidence({c,t,hidden=false}:{c:Capture,t:number,hidden?:boolean}
  {c.scene?<canvas width={960} height={540} ref={canvas} aria-label="Rendered transfer scene"/>:<img src={c.frames?.[idx]} alt="Station frame"/>}
  {!hidden&&<Overlay guide={!c.scene} task={c.command.task} sample={frame} path={visible} alert={outcome.status==='block'}/>}
  <span className="rec"><b/>{c.scene||c.origin==='test'?'SIMULATION':c.origin==='video'?'VIDEO':'CAM 01'}</span>
- <span className="frame">F{String(idx).padStart(3,'0')}  ·  {time(frame.t)}</span>
+ <span className="frame">Frame {idx+1} / {c.samples.length} · {time(frame.t)}</span>
  </div>
 }
-export function Timeline({c,t,setT,outcome}:{c:Capture,t:number,setT:(n:number)=>void,outcome:Result}){
+export function Timeline({c,t,setT,outcome,issue,keyboard,description}:{c:Capture,t:number,setT:(n:number)=>void,outcome:Result,issue:ContinuityIssue|null,keyboard:React.KeyboardEventHandler<HTMLInputElement>,description:string}){
  const dur=Math.max(1,c.samples.at(-1)!.t)
  const pct=(n:number)=>(n/dur*100)+'%'
  return <div className="timeline">
@@ -69,14 +72,18 @@ export function Timeline({c,t,setT,outcome}:{c:Capture,t:number,setT:(n:number)=
  </div></div>)}
  <div className="scrub">
  <div className="band" style={{left:pct(outcome.onset),width:pct(outcome.at-outcome.onset)}}/>
+ {issue&&<div className="band late" style={{left:pct(issue.at),width:pct(issue.through-issue.at)}}/>}
  <span className="needle" style={{left:pct(t)}}/>
- <input aria-label="Seek through take" type="range" min={0} max={dur} value={t} onChange={e=>setT(+e.target.value)}/>
+ <input aria-label="Seek through take" aria-valuetext={description} type="range" min={0} max={dur} value={t} onKeyDown={keyboard} onChange={e=>setT(+e.target.value)}/>
  </div></div>
  <div className="legend"><span><b/>Away from home</span><span><b/>Missing evidence</span><button onClick={()=>setT(outcome.at)}><Clock3 size={14}/> Jump to decision · {time(outcome.at)}</button></div>
+ {issue&&<button className="late-jump" onClick={()=>setT(issue.at)}>Change after placement · {time(issue.at)} <ArrowRight/></button>}
  </div>
 }
 export function Speak({task,status,enabled,auto=false}:{task:Task,status:Outcome,enabled:boolean,auto?:boolean}){
- const [lang,setLang]=useState<'hi-IN'|'en-IN'>(()=>localStorage.getItem('kt-lang')==='en-IN'?'en-IN':'hi-IN')
+ const [lang,setLang]=useState<'hi-IN'|'en-IN'>(()=>{
+  try{return window.localStorage.getItem('kt-lang')==='en-IN'?'en-IN':'hi-IN'}catch{return 'hi-IN'}
+ })
  const [msg,setMsg]=useState(''),player=useRef<HTMLAudioElement|null>(null),serial=useRef(0)
  function stop(){serial.current++;player.current?.pause();setMsg('')}
  async function play(){
@@ -93,36 +100,81 @@ export function Speak({task,status,enabled,auto=false}:{task:Task,status:Outcome
   }catch{if(id===serial.current)setMsg('Voice unavailable. Read the cue.')}
  }
  useEffect(()=>{if(auto&&enabled)void play();return ()=>{serial.current++;player.current?.pause()}},[status,task])
- return <div className="speak"><div className="row"><small>OPERATOR CUE</small><div className="switch">{(['hi-IN','en-IN'] as const).map(l=><button key={l} className={lang===l?'selected':''} onClick={()=>{stop();setLang(l);localStorage.setItem('kt-lang',l)}}>{l==='hi-IN'?'हिंदी':'EN'}</button>)}</div></div>
+ function language(l:typeof lang){
+  stop();setLang(l)
+  try{window.localStorage.setItem('kt-lang',l)}catch{/* Keep this session's preference when persistence is unavailable. */}
+ }
+ return <div className="speak"><div className="row"><small>OPERATOR CUE</small><div className="switch">{(['hi-IN','en-IN'] as const).map(l=><button key={l} aria-pressed={lang===l} className={lang===l?'selected':''} onClick={()=>language(l)}>{l==='hi-IN'?'हिंदी':'EN'}</button>)}</div></div>
  <div className="cue"><button aria-label="Play operator cue" className="icon" disabled={!enabled} title="Play with Bulbul v4 Flash" onClick={()=>msg==='Playing…'?stop():play()}>{msg==='Playing…'?<Pause/>:<Volume2/>}</button><span lang={lang}>{cue(task,status,lang)}</span></div>
  <span className="tiny">{enabled?msg||'Bulbul v4 Flash · click to hear':'Text only · Sarvam offline'}</span></div>
 }
-export function Compare({c,result}:{c:Capture,result:Result}){
+export function Compare({c,result,hold}:{c:Capture,result:Result,hold?:string}){
  const passes=finalFrame(c.samples.at(-1)!,c.command.task)
  return <div className="compare"><div className="row"><h3>Why check the full take?</h3><span className="mono muted">{c.samples.length} frames</span></div>
- <div className="contrast"><div><small>FINAL FRAME ONLY</small><strong>{passes?'Pass':'Hold'}</strong><p>{passes?'The correct block ends inside the target.':'No confirmed target placement in the last frame.'}</p></div><ChevronsRight/><div><small>KINETIC · FULL TRACE</small><strong>{result.status==='ready'?'Ready':'Hold'}</strong><p>{result.reason}</p></div></div></div>
+ <div className="contrast"><div><small>FINAL FRAME ONLY</small><strong>{passes?'Pass':'Hold'}</strong><p>{passes?'The correct block ends inside the target.':'No confirmed target placement in the last frame.'}</p></div><ChevronsRight/><div><small>KINETIC · FULL TRACE</small><strong>{!hold&&result.status==='ready'?'Ready':'Hold'}</strong><p>{hold||result.reason}</p></div></div></div>
 }
 export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capture,stored?:Take,enabled:boolean,save:(t:Take)=>Promise<void>,change?:(s:Scene)=>void,scene?:Scene,retry:()=>void,select:(t:Take)=>void}){
  const alive=useRef(true)
  useEffect(()=>{alive.current=true;return ()=>{alive.current=false}},[])
  const outcome=useMemo(()=>evaluate(c.samples,c.command.task,true),[c])
  const dur=c.samples.at(-1)!.t
- const [t,seek]=useState(c.scene==='detour'?3000:Math.min(dur,outcome.at+200)),[play,setPlay]=useState(false),[hide,toggle]=useState(false)
+ const recorded=useMemo(()=>continuity(c.samples,c.command.task,outcome),[c,outcome])
+ const [t,seek]=useState(recorded?recorded.through:c.scene==='detour'?Math.min(dur,3000):Math.min(dur,outcome.at+200)),[play,setPlay]=useState(false),[hide,toggle]=useState(false)
  const [audit,report]=useState<AuditReport|null>(null)
  const current=audit&&audit.id===stored?.id?audit:null
  const [note,write]=useState(''),[active,setActive]=useState(-1)
- const at=(v:number)=>{seek(v);setPlay(false)}
+ const decoded=current?.continuity?.decoded
+ const issue=decoded&&(!recorded||recorded.severity==='inspect'&&decoded.severity==='discrepancy')?decoded:recorded
+ const lateHold=issue?.severity==='discrepancy'
+ const hold=lateHold?issue.reason:current?.level==='discrepancy'?current.findings[0]?.reason||'Visual evidence mismatch.':undefined
+ const flaggedAt=lateHold?issue.at:current?.findings[0]?.at??outcome.onset
+ const [loop,repeat]=useState(false)
+ const slider=useRef<HTMLInputElement>(null)
+ const focusStart=issue?.at??outcome.onset,focusEnd=issue?.through??outcome.at
+ const windowMs=useMemo(()=>eventWindow(c.samples,focusStart,focusEnd),[c,focusStart,focusEnd])
+ const frame=frameIndex(c.samples,t)
+ const description='Frame '+(frame+1)+' of '+c.samples.length+' at '+c.samples[frame].t+' milliseconds'
+ const at=(v:number)=>{seek(v);setPlay(false);repeat(false)}
+ function inspect(ms:number){
+  at(ms);slider.current?.focus({preventScroll:true});slider.current?.closest('section')?.scrollIntoView({block:'center'})
+ }
+ function togglePlay(){
+  if(play){at(t);return}
+  if(t>=dur)seek(0)
+  setPlay(dur>0)
+ }
+ function toggleLoop(){
+  if(loop){at(t);return}
+  if(windowMs.end<=windowMs.start)return
+  seek(windowMs.start);repeat(true);setPlay(true)
+ }
+ function keyboard(e:React.KeyboardEvent<HTMLInputElement>){
+  if(e.altKey||e.metaKey||e.ctrlKey||e.shiftKey||e.nativeEvent.isComposing)return
+  const action=playerKey(e.key,c.samples,t,outcome.onset,outcome.at)
+  if(action===undefined)return
+  e.preventDefault()
+  if(typeof action==='number')at(action)
+  else if(!e.repeat)action==='play'?togglePlay():toggleLoop()
+ }
  useEffect(()=>{
   if(!play)return
-  const start=performance.now()-t
+  const start=performance.now()
   let frame=0
-  function step(){const now=performance.now()-start;seek(Math.min(dur,now));if(now>=dur)setPlay(false);else frame=requestAnimationFrame(step)}
+  function step(){
+   const elapsed=performance.now()-start
+   if(loop)seek(loopTime(windowMs,elapsed*.5))
+   else{
+    seek(Math.min(dur,t+elapsed))
+    if(t+elapsed>=dur){setPlay(false);return}
+   }
+   frame=requestAnimationFrame(step)
+  }
   frame=requestAnimationFrame(step)
   return ()=>cancelAnimationFrame(frame)
- },[play,dur])
- const cmd=c.command,ok=outcome.status==='ready'
+ },[play,dur,loop,windowMs])
+ const cmd=c.command,ok=outcome.status==='ready'&&!hold
  const words=alignedWords(cmd)
- const blocked=!current||current.level==='discrepancy'||(current.level==='inspect'&&!note.trim())
+ const blocked=!!hold||!current||current.level==='discrepancy'||(current.level==='inspect'&&!note.trim())
  const review=async(verdict:Take['review'])=>{
   if(verdict==='accepted'&&blocked)return
   const proof=current?auditSummary(current):undefined
@@ -134,13 +186,19 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
   <section className="panel visual">
    <div className="row head">
    {change?<select className="scene" aria-label="Replay scenario" value={scene} onChange={e=>change(e.target.value as Scene)}>{Object.entries(scenarios).map(([k,v],i)=><option key={k} value={k}>{'0'+(i+1)+'  /  '+v}</option>)}</select>:<h3>Take {stored&&shortId(stored)}</h3>}
-   <button className={'sub '+(!hide?'active':'')} onClick={()=>toggle(!hide)}><ScanLine size={16}/> {hide?'Show tracks':'Tracks on'}</button></div>
+   <button aria-pressed={!hide} className={'sub '+(!hide?'active':'')} onClick={()=>toggle(!hide)}><ScanLine size={16}/> {hide?'Show tracks':'Tracks on'}</button></div>
    <Evidence c={c} t={t} hidden={hide}/>
-   <div className="controls"><button className="icon play" aria-label={play?'Pause':'Play take'} onClick={()=>{if(t>=dur)seek(0);setPlay(!play)}}>{play?<Pause/>:<Play fill="currentColor"/>}</button>
+   <div className="controls"><button className="icon play" disabled={!dur} aria-label={play?'Pause':'Play take'} onClick={togglePlay}>{play?<Pause/>:<Play fill="currentColor"/>}</button>
    <button className="icon" aria-label="Restart" onClick={()=>at(0)}><RotateCcw size={17}/></button>
-   <input type="range" aria-label="Playback" min={0} max={dur||1} value={t} onChange={e=>at(+e.target.value)}/>
+   <input ref={slider} type="range" aria-label="Playback" aria-valuetext={description} aria-keyshortcuts="ArrowLeft ArrowRight Space O D L Home End" min={0} max={dur||1} value={t} onKeyDown={keyboard} onChange={e=>at(+e.target.value)}/>
    <span className="mono">{time(t)}</span></div>
-   <Timeline c={c} outcome={outcome} t={t} setT={at}/>
+   <div className="frame-tools">
+    <button className="icon" aria-label="Previous frame" title="Previous frame" disabled={!frame} onClick={()=>at(stepTime(c.samples,t,-1))}><StepBack/></button>
+    <button className="icon" aria-label="Next frame" title="Next frame" disabled={frame===c.samples.length-1} onClick={()=>at(stepTime(c.samples,t,1))}><StepForward/></button>
+    <button className={'sub '+(loop?'active':'')} aria-pressed={loop} disabled={windowMs.start===windowMs.end} onClick={toggleLoop}><Repeat/> {loop?'Stop loop':issue?'Loop change':'Loop decision'} · ½×</button>
+    <details><summary>Keys</summary><p>Focus either slider. Use ← → for one frame, Space for play or pause, Home and End for the first and last frames, O for onset, D for the decision and L to loop the highlighted event.</p></details>
+   </div>
+   <Timeline c={c} outcome={outcome} t={t} setT={at} issue={issue} keyboard={keyboard} description={description}/>
   </section>
   <aside className="panel right">
    <div className="row"><small>INSTRUCTION</small><span className="provider"><AudioLines size={15}/>{cmd.source==='Local'?'Local parser':c.scene?'Sarvam · saved':'Sarvam'}</span></div>
@@ -150,27 +208,30 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
    {cmd.gloss&&<p className="gloss">{cmd.gloss}</p>}
    {cmd.warning&&<p className="warning">{cmd.warning}</p>}
    <TaskLine task={cmd.task}/><CheckTrace cmd={cmd}/>
-   <div className={'verdict '+(ok?'positive':'')}><div className="row"><span>{ok?<Check/>:<TriangleAlert/>} {time(outcome.at)}</span><StatusPill status={outcome.status}/></div>
-   <h2>{titles[outcome.status]}</h2><p>{outcome.reason}</p>
-   <button onClick={()=>at(Math.max(0,outcome.onset-100))}>Inspect onset at {time(outcome.onset)} <ArrowRight size={15}/></button></div>
-   <Speak task={cmd.task} status={outcome.status as Outcome} enabled={enabled}/>
+   <div className={'verdict '+(ok&&!issue?'positive':'')}><div className="row"><span>{ok&&!issue?<Check/>:<TriangleAlert/>} {time(hold?flaggedAt:outcome.at)}</span>{hold?<span className="chip block">Audit hold</span>:issue?<span className="chip review">Inspect</span>:<StatusPill status={outcome.status}/>}</div>
+   <h2>{hold?lateHold?'Placement changed':'Visual check failed':issue?'Check placement':titles[outcome.status]}</h2>
+   <p>{hold||issue?.reason||outcome.reason}</p>
+   {hold&&<p className="first-verdict">Motion at {time(outcome.at)} · {titles[outcome.status]}</p>}
+   <button onClick={()=>inspect(hold?flaggedAt:issue?.at??outcome.onset)}>{hold||issue?'Inspect flagged frame':'Inspect onset at '+time(outcome.onset)} <ArrowRight size={15}/></button></div>
+   {!hold&&!issue&&<Speak task={cmd.task} status={outcome.status as Outcome} enabled={enabled}/>}
    <div className="actions">
    {!stored?<><button className="primary" onClick={retry}>{ok?'Record live take':'Try clean transfer'} <ArrowRight/></button>
    <button className="secondary" onClick={async()=>{const r=makeTake(c);try{await save(r);if(alive.current)select(r)}catch{/* Queue reports write failures. */}}}><FileCheck2/> Save to review</button></>:<>
     {stored.review==='pending'?<>
-    <input placeholder="Reviewer note (optional)" aria-label="Reviewer note" value={note} maxLength={360} onChange={e=>write(e.target.value)}/>
+    <input placeholder={ok&&current?.level==='inspect'?'Note required to approve':'Reviewer note (optional)'} aria-label="Reviewer note" value={note} maxLength={360} onChange={e=>write(e.target.value)}/>
     {ok&&blocked&&<p className="warning">{!current?'Waiting for the independent pixel check below.':current.level==='inspect'?'Inspect the flagged evidence below and add a reviewer note.':'Independent check disagrees. This take must stay out of the dataset.'}</p>}
     {ok&&<button disabled={blocked} className="primary" onClick={()=>review('accepted')}><Check/> Approve take</button>}
     <button className="secondary" onClick={()=>review('excluded')}><X/> Exclude from dataset</button>
-    </>:<p className="reviewed">{cap(stored.review)} · {stored.note||'No note'}</p>}
+    </>:<><p className="reviewed">{cap(stored.review)} · {stored.note||'No note'}</p>
+    {stored.review==='accepted'&&hold&&<p role="alert" className="warning">This earlier approval conflicts with the current audit. Keep the individual file for review and collect a replacement before using this evidence.</p>}</>}
     <button className={ok?'secondary':'primary'} onClick={retry}>Start linked retry <ArrowRight/></button>
     <button className="sub" onClick={async()=>download(shortId(stored)+'.kinetic.json',await pack(stored))}><Download/> Export evidence</button>
    </>}
    </div>
   </aside>
  </div>
- {stored&&<AuditPanel take={stored} onReport={report}/>}
- <Compare c={c} result={outcome}/>
+ {stored&&<AuditPanel take={stored} onReport={report} inspect={inspect}/>}
+ <Compare c={c} result={outcome} hold={hold}/>
  {c.scene&&<p className="footnote">Synthetic motion · Saved Saaras v4 transcript of Bulbul-generated speech · 105B Conversations task extraction · Mayura translation. Speech and motion have separate clocks.</p>}
  </>
 }

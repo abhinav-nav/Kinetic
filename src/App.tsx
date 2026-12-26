@@ -11,7 +11,8 @@ import {Player,shortId,StatusPill,TaskLine} from './view.tsx'
 import {listQueue,saveTake,readTake,removeTake,exportIndex,type QueueEntry} from './storage.ts'
 import {type Take,unpack,download} from './archive.ts'
 import {type Command,cap,titles} from './domain.ts'
-import {simulate,offscreen,scenarios,type Scene} from './scene.ts'
+import {simulate,offscreen,motionScenarios as scenarios,type Scene} from './scene.ts'
+import {ContinuityReport} from './ContinuityReport.tsx'
 import {evaluate} from './engine.ts'
 import fixture from './fixture.json'
 import './style.css'
@@ -62,11 +63,12 @@ function Bench({go}:{go:(s:Scene)=>void}){
  <p>Controlled simulations · Six trajectories, four task combinations and eight camera conditions. The detector reads rendered pixels. The expected labels are used only for scoring.</p>
  {err?<p>Results unavailable. Run npm run bench and rebuild.</p>:<><div className="stats">{stats.map(([n,v])=><div key={n}><small>{n}</small><strong>{v}</strong></div>)}</div>
  <div className="scroll"><table><thead><tr><th>Scene</th><th>Trials</th><th>Expected</th><th>Exact</th><th>Final-frame passes</th><th>Example</th></tr></thead>
- <tbody>{(Object.keys(scenarios) as Scene[]).map(scene=>{
+ <tbody>{(Object.keys(scenarios) as (keyof typeof scenarios)[]).map(scene=>{
   const g=group.filter(r=>r.scene===scene)
   return <tr key={scene}><td>{scenarios[scene]}</td><td>{g.length}</td><td>{cap(g[0]?.expected||'—')}</td><td>{g.filter(r=>r.expected===r.observed).length}/{g.length}</td><td>{g.filter(r=>r.baseline).length}</td><td><button onClick={()=>go(scene)}>Replay <ArrowRight/></button></td></tr>
  })}</tbody></table></div>
  <p>{good.filter(r=>r.observed==='ready').length} of {good.length} clean trials passed. The final-frame baseline checks only where the requested block ends. Simulations share the station geometry. Physical accuracy and latency remain unmeasured.</p></>}
+ <ContinuityReport replay={()=>go('return')}/>
  <RegistrationReport/>
  <LanguageReport/>
  <div className="source"><a className="secondary" href="/bench.json" download="kinetic-benchmark.json"><Download/> Raw results</a><a className="primary" href="/bench.html" target="_blank" rel="noreferrer">Physical test bench <ArrowRight/></a></div></div>
@@ -193,7 +195,7 @@ function App(){
  <div className="source"><label className="secondary"><Upload/> Import evidence<input type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];if(f)void load(f);e.target.value=''}}/></label>
  <button className="secondary" disabled={!accepted.length||exporting} onClick={index}><Download/> {scope?'All accepted':'Accepted index'} ({accepted.length})</button></div></div>
  {!subset.length&&<div className="empty"><Inbox size={40}/><h2>No {filter==='all'?'':filter} takes yet</h2><p>Record a transfer or save a simulation to rehearse the review workflow.</p><button className="primary" onClick={()=>pick('Replay')}>Explore replay <ArrowRight/></button></div>}
- {subset.map(t=><button key={t.id} className="take" onClick={()=>select(t)}><div><small>{t.batch?'#'+t.batch.item+' · ':''}{shortId(t)} · {t.origin==='fixture'||t.origin==='test'?'SIMULATION':t.origin.toUpperCase()}</small><p>{new Date(t.created).toLocaleString()}</p></div><TaskLine task={t.command.task}/>{t.audit?.level==='discrepancy'?<span className="chip block">Audit hold</span>:t.review==='pending'&&t.audit?.level==='inspect'&&t.result.status==='ready'?<span className="chip review">Inspect</span>:<StatusPill status={t.result.status}/>}<span>{cap(t.review)}</span><ChevronRight/></button>)}
+ {subset.map(t=><button key={t.id} className="take" onClick={()=>select(t)}><div><small>{t.batch?'#'+t.batch.item+' · ':''}{shortId(t)} · {t.origin==='fixture'||t.origin==='test'?'SIMULATION':t.origin.toUpperCase()}</small><p>{new Date(t.created).toLocaleString()}</p></div><TaskLine task={t.command.task}/>{t.result.status==='ready'&&triage(t)==='hold'||t.audit?.level==='discrepancy'?<span className="chip block">Audit hold</span>:t.review==='pending'&&triage(t)==='inspect'?<span className="chip review">Inspect</span>:<StatusPill status={t.result.status}/>}<span>{cap(t.review)}</span><ChevronRight/></button>)}
  <p className="footnote">Stored on this device only. Accepted index excludes simulations. Import verifies the checksum and replays the decision. Imported files require fresh review.</p>
  </section>)}
  {route==='Recorder'&&<Suspense fallback={<p role="status">Opening recorder…</p>}><Recorder takes={takes}/></Suspense>}

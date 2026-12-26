@@ -1,6 +1,7 @@
 // Read-only pixel audit. The stored trace is compared with measurements from
 // decoded images and is never used to initialize or correct the fresh tracker.
 import type { Take } from './archive.ts'
+import {continuity,type ContinuityIssue} from './continuity.ts'
 import { blocks, evaluate, policy, tracker, type Box, type Pixels, type Result, type Sample } from './engine.ts'
 import { draw } from './scene.ts'
 import {registerBackground,summarizeRegistration,shiftThresholdPx,type Registration,type RegistrationSummary} from './registration.ts'
@@ -23,6 +24,7 @@ export type AuditProfile = {
 }
 export type AuditReport = {
   version: 'visual-audit-1'
+  continuity?:{recorded:ContinuityIssue|null,decoded:ContinuityIssue|null}
   registration: RegistrationSummary
   id: string
   source: Take['origin']
@@ -165,6 +167,10 @@ export async function auditPixels(take:AuditInput,read:FrameReader,opts:Options=
   const abstained=profiles.filter(p=>p.result.status==='review').length
   const findings:AuditReport['findings']=[]
   function flag(severity:AuditLevel,at:number,reason:string){findings.push({severity,at,reason})}
+  const recorded=continuity(samples,command.task,reference),decoded=continuity(trace,command.task,replay)
+  if(recorded)flag(recorded.severity,recorded.at,recorded.reason)
+  if(decoded&&(!recorded||decoded.kind!==recorded.kind||decoded.severity!==recorded.severity||decoded.at!==recorded.at))
+    flag(decoded.severity,decoded.at,'Pixel replay · '+decoded.reason)
   const alignment=summarizeRegistration(registration!.landmarks,frames)
   if(alignment.state==='shift'){
     flag('discrepancy',alignment.onset!,'Background shifted by at least '+shiftThresholdPx+' px for '+alignment.durationMs+' ms at its longest. Secure the camera and mat, recalibrate and repeat.')
@@ -196,7 +202,7 @@ export async function auditPixels(take:AuditInput,read:FrameReader,opts:Options=
   const level=findings[0]?.severity??'consistent'
   const when=findings[0]?.at??reference.at
   const focus=Math.max(0,frames.findLastIndex(f=>f.sample.t<=when))
-  return {version:'visual-audit-1',registration:alignment,id:take.id,source:take.origin,level,reference,replay,profiles,frames,findings,conflicts,unobserved,repeatedMs,largestGapMs,stable,abstained,focus,
+  return {version:'visual-audit-1',continuity:{recorded,decoded},registration:alignment,id:take.id,source:take.origin,level,reference,replay,profiles,frames,findings,conflicts,unobserved,repeatedMs,largestGapMs,stable,abstained,focus,
     drift95:drifts.length?drifts[Math.ceil(drifts.length*.95)-1]:null}
 }
 

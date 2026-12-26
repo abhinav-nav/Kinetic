@@ -1,6 +1,8 @@
 import {blocks,bins,homes,tracker,type Sample,type Box} from './engine.ts'
 import {other,opposite,type Task,type Block} from './domain.ts'
-export const scenarios={detour:'Hidden detour',clean:'Clean transfer',wrongBin:'Wrong bin',occluded:'Lost visibility',double:'Both moved',cross:'Pass over bin'} as const
+export const motionScenarios={detour:'Hidden detour',clean:'Clean transfer',wrongBin:'Wrong bin',occluded:'Lost visibility',double:'Both moved',cross:'Pass over bin'} as const
+// This separate clip exercises the archived continuation after a live Ready.
+export const scenarios={...motionScenarios,return:'Exit and return'} as const
 export type Scene=keyof typeof scenarios
 export const duration=6000
 const ease=(v:number)=>Math.max(0,Math.min(1,v))**2*(3-2*Math.max(0,Math.min(1,v)))
@@ -41,6 +43,7 @@ export function draw(ctx:CanvasRenderingContext2D,scene:Scene,t:number,task:Task
   if(k===task.object){
    const start=scene==='detour'?3950:2200
    x=lerp(b.x,dest.x,(t-start)/1400);y=lerp(b.y,dest.y,(t-start)/1400)-.045*Math.sin(Math.PI*ease((t-start)/1400))
+   if(scene==='return'&&t>=4350)x=lerp(dest.x,.45,(t<5100?t-4350:5850-t)/750)
    if(scene==='cross'){
     const wrong=bins[opposite(task.bin)]
     x=lerp(b.x,wrong.x,(t-2200)/1200)

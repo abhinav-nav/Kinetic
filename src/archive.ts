@@ -1,4 +1,5 @@
 import {calibrationSchema,type Calibration} from './calibration.ts'
+import {requireContinuity} from './continuity.ts'
 import {z} from 'zod'
 import {voiceTraceSchema,timedWords} from './voiceTrace.ts'
 import {evaluate,policy,type Sample,type Result} from './engine.ts'
@@ -88,6 +89,7 @@ export function download(name:string,raw:string,type:'application/json'|'text/ht
 export function acceptedIndex(takes:Take[]){
  return takes.filter(t=>t.review==='accepted'&&(t.origin==='camera'||t.origin==='video')).map(t=>{
   const v=validate(t)
+  requireContinuity(v)
   return {id:v.id,origin:v.origin,task:v.command.task,reviewedAt:v.reviewedAt,audit:v.audit,clock:v.clock,...(v.batch?{batch:v.batch}:{})}
  })
 }
