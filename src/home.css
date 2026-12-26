@@ -109,7 +109,7 @@ body{min-width:300px}
  .kh .limitations{margin-top:28px}.kh .home-end{padding:72px 0}.kh footer>span{display:none}.kh footer a:last-child{font-size:15px}
 }
 @media(max-width:360px){.kh{--space:13px}.kh .kinetic-brand{font-size:24px}.kh .home-top{gap:9px}}
-@media(prefers-reduced-motion:no-preference){html:has(.kh){scroll-behavior:smooth}}
+@media(prefers-reduced-motion:no-preference){html:has(.kh):not(:has(.study:focus-within)){scroll-behavior:smooth}}
 @media(min-width:976px){
  :root{scroll-padding-top:clamp(80px,6.8vw,99px)}
  .kh #method{padding-top:clamp(14px,calc(8svh - 43px),27px)}
@@ -144,3 +144,22 @@ body{min-width:300px}
  .kh .study-result p{font-size:16px;margin-top:12px}
  .kh .study h3{margin:10px 0 16px}
 }
+
+.kh .hero .launch.try{margin-bottom:14px}
+.kh .sv-badge{display:inline-flex;align-items:center;gap:4px;color:#454545;font-size:14px;margin-bottom:26px}
+.kh .sv-badge i{width:12px;height:12px;border-radius:50%;background:linear-gradient(145deg,#f78c3d 15%,#f3b78e 35%,#736bdc 74%);margin-right:3px}
+.kh .sv-badge b{font-weight:600;letter-spacing:-.015em;color:#161616}
+.kh .sv-badge svg{width:14px;margin-left:4px}
+.kh .sv-grid{display:grid;grid-template-columns:1fr 1fr;gap:8%}
+.kh .sv-frame{display:block;position:relative;margin-bottom:23px}
+.kh .sv-frame video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#121314}
+.kh .sv-frame span{position:absolute;top:12px;left:12px;color:white;background:#000c;padding:6px 9px;border-radius:3px}
+.kh .sv-grid>div>p{font-size:clamp(20px,1.9vw,28px);line-height:1.28;letter-spacing:-.03em;margin-top:10px}
+.kh .sv-stack>div{border-top:1px solid #ccc;padding:16px 0}
+.kh .sv-stack>span{display:block;margin:2px 0 18px}
+.kh .sv-stack h3{font-size:clamp(23px,2vw,34px);letter-spacing:-.037em}
+.kh .sv-stack p{font-size:17px;line-height:1.38;color:#4b4b4b;margin-top:7px;letter-spacing:-.012em}
+@media(max-width:810px){.kh .sv-grid{grid-template-columns:1fr;gap:48px}}
+@media(min-width:976px) and (max-height:790px){.kh .orbit canvas{height:43svh}.kh .sv-badge{margin-bottom:16px}}
+
+.kh .sv-speech{border-top:1px solid #ddd;padding-top:20px;margin:30px 0 0;max-width:100%}

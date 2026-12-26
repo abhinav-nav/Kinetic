@@ -68,11 +68,11 @@ for(const name of publicFiles){
  else copy('dist/'+name)
 }
 for(const name of readdirSync('dist/assets').sort()){
- if(!/^[\w-]+\.(mp4|css|js|woff2)$/.test(name)&&!/^field-(so101|ur5)\.json$/.test(name))throw Error('Unexpected built asset.')
+ if(!/^[\w-]+\.(mp4|css|js|woff2)$/.test(name)&&!/^field-(so101|ur5|d1v1)\.json$/.test(name))throw Error('Unexpected built asset.')
  copy('dist/assets/'+name)
 }
 const recordings=new Set()
-for(const key of ['ur5','so101']){
+for(const key of ['ur5','so101','d1v1']){
  const pack=JSON.parse(files.get('dist/assets/field-'+key+'.json').toString())
  for(const e of pack.episodes)for(const c of e.cameras){
   const path='dist/assets/'+c.file
@@ -80,8 +80,10 @@ for(const key of ['ur5','so101']){
   recordings.add(path)
  }
 }
-if(recordings.size!==206)throw Error('Incomplete camera index.')
+if(recordings.size!==256)throw Error('Incomplete camera index.')
 copy('docs/field.md')
+copy('docs/mining.md')
+copy('scripts/semantic/read_training.py')
 copy('scripts/robotics/field.py')
 if([...files.keys()].filter(k=>k.endsWith('.mp4')&&!recordings.has(k)).length!==3)throw Error('Demo recordings missing.')
 copy('src/type/OFL.txt','licenses/questrial.txt')

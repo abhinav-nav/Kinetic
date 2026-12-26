@@ -1,0 +1,3517 @@
+{
+  "version": "kinetic.semantic.bench.v1",
+  "run": "314f4475826646f5504ee148ad06ec1060a861e5acac1388236e539f0d9f0602",
+  "models": [
+    {
+      "model": "clef",
+      "calls": 212,
+      "input": 67620,
+      "output": 0,
+      "medianMs": 148,
+      "estimatedINR": 1.3524
+    },
+    {
+      "model": "sarvam-105b",
+      "calls": 18,
+      "input": 3057,
+      "output": 332,
+      "medianMs": 180,
+      "estimatedINR": 0.03887
+    },
+    {
+      "model": "sarvam-prism",
+      "calls": 30,
+      "input": 4436,
+      "output": 0,
+      "medianMs": 113,
+      "estimatedINR": 0.017744
+    },
+    {
+      "model": "sarvam-105b-conversations",
+      "calls": 4,
+      "input": 460,
+      "output": 82,
+      "medianMs": 156,
+      "estimatedINR": 0.00665
+    },
+    {
+      "model": "embeddinggemma-2",
+      "calls": 3,
+      "input": 404,
+      "output": 0,
+      "medianMs": 77,
+      "estimatedINR": 0.000808
+    }
+  ],
+  "estimatedINR": 1.41647,
+  "sections": [
+    {
+      "key": "ur5",
+      "repo": "EvntCN/ur5-pickplace-2obj",
+      "revision": "cf97f1fe4c89049a58195ff6ef3c95fbaf079f39",
+      "episodes": 53,
+      "frames": 20613,
+      "picks": 78,
+      "local": 75,
+      "clef": 78,
+      "unscored": 5,
+      "sequence": 48,
+      "ready": 45,
+      "recovery": [
+        14,
+        16,
+        18,
+        22,
+        28,
+        33,
+        35,
+        41,
+        46
+      ],
+      "repairs": 8,
+      "proposed": 48,
+      "supported": 48,
+      "swapped": 48,
+      "contradicted": 47,
+      "falseSupport": 1,
+      "uniqueControls": 13,
+      "rows": [
+        {
+          "episode": 0,
+          "wrist": 132,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 130
+        },
+        {
+          "episode": 0,
+          "wrist": 372,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 97
+        },
+        {
+          "episode": 1,
+          "wrist": 120,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 97
+        },
+        {
+          "episode": 1,
+          "wrist": 351,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 115
+        },
+        {
+          "episode": 2,
+          "wrist": 154,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 119
+        },
+        {
+          "episode": 2,
+          "wrist": 437,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 108
+        },
+        {
+          "episode": 3,
+          "wrist": 144,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 122
+        },
+        {
+          "episode": 3,
+          "wrist": 396,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 121
+        },
+        {
+          "episode": 4,
+          "wrist": 169,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 117
+        },
+        {
+          "episode": 4,
+          "wrist": 446,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 124
+        },
+        {
+          "episode": 5,
+          "wrist": 104,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 95
+        },
+        {
+          "episode": 5,
+          "wrist": 339,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 144
+        },
+        {
+          "episode": 6,
+          "wrist": 120,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 151
+        },
+        {
+          "episode": 6,
+          "wrist": 397,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 105
+        },
+        {
+          "episode": 7,
+          "wrist": 96,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 133
+        },
+        {
+          "episode": 7,
+          "wrist": 344,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 97
+        },
+        {
+          "episode": 8,
+          "wrist": 126,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 123
+        },
+        {
+          "episode": 8,
+          "wrist": 352,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 96
+        },
+        {
+          "episode": 9,
+          "wrist": 121,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 104
+        },
+        {
+          "episode": 9,
+          "wrist": 365,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 106
+        },
+        {
+          "episode": 10,
+          "wrist": 126,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 112
+        },
+        {
+          "episode": 10,
+          "wrist": 379,
+          "expected": "blue",
+          "baseline": "red",
+          "clef": "blue",
+          "duration": 110
+        },
+        {
+          "episode": 11,
+          "wrist": 115,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 102
+        },
+        {
+          "episode": 11,
+          "wrist": 366,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 99
+        },
+        {
+          "episode": 12,
+          "wrist": 137,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 102
+        },
+        {
+          "episode": 12,
+          "wrist": 388,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 109
+        },
+        {
+          "episode": 13,
+          "wrist": 112,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 117
+        },
+        {
+          "episode": 14,
+          "wrist": 60,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 83
+        },
+        {
+          "episode": 14,
+          "wrist": 234,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 96
+        },
+        {
+          "episode": 15,
+          "wrist": 122,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 110
+        },
+        {
+          "episode": 15,
+          "wrist": 337,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 94
+        },
+        {
+          "episode": 16,
+          "wrist": 155,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 120
+        },
+        {
+          "episode": 17,
+          "wrist": 153,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 133
+        },
+        {
+          "episode": 18,
+          "wrist": 80,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 98
+        },
+        {
+          "episode": 18,
+          "wrist": 267,
+          "expected": "blue",
+          "baseline": "red",
+          "clef": "blue",
+          "duration": 88
+        },
+        {
+          "episode": 20,
+          "wrist": 153,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 117
+        },
+        {
+          "episode": 20,
+          "wrist": 403,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 105
+        },
+        {
+          "episode": 21,
+          "wrist": 143,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 110
+        },
+        {
+          "episode": 21,
+          "wrist": 415,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 140
+        },
+        {
+          "episode": 22,
+          "wrist": 135,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 1
+        },
+        {
+          "episode": 22,
+          "wrist": 160,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 101
+        },
+        {
+          "episode": 24,
+          "wrist": 126,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 99
+        },
+        {
+          "episode": 24,
+          "wrist": 382,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 99
+        },
+        {
+          "episode": 25,
+          "wrist": 131,
+          "expected": "blue",
+          "baseline": "red",
+          "clef": "blue",
+          "duration": 118
+        },
+        {
+          "episode": 26,
+          "wrist": 158,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 95
+        },
+        {
+          "episode": 27,
+          "wrist": 140,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 118
+        },
+        {
+          "episode": 28,
+          "wrist": 149,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 97
+        },
+        {
+          "episode": 28,
+          "wrist": 345,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 83
+        },
+        {
+          "episode": 29,
+          "wrist": 121,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 106
+        },
+        {
+          "episode": 29,
+          "wrist": 339,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 99
+        },
+        {
+          "episode": 30,
+          "wrist": 93,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 104
+        },
+        {
+          "episode": 31,
+          "wrist": 156,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 138
+        },
+        {
+          "episode": 32,
+          "wrist": 138,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 139
+        },
+        {
+          "episode": 33,
+          "wrist": 80,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 97
+        },
+        {
+          "episode": 33,
+          "wrist": 308,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 113
+        },
+        {
+          "episode": 34,
+          "wrist": 141,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 109
+        },
+        {
+          "episode": 34,
+          "wrist": 379,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 109
+        },
+        {
+          "episode": 35,
+          "wrist": 158,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 128
+        },
+        {
+          "episode": 37,
+          "wrist": 108,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 102
+        },
+        {
+          "episode": 37,
+          "wrist": 316,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 103
+        },
+        {
+          "episode": 38,
+          "wrist": 134,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 127
+        },
+        {
+          "episode": 39,
+          "wrist": 108,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 190
+        },
+        {
+          "episode": 40,
+          "wrist": 142,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 124
+        },
+        {
+          "episode": 41,
+          "wrist": 78,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 99
+        },
+        {
+          "episode": 41,
+          "wrist": 304,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 123
+        },
+        {
+          "episode": 42,
+          "wrist": 169,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 131
+        },
+        {
+          "episode": 43,
+          "wrist": 128,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 105
+        },
+        {
+          "episode": 44,
+          "wrist": 146,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 98
+        },
+        {
+          "episode": 44,
+          "wrist": 350,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 100
+        },
+        {
+          "episode": 45,
+          "wrist": 151,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 122
+        },
+        {
+          "episode": 45,
+          "wrist": 394,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 124
+        },
+        {
+          "episode": 46,
+          "wrist": 96,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 151
+        },
+        {
+          "episode": 47,
+          "wrist": 121,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 137
+        },
+        {
+          "episode": 48,
+          "wrist": 186,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 118
+        },
+        {
+          "episode": 50,
+          "wrist": 96,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 125
+        },
+        {
+          "episode": 50,
+          "wrist": 364,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 94
+        },
+        {
+          "episode": 52,
+          "wrist": 88,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 114
+        },
+        {
+          "episode": 52,
+          "wrist": 352,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 130
+        }
+      ],
+      "labels": [
+        {
+          "episode": 0,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 1,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 2,
+          "truth": [
+            "blue",
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 3,
+          "truth": [
+            "blue",
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 4,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 5,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 6,
+          "truth": [
+            "blue",
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 7,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 8,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 9,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 10,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 11,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 12,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 13,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 14,
+          "truth": [
+            "blue",
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 15,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 16,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 17,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 18,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "supported"
+        },
+        {
+          "episode": 19,
+          "truth": [],
+          "sequenceMatches": false,
+          "flags": [
+            "No sustained pick",
+            "No proposed instruction"
+          ]
+        },
+        {
+          "episode": 20,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 21,
+          "truth": [
+            "blue",
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 22,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [
+            "Brief gripper pulse"
+          ],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 23,
+          "truth": [],
+          "sequenceMatches": false,
+          "flags": [
+            "No sustained pick",
+            "No proposed instruction"
+          ]
+        },
+        {
+          "episode": 24,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 25,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 26,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [
+            "Scene change unresolved"
+          ],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 27,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 28,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 29,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 30,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 31,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 32,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 33,
+          "truth": [
+            "blue",
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 34,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 35,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 36,
+          "truth": [],
+          "sequenceMatches": false,
+          "flags": [
+            "No sustained pick",
+            "No proposed instruction"
+          ]
+        },
+        {
+          "episode": 37,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [
+            "Scene change unresolved"
+          ],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 38,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 39,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 40,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 41,
+          "truth": [
+            "blue",
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 42,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 43,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 44,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 45,
+          "truth": [
+            "blue",
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 46,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 47,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 48,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 49,
+          "truth": [],
+          "sequenceMatches": false,
+          "flags": [
+            "No sustained pick",
+            "No proposed instruction"
+          ]
+        },
+        {
+          "episode": 50,
+          "truth": [
+            "red",
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 51,
+          "truth": [],
+          "sequenceMatches": false,
+          "flags": [
+            "No sustained pick",
+            "No proposed instruction"
+          ]
+        },
+        {
+          "episode": 52,
+          "truth": [
+            "blue",
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        }
+      ]
+    },
+    {
+      "key": "so101",
+      "repo": "Z0217/so101-pick-cube-dataset",
+      "revision": "b9561855e37f51239ef81539744063e2039aacea",
+      "episodes": 50,
+      "frames": 19178,
+      "picks": 50,
+      "local": 50,
+      "clef": 50,
+      "unscored": 0,
+      "sequence": 50,
+      "ready": 50,
+      "recovery": [],
+      "repairs": 0,
+      "proposed": 50,
+      "supported": 50,
+      "swapped": 50,
+      "contradicted": 50,
+      "falseSupport": 0,
+      "uniqueControls": 1,
+      "rows": [
+        {
+          "episode": 0,
+          "wrist": 189,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 119
+        },
+        {
+          "episode": 1,
+          "wrist": 243,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 58
+        },
+        {
+          "episode": 2,
+          "wrist": 231,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 57
+        },
+        {
+          "episode": 3,
+          "wrist": 236,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 67
+        },
+        {
+          "episode": 4,
+          "wrist": 232,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 68
+        },
+        {
+          "episode": 5,
+          "wrist": 218,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 82
+        },
+        {
+          "episode": 6,
+          "wrist": 204,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 71
+        },
+        {
+          "episode": 7,
+          "wrist": 225,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 48
+        },
+        {
+          "episode": 8,
+          "wrist": 167,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 59
+        },
+        {
+          "episode": 9,
+          "wrist": 192,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 63
+        },
+        {
+          "episode": 10,
+          "wrist": 190,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 80
+        },
+        {
+          "episode": 11,
+          "wrist": 206,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 45
+        },
+        {
+          "episode": 12,
+          "wrist": 201,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 56
+        },
+        {
+          "episode": 13,
+          "wrist": 211,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 65
+        },
+        {
+          "episode": 14,
+          "wrist": 233,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 54
+        },
+        {
+          "episode": 15,
+          "wrist": 215,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 54
+        },
+        {
+          "episode": 16,
+          "wrist": 188,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 58
+        },
+        {
+          "episode": 17,
+          "wrist": 176,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 49
+        },
+        {
+          "episode": 18,
+          "wrist": 188,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 51
+        },
+        {
+          "episode": 19,
+          "wrist": 181,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 66
+        },
+        {
+          "episode": 20,
+          "wrist": 226,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 56
+        },
+        {
+          "episode": 21,
+          "wrist": 198,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 88
+        },
+        {
+          "episode": 22,
+          "wrist": 282,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 73
+        },
+        {
+          "episode": 23,
+          "wrist": 204,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 64
+        },
+        {
+          "episode": 24,
+          "wrist": 216,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 72
+        },
+        {
+          "episode": 25,
+          "wrist": 217,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 57
+        },
+        {
+          "episode": 26,
+          "wrist": 187,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 49
+        },
+        {
+          "episode": 27,
+          "wrist": 202,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 55
+        },
+        {
+          "episode": 28,
+          "wrist": 192,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 49
+        },
+        {
+          "episode": 29,
+          "wrist": 178,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 53
+        },
+        {
+          "episode": 30,
+          "wrist": 218,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 57
+        },
+        {
+          "episode": 31,
+          "wrist": 229,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 61
+        },
+        {
+          "episode": 32,
+          "wrist": 214,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 47
+        },
+        {
+          "episode": 33,
+          "wrist": 208,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 65
+        },
+        {
+          "episode": 34,
+          "wrist": 198,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 46
+        },
+        {
+          "episode": 35,
+          "wrist": 180,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 46
+        },
+        {
+          "episode": 36,
+          "wrist": 239,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 52
+        },
+        {
+          "episode": 37,
+          "wrist": 184,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 44
+        },
+        {
+          "episode": 38,
+          "wrist": 176,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 45
+        },
+        {
+          "episode": 39,
+          "wrist": 178,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 47
+        },
+        {
+          "episode": 40,
+          "wrist": 207,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 44
+        },
+        {
+          "episode": 41,
+          "wrist": 190,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 40
+        },
+        {
+          "episode": 42,
+          "wrist": 210,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 51
+        },
+        {
+          "episode": 43,
+          "wrist": 182,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 48
+        },
+        {
+          "episode": 44,
+          "wrist": 211,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 41
+        },
+        {
+          "episode": 45,
+          "wrist": 173,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 50
+        },
+        {
+          "episode": 46,
+          "wrist": 164,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 39
+        },
+        {
+          "episode": 47,
+          "wrist": 183,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 39
+        },
+        {
+          "episode": 48,
+          "wrist": 165,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 33
+        },
+        {
+          "episode": 49,
+          "wrist": 156,
+          "expected": "red",
+          "baseline": "red",
+          "clef": "red",
+          "duration": 33
+        }
+      ],
+      "labels": [
+        {
+          "episode": 0,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 1,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 2,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 3,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 4,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 5,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 6,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 7,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 8,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 9,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 10,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 11,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 12,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 13,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 14,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 15,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 16,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 17,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 18,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 19,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 20,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 21,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 22,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 23,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 24,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 25,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 26,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 27,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 28,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 29,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 30,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 31,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 32,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 33,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 34,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 35,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 36,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 37,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 38,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 39,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 40,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 41,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 42,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 43,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 44,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 45,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 46,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 47,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 48,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 49,
+          "truth": [
+            "red"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        }
+      ]
+    },
+    {
+      "key": "d1v1",
+      "repo": "lsalomme/so101-d1v1-cube-pick-place",
+      "revision": "e1f5a9e312bcef6686021c386e0b5eab6c61f32c",
+      "episodes": 50,
+      "frames": 21601,
+      "picks": 50,
+      "local": 50,
+      "clef": 49,
+      "unscored": 0,
+      "sequence": 49,
+      "ready": 49,
+      "recovery": [],
+      "repairs": 0,
+      "proposed": 49,
+      "supported": 49,
+      "swapped": 49,
+      "contradicted": 49,
+      "falseSupport": 0,
+      "uniqueControls": 1,
+      "rows": [
+        {
+          "episode": 0,
+          "wrist": 194,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 65
+        },
+        {
+          "episode": 1,
+          "wrist": 144,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 90
+        },
+        {
+          "episode": 2,
+          "wrist": 224,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 93
+        },
+        {
+          "episode": 3,
+          "wrist": 244,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 68
+        },
+        {
+          "episode": 4,
+          "wrist": 252,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 100
+        },
+        {
+          "episode": 5,
+          "wrist": 230,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "unclear",
+          "duration": 86
+        },
+        {
+          "episode": 6,
+          "wrist": 246,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 76
+        },
+        {
+          "episode": 7,
+          "wrist": 272,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 86
+        },
+        {
+          "episode": 8,
+          "wrist": 223,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 87
+        },
+        {
+          "episode": 9,
+          "wrist": 270,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 48
+        },
+        {
+          "episode": 10,
+          "wrist": 214,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 104
+        },
+        {
+          "episode": 11,
+          "wrist": 250,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 116
+        },
+        {
+          "episode": 12,
+          "wrist": 277,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 101
+        },
+        {
+          "episode": 13,
+          "wrist": 223,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 118
+        },
+        {
+          "episode": 14,
+          "wrist": 243,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 121
+        },
+        {
+          "episode": 15,
+          "wrist": 201,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 85
+        },
+        {
+          "episode": 16,
+          "wrist": 170,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 85
+        },
+        {
+          "episode": 17,
+          "wrist": 200,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 84
+        },
+        {
+          "episode": 18,
+          "wrist": 192,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 90
+        },
+        {
+          "episode": 19,
+          "wrist": 179,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 98
+        },
+        {
+          "episode": 20,
+          "wrist": 265,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 95
+        },
+        {
+          "episode": 21,
+          "wrist": 238,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 98
+        },
+        {
+          "episode": 22,
+          "wrist": 234,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 116
+        },
+        {
+          "episode": 23,
+          "wrist": 189,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 85
+        },
+        {
+          "episode": 24,
+          "wrist": 218,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 116
+        },
+        {
+          "episode": 25,
+          "wrist": 203,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 73
+        },
+        {
+          "episode": 26,
+          "wrist": 243,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 96
+        },
+        {
+          "episode": 27,
+          "wrist": 225,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 121
+        },
+        {
+          "episode": 28,
+          "wrist": 235,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 129
+        },
+        {
+          "episode": 29,
+          "wrist": 255,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 88
+        },
+        {
+          "episode": 30,
+          "wrist": 232,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 93
+        },
+        {
+          "episode": 31,
+          "wrist": 200,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 71
+        },
+        {
+          "episode": 32,
+          "wrist": 205,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 55
+        },
+        {
+          "episode": 33,
+          "wrist": 241,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 107
+        },
+        {
+          "episode": 34,
+          "wrist": 223,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 94
+        },
+        {
+          "episode": 35,
+          "wrist": 195,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 92
+        },
+        {
+          "episode": 36,
+          "wrist": 194,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 89
+        },
+        {
+          "episode": 37,
+          "wrist": 220,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 90
+        },
+        {
+          "episode": 38,
+          "wrist": 206,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 60
+        },
+        {
+          "episode": 39,
+          "wrist": 194,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 97
+        },
+        {
+          "episode": 40,
+          "wrist": 227,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 78
+        },
+        {
+          "episode": 41,
+          "wrist": 212,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 74
+        },
+        {
+          "episode": 42,
+          "wrist": 228,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 79
+        },
+        {
+          "episode": 43,
+          "wrist": 263,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 74
+        },
+        {
+          "episode": 44,
+          "wrist": 236,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 90
+        },
+        {
+          "episode": 45,
+          "wrist": 214,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 112
+        },
+        {
+          "episode": 46,
+          "wrist": 185,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 93
+        },
+        {
+          "episode": 47,
+          "wrist": 208,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 113
+        },
+        {
+          "episode": 48,
+          "wrist": 207,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 100
+        },
+        {
+          "episode": 49,
+          "wrist": 208,
+          "expected": "blue",
+          "baseline": "blue",
+          "clef": "blue",
+          "duration": 83
+        }
+      ],
+      "labels": [
+        {
+          "episode": 0,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 1,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 2,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 3,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 4,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 5,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": false,
+          "flags": [
+            "Ambiguous wrist frame",
+            "No proposed instruction",
+            "Low wrist certainty"
+          ]
+        },
+        {
+          "episode": 6,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 7,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 8,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 9,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 10,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 11,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 12,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 13,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 14,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 15,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 16,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 17,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 18,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 19,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 20,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 21,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 22,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 23,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 24,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 25,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 26,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 27,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 28,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 29,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 30,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 31,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 32,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 33,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 34,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 35,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 36,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 37,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 38,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 39,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 40,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 41,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 42,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 43,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 44,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 45,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 46,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 47,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 48,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        },
+        {
+          "episode": 49,
+          "truth": [
+            "blue"
+          ],
+          "sequenceMatches": true,
+          "flags": [],
+          "prism": "supported",
+          "swapped": "contradicted"
+        }
+      ]
+    }
+  ],
+  "recovery": {
+    "extra": {
+      "tp": 9,
+      "tn": 15,
+      "fp": 0,
+      "fn": 10
+    },
+    "local": {
+      "tp": 14,
+      "tn": 12,
+      "fp": 3,
+      "fn": 5
+    },
+    "clef": {
+      "tp": 17,
+      "tn": 13,
+      "fp": 2,
+      "fn": 2
+    }
+  },
+  "pairs": [
+    {
+      "source": "20261111_162220_ep002",
+      "first": 0,
+      "last": 0,
+      "tag": "A",
+      "truth": false,
+      "extra": false,
+      "local": true,
+      "clef": false,
+      "choice": "none"
+    },
+    {
+      "source": "20261111_162256_ep003",
+      "first": 1,
+      "last": 1,
+      "tag": "A",
+      "truth": false,
+      "extra": false,
+      "local": false,
+      "clef": false,
+      "choice": "none"
+    },
+    {
+      "source": "20261111_162923_ep006",
+      "first": 2,
+      "last": 2,
+      "tag": "A",
+      "truth": false,
+      "extra": false,
+      "local": false,
+      "clef": false,
+      "choice": "none"
+    },
+    {
+      "source": "20261111_163001_ep007",
+      "first": 3,
+      "last": 3,
+      "tag": "A",
+      "truth": false,
+      "extra": false,
+      "local": false,
+      "clef": false,
+      "choice": "none"
+    },
+    {
+      "source": "20261111_163035_ep008",
+      "first": 4,
+      "last": 4,
+      "tag": "A",
+      "truth": false,
+      "extra": false,
+      "local": true,
+      "clef": true,
+      "choice": "red"
+    },
+    {
+      "source": "20261111_163110_ep009",
+      "first": 5,
+      "last": 5,
+      "tag": "A",
+      "truth": false,
+      "extra": false,
+      "local": false,
+      "clef": false,
+      "choice": "none"
+    },
+    {
+      "source": "20261111_163145_ep010",
+      "first": 6,
+      "last": 6,
+      "tag": "A",
+      "truth": false,
+      "extra": false,
+      "local": false,
+      "clef": false,
+      "choice": "none"
+    },
+    {
+      "source": "20261111_163219_ep011",
+      "first": 7,
+      "last": 7,
+      "tag": "A",
+      "truth": false,
+      "extra": false,
+      "local": false,
+      "clef": false,
+      "choice": "none"
+    },
+    {
+      "source": "20261111_163302_ep012",
+      "first": 8,
+      "last": 8,
+      "tag": "A",
+      "truth": false,
+      "extra": false,
+      "local": false,
+      "clef": false,
+      "choice": "none"
+    },
+    {
+      "source": "20261111_163338_ep013",
+      "first": 9,
+      "last": 9,
+      "tag": "A",
+      "truth": false,
+      "extra": false,
+      "local": false,
+      "clef": false,
+      "choice": "none"
+    },
+    {
+      "source": "20261111_163409_ep014",
+      "first": 10,
+      "last": 10,
+      "tag": "A",
+      "truth": false,
+      "extra": false,
+      "local": false,
+      "clef": false,
+      "choice": "none"
+    },
+    {
+      "source": "20261111_163440_ep015",
+      "first": 11,
+      "last": 11,
+      "tag": "A",
+      "truth": false,
+      "extra": false,
+      "local": true,
+      "clef": false,
+      "choice": "none"
+    },
+    {
+      "source": "20261111_163848_ep016",
+      "first": 12,
+      "last": 12,
+      "tag": "A",
+      "truth": false,
+      "extra": false,
+      "local": false,
+      "clef": false,
+      "choice": "none"
+    },
+    {
+      "source": "20261111_163937_ep017",
+      "first": 13,
+      "last": 14,
+      "tag": "B1",
+      "truth": true,
+      "extra": true,
+      "local": true,
+      "clef": true,
+      "choice": "red"
+    },
+    {
+      "source": "20261111_165008_ep020",
+      "first": 15,
+      "last": 16,
+      "tag": "B2",
+      "truth": true,
+      "extra": true,
+      "local": true,
+      "clef": true,
+      "choice": "blue"
+    },
+    {
+      "source": "20261111_165101_ep021",
+      "first": 17,
+      "last": 18,
+      "tag": "B1",
+      "truth": true,
+      "extra": true,
+      "local": true,
+      "clef": true,
+      "choice": "blue"
+    },
+    {
+      "source": "20261111_165151_ep022",
+      "first": 19,
+      "last": 20,
+      "tag": "B3",
+      "truth": true,
+      "extra": false,
+      "local": false,
+      "clef": true,
+      "choice": "red"
+    },
+    {
+      "source": "20261111_165237_ep023",
+      "first": 21,
+      "last": 22,
+      "tag": "B2",
+      "truth": true,
+      "extra": true,
+      "local": true,
+      "clef": true,
+      "choice": "blue"
+    },
+    {
+      "source": "20261111_165330_ep024",
+      "first": 23,
+      "last": 24,
+      "tag": "B3",
+      "truth": true,
+      "extra": false,
+      "local": false,
+      "clef": true,
+      "choice": "blue"
+    },
+    {
+      "source": "20261111_165416_ep025",
+      "first": 25,
+      "last": 26,
+      "tag": "B4",
+      "truth": true,
+      "extra": false,
+      "local": true,
+      "clef": false,
+      "choice": "none"
+    },
+    {
+      "source": "20261111_165911_ep026",
+      "first": 27,
+      "last": 28,
+      "tag": "B1",
+      "truth": true,
+      "extra": true,
+      "local": false,
+      "clef": true,
+      "choice": "red"
+    },
+    {
+      "source": "20261111_170009_ep039",
+      "first": 29,
+      "last": 29,
+      "tag": "A",
+      "truth": false,
+      "extra": false,
+      "local": false,
+      "clef": true,
+      "choice": "red"
+    },
+    {
+      "source": "20261111_170220_ep040",
+      "first": 30,
+      "last": 31,
+      "tag": "B4",
+      "truth": true,
+      "extra": false,
+      "local": true,
+      "clef": true,
+      "choice": "blue"
+    },
+    {
+      "source": "20261111_170306_ep041",
+      "first": 32,
+      "last": 33,
+      "tag": "B1",
+      "truth": true,
+      "extra": true,
+      "local": true,
+      "clef": true,
+      "choice": "red"
+    },
+    {
+      "source": "20261111_170402_ep042",
+      "first": 34,
+      "last": 35,
+      "tag": "B2",
+      "truth": true,
+      "extra": true,
+      "local": true,
+      "clef": true,
+      "choice": "red"
+    },
+    {
+      "source": "20261111_170455_ep043",
+      "first": 36,
+      "last": 37,
+      "tag": "B3",
+      "truth": true,
+      "extra": false,
+      "local": false,
+      "clef": false,
+      "choice": "none"
+    },
+    {
+      "source": "20261111_170540_ep044",
+      "first": 38,
+      "last": 39,
+      "tag": "B4",
+      "truth": true,
+      "extra": false,
+      "local": true,
+      "clef": true,
+      "choice": "blue"
+    },
+    {
+      "source": "20261111_171325_ep045",
+      "first": 40,
+      "last": 41,
+      "tag": "B1",
+      "truth": true,
+      "extra": true,
+      "local": true,
+      "clef": true,
+      "choice": "red"
+    },
+    {
+      "source": "20261111_171421_ep046",
+      "first": 42,
+      "last": 43,
+      "tag": "B4",
+      "truth": true,
+      "extra": false,
+      "local": true,
+      "clef": true,
+      "choice": "red"
+    },
+    {
+      "source": "20261111_171504_ep047",
+      "first": 44,
+      "last": 44,
+      "tag": "A",
+      "truth": false,
+      "extra": false,
+      "local": false,
+      "clef": false,
+      "choice": "none"
+    },
+    {
+      "source": "20261111_171540_ep048",
+      "first": 45,
+      "last": 46,
+      "tag": "B4",
+      "truth": true,
+      "extra": true,
+      "local": true,
+      "clef": true,
+      "choice": "red"
+    },
+    {
+      "source": "20261111_172052_ep049",
+      "first": 47,
+      "last": 48,
+      "tag": "B4",
+      "truth": true,
+      "extra": false,
+      "local": true,
+      "clef": true,
+      "choice": "blue"
+    },
+    {
+      "source": "20261111_172149_ep050",
+      "first": 49,
+      "last": 50,
+      "tag": "B3",
+      "truth": true,
+      "extra": false,
+      "local": false,
+      "clef": true,
+      "choice": "red"
+    },
+    {
+      "source": "20261111_172535_ep052",
+      "first": 51,
+      "last": 52,
+      "tag": "B3",
+      "truth": true,
+      "extra": false,
+      "local": true,
+      "clef": true,
+      "choice": "red"
+    }
+  ],
+  "limitations": "Exploratory checks on these sources. Color reference is visual review of selected crops with task context. No independent human adjudication or downstream policy evaluation. The 19 tagged cuts and 15 within-run controls are preselected. No continuous intervention detection claim. Color-swaps are constructed stress tests. Repeated inputs share cached responses."
+}

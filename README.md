@@ -4,9 +4,11 @@
 
 **[Explore Kinetic](http://127.0.0.1:4173/)**. The homepage plays three physical SO-101 transfers when the Method section is visible. Scrub, pause or jump to the frame where a stationary interval ends. Reduced motion starts paused.
 
-**[Try product](http://127.0.0.1:4173/?station)** opens 53 UR5 episodes without an account. Step from frame 20 to 21, switch to Wrist, then select Prepare split. Select the dataset title to open 50 SO-101 episodes. Export a review JSON and import it again to resume. Only reviewed, kept episodes are included in exports by default. Read [dataset credits, measurement assumptions, offline import and export formats](docs/field.md).
+**[Try product](http://127.0.0.1:4173/?station&set=ur5&episode=16&labels)** opens a proposed recovery on a real UR5 wrist frame. Select **Compare the cut** to compare the preceding recording with this segment. Confirm the label after checking the footage, then choose **Prepare split**. Each confirmation is attached to the exact run and instruction. Export review JSON to resume later. [Read the Sarvam pipeline and benchmark](docs/mining.md).
 
-**Run the audits** with `npm run audit:field`. The full source includes 103 episodes with two camera views and a separate 50-episode log-only dataset. Dataset inputs from EvntCN, Z0217 and Luc Salommez are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kinetic extracts numeric CSVs and silent viewing copies, calculates findings and writes drafts to `.runtime/robotics`. The optional Sarvam speech workflow is separate.
+**[Motion audit](http://127.0.0.1:4173/?station)** opens all 53 UR5 episodes. Step from frame 20 to 21, switch to Wrist or use the dataset title to switch between the two SO-101 collections. See [dataset credits, measurement assumptions, offline import and export formats](docs/field.md).
+
+**Run the audits** with `npm run audit:field`. The full source includes 103 episodes with two camera views and 50 more episodes with a wrist view. Dataset inputs from EvntCN, Z0217 and Luc Salommez are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kinetic extracts numeric CSVs and silent viewing copies, calculates findings and writes drafts to `.runtime/robotics`. The optional Sarvam speech workflow is separate.
 
 **Import your own data.** Drop a single camera clip or a robot action log onto Overview. Kinetic previews a video before recording and checks JSONL or CSV logs in memory.
 
@@ -38,7 +40,7 @@ On macOS, **Start Kinetic.command** opens the running station or builds and star
 
 - **Offline path.** Replay works without a key. Under Capture choose Local rules and use a short command such as “Move the red block into the blue bin.” Single-station capture and the personal review queue run in the browser. A team submission copies the selected take to the local workspace server for a second pixel check.
 - **Speech path.** Put a Sarvam API key in a private `.env` next to `package.json` using `.env.example` as a guide, or set the process environment. Restart the server. Never put the key into browser code, screenshots or exports. The header shows configuration, not account validity.
-- **Data.** With Sarvam selected, instruction text and optional microphone audio go through the local gateway to Sarvam. Bulbul receives short corrective phrases. No video is sent to Sarvam. Evidence files can contain private images, notes and transcripts. Use consented footage, download needed records and delete local takes after use.
+- **Data.** With Sarvam selected, instruction text and optional microphone audio go through the local gateway to Sarvam. Bulbul receives short corrective phrases. Interactive capture and station review keep video local. The separate, opt-in mining CLI sends selected image crops and task descriptions to Sarvam. See [privacy and paid reruns](docs/mining.md). Evidence files can contain private images, notes and transcripts. Use consented footage, download needed records and delete local takes after use.
 
 ## Team review and dataset release
 

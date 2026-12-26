@@ -12,7 +12,9 @@ There is no npm install, cloud account or device permission needed for this walk
 
 ## Try the product
 
-Select **Try product** to open the [UR5 dataset](http://127.0.0.1:4174/?station). Inspect the rotation change between frames 20 and 21. Toggle Wrist, open Prepare split and see how the source groups affect the holdout. Select the title to switch to the SO-101 cube transfers. Use **Export review** to save notes and decisions, and **Import** on the matching dataset to resume. See [dataset sources, credits, methods and limits](docs/field.md).
+Select **Try product** to inspect [UR5 episode 16](http://127.0.0.1:4174/?station&set=ur5&episode=16&labels). Compare the cut, check the grip and the placement, and confirm or exclude the proposal. **Prepare split** uses confirmed labels by default in this view. The draft option also includes pending proposals that cleared the automated checks. Saved Sarvam inference is available offline. See [methods](docs/mining.md) and the included Python reader.
+
+Open [Motion audit](http://127.0.0.1:4174/?station). Inspect the rotation change between frames 20 and 21. Toggle Wrist, open Prepare split and see how the source groups affect the holdout. Select the title to switch to the SO-101 cube transfers. Use **Export review** to save notes and decisions, and **Import** on the matching dataset to resume. See [dataset sources, credits, methods and limits](docs/field.md).
 
 Imported CSV and JSONL logs open in Signals. The optional three-axis model is illustrative. Use it only for matching joint offsets in radians. Overview keeps your work in memory as you switch station tools. Export before you replace the data, reload or leave the station.
 

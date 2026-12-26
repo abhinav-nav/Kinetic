@@ -2,8 +2,9 @@ import {strToU8,zipSync} from 'fflate'
 import {reviewFile,type Dataset} from './desk.ts'
 import {boundaries,sourceURL} from './field.ts'
 
-export type Options={pending:boolean,trim:boolean}
-export function plan(data:Dataset,{pending,trim}:Options){
+import {canUse} from './semantic.ts'
+export type Options={pending:boolean,trim:boolean,semantic?:boolean}
+export function plan(data:Dataset,{pending,trim,semantic}:Options){
  const p=data.field!.pack
  // Assign entire recording groups before filtering, so reviewing or
  // excluding an episode can never move its sibling across partitions.
@@ -15,10 +16,13 @@ export function plan(data:Dataset,{pending,trim}:Options){
  const overlap=new Set(keys.filter((k,i)=>i%5!==4&&naive.has(k))).size
  const items=data.report.episodes.map((e,i)=>{
   const clip=p.episodes[i],decision=data.checks[clip.id]?.decision??'pending'
-  const split=e.status==='hold'||decision==='exclude'||(!pending&&decision==='pending')?'omit':
+  const label=data.field?.annotations?.labels[i]
+  const accepted=decision==='keep'&&!!label&&data.checks[clip.id]?.accepted===label.proposed.instruction
+  const allowed=!semantic||canUse(label)&&(accepted||pending&&decision==='pending')
+  const split=!allowed||e.status==='hold'||decision==='exclude'||(!pending&&decision==='pending')?'omit':
    holdout.has(keys[i])?'validation':'train'
   const {a,b}=trim&&split!=='omit'?boundaries(e):{a:0,b:e.frameCount}
-  return {episode:clip.id,group:keys[i],part:clip.part,decision,status:e.status,split,task:clip.task,
+  return {episode:clip.id,accepted:semantic?accepted:undefined,group:keys[i],part:clip.part,decision,status:e.status,split,task:clip.task,
    first:a,endExclusive:b,rows:split==='omit'?0:b-a,removed:e.frameCount-b+a,cameras:clip.cameras}
  })
  const train=items.filter(i=>i.split==='train'),validation=items.filter(i=>i.split==='validation')
@@ -41,8 +45,37 @@ export function exportSplit(data:Dataset,options:Options){
   offset+=c.frames
  }
  if(offset!==lines.length||train.length+validation.length-2!==report.rows)throw Error('Unexpected row count.')
+ const semanticFiles:Record<string,Uint8Array>={}
+ const batch=data.field.annotations
+ if(options.semantic){
+  if(!batch)throw Error('Missing semantic inference results.')
+  const tasks:string[]=[],evidence:unknown[]=[],splits={train:[header],validation:[header]}
+  let cursor=0
+  for(const [i,item] of report.items.entries()){
+   if(item.rows){
+    const label=batch.labels[i]
+    if(!canUse(label)||item.split==='omit'||item.episode!==label.episode)throw Error('Unusable label in split')
+    const name=label.proposed.instruction
+    if(!tasks.includes(name))tasks.push(name)
+    const task_index=tasks.indexOf(name)
+    for(let n=item.first;n<item.endExclusive;n++){
+     const fields=lines[cursor+n].split(',')
+     fields[3]=String(task_index)
+     splits[item.split==='train'?'train':'validation'].push(fields.join(','))
+    }
+    evidence.push({episode_index:item.episode,task_index,task:name,source_task:item.task,split:item.split,
+     review:item.accepted?'confirmed':'draft',first:item.first,endExclusive:item.endExclusive,annotation:label})
+   }
+   cursor+=p.episodes[i].frames
+  }
+  const jsonLines=(rows:unknown[])=>strToU8(rows.map(x=>JSON.stringify(x)).join('\n')+'\n')
+  semanticFiles['training/tasks.jsonl']=jsonLines(tasks.map((task,task_index)=>({task_index,task})))
+  semanticFiles['training/annotations.jsonl']=jsonLines(evidence)
+  for(const key of ['train','validation'] as const)semanticFiles['training/'+key+'.csv']=strToU8(splits[key].join('\n')+'\n')
+ }
  const manifest={
-  version:'kinetic.split.v1',source:sourceURL(p),repo:p.repo,revision:p.revision,license:p.license,
+  version:'kinetic.split.v1',semantics:options.semantic&&batch?{run:batch.run,models:batch.models,
+   mapping:'training/*.csv uses task_index from training/tasks.jsonl. Root CSVs retain the source task indices. No validation of physical success.'}:undefined,source:sourceURL(p),repo:p.repo,revision:p.revision,license:p.license,
   licenseURL:p.license==='CC-BY-4.0'?'https://creativecommons.org/licenses/by/4.0/':undefined,
   transformations:'Flattened Parquet action/state arrays. Original episode, frame, task and timestamps retained. Video references only. Camera SHA-256 values identify the Kinetic viewing proxies.',
   format:p.format,robot:p.robot,fps:p.fps,cameras:p.cameras,actions:p.actions,states:p.states,
@@ -50,6 +83,7 @@ export function exportSplit(data:Dataset,options:Options){
   intervals:'Zero-based [first,endExclusive) per episode. Add camera.first for source file frame. Trim preserves six unchanged samples before/after movement plus the boundary. Omitted episodes have zero rows.',
   ...report}
  return zipSync({
+  ...semanticFiles,
   'manifest.json':strToU8(JSON.stringify(manifest,null,2)),
   'review.json':strToU8(JSON.stringify(reviewFile(data),null,2)),
   'train.csv':strToU8(train.join('\n')+'\n'),

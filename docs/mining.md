@@ -1,0 +1,46 @@
+# Review a recovery and prepare training data
+
+Select **Try product** or **Training labels** in the station. The three published datasets contain 153 physical episodes, 61,392 timestamped rows and 256 video clips. The browser uses saved Sarvam responses. It needs no key and makes no model calls. Use **Export review** before leaving. Importing the matching JSON restores decisions on the same dataset. This workflow records local decisions, separate from the team's signed approvals.
+
+## The recording that changes the task
+
+The UR5 source instruction names a red cylinder and a blue cube. Compare the last recorded frame of episode 15 with the start of episode 16. The blue cube has moved. The action between those frames is unrecorded. The next grip closes at F137 and opens at F257. Inspect the blue cube in the wrist view at F155. Check the global view near release before deciding whether “Return the blue cube to the box” is an appropriate instruction. Kinetic preserves the source constraint to leave other objects outside.
+
+Choose **Review recoveries** to inspect the nine possible re-picks. One includes a one-frame pulse and stays withheld. **Keep** in Motion audit accepts the recording only. **Confirm label** in Training labels also accepts the exact wording. Reopen an episode to change a decision. **Prepare split** defaults to confirmed labels in this view. Explicitly enabling the draft checkbox can add eligible pending episodes. No draft includes holds, exclusions or flagged semantic labels. Each split includes original CSVs, training CSVs with remapped task indices, a task dictionary, evidence records, source offsets, checksums and review decisions. Video stays separate. Use the included Python reader on an extracted labelled ZIP.
+
+## Reproduce in the source edition
+
+Use Node 22.13 or newer and run `npm ci` in the source directory. Install FFmpeg for crop extraction. The portable station includes the saved results, the offline reader and the field converter. Fresh inference requires the source edition.
+
+- `npm run bench:mining -- --replay` computes the local pixel baselines and rescoring from archived replies and published controls without a key. It compares the full result to the saved report. Different FFmpeg versions can produce slightly different JPEGs.
+- `npm run export:labels` writes `.runtime/robotics/Kinetic-training-drafts.zip` and the benchmark JSON. Extract the archive and run `python3 read_training.py ur5 --allow-draft` in it. Use `so101` or `d1v1` for the other partitions. Omit the draft flag for confirmed exports. The reader checks every row for unchanged numeric data, timestamps, task references and partition consistency.
+- `npm run mine` uses the local request cache only. A clean installation has no private cache. To run live, configure SARVAM_API_KEY in a private .env, then run `npm run mine -- --use-credits` and `npm run bench:mining` before building. This updates src/mined.json and src/mining-bench.json. Repeat model responses can vary. Keep an earlier copy for comparison. Cached inputs do not incur new calls. The local reservation ledger in .runtime/semantic has a separate ₹9 limit for this workflow. It estimates costs and can include failed reservations. It cannot guarantee the provider bill.
+
+## Bring a compatible recording
+
+Prepare a local folder using [the field converter](field.md). For now the semantic pipeline assumes a 30 Hz tabletop view and a wrist camera last, sequential episodes from zero, the exact channel order in src/evidence.ts, and compatible framing. The supported profiles are the two-object UR5 with a binary final action and global/wrist views, and single-cube SO-101 with a final analog gripper channel and handeye or wrist view. The palette is restricted to red and blue. Use the exact source tasks in src/evidence.ts. UR5 recovery mining needs the same recording ID on the pre and post segments. Never infer an intervention from a missing source ID. Raw motion audit is available for other compatible logs.
+
+Run `npm run mine -- --folder /path/to/prepared` for a cache-only run. For live work on authorized recordings, append `--use-credits --send-crops`. This sends selected wrist images, tabletop crops, task text, derived observations and proposals to Sarvam. A crop could include people or sensitive objects. Inspect the framing and obtain permission before sending. The CLI checks all media hashes and the supported profile before requests. It writes kinetic-labels.json alongside the manifest without overwriting an existing result. Open that folder in the station, then select Training labels. The importer verifies checksums, episode order, gripper windows, peer references and automated flags. Checksums detect changes but cannot establish authorship. Treat all imported labels as untrusted proposals.
+
+## What was measured
+
+1. Motion analysis detects closed gripper intervals. On UR5 it uses falling and rising binary edges and samples 18 frames after closing, bounded by the interval. On SO-101 it finds the strongest sustained dip between local peaks, scaled to that episode, and samples 11 frames after onset. A short command or visible object does not establish a grasp.
+2. [Clef](https://docs.sarvam.ai/api/token-factory/models/clef) classifies wrist crops. Selected frames were visually reference-coded by the assistant with task context before scoring. No independent human adjudication took place. The color rule counts thresholded red and blue pixels in a central region. The two SO-101 sources each show a single target color. One unclear response counts against Clef.
+3. For a known UR5 cut the global camera is compared immediately before and after. For continuous controls two images are 25 frames apart between grips. Clef sees crops and a description of the objects, without publisher intervention categories. The publisher tags score this comparison. This preselected design tests visible displacement as a proxy for intervention. It does not evaluate searching an unsegmented video or prove how the object moved.
+4. A recovery candidate requires that the prior segment handled an object, the comparison suggests it moved, and the current segment handles it again. Sarvam 105B generates an imperative. 105B Conversations retries invalid wording or structure. Kinetic attaches the exact source constraint and checks the target sequence independently. [Prism](https://docs.sarvam.ai/api/token-factory/models/sarvam-prism) checks agreement with predicted wrist colors and the box goal. [EmbeddingGemma 2](https://docs.sarvam.ai/api/token-factory/models/embeddinggemma-2) retrieves nearby task descriptions by cosine similarity, excluding a shared source where known. It retrieves text, without measuring movement similarity.
+
+| Dataset | Episodes | Wrist matches with Clef | Pixel rule | Eligible for review |
+|---|---:|---:|---:|---:|
+| UR5 | 53 | 78 / 78 | 75 / 78 | 45 |
+| SO-101 red | 50 | 50 / 50 | 50 / 50 | 50 |
+| SO-101 blue | 50 | 49 / 50 | 50 / 50 | 49 |
+
+| UR5 displacement check | Tagged cuts flagged | Continuous controls flagged |
+|---|---:|---:|
+| More than two sustained grip intervals | 9 / 19 | 0 / 15 |
+| Color centroid moved over 24 pixels | 14 / 19 | 3 / 15 |
+| Clef | 17 / 19 | 2 / 15 |
+
+There were 147 proposals and 144 cleared all automated checks. Five clips had no sustained pick. One had an ambiguous wrist view. Two scene changes remained unresolved. One had a brief pulse. The ordered color sequence matched the reference in 147 of 148 episodes with sustained intervals. This does not measure the full meaning of an instruction. Prism accepted one color-swapped control. Repeated inputs were cached, so the 147 swaps represent just 15 distinct control inputs. No one has certified the pending labels. There is no policy success measurement, physical deployment or safety claim.
+
+The recorded batch used 267 distinct calls across five models via Sarvam Token Factory. The [listed rates](https://docs.sarvam.ai/api/getting-started/pricing) and recorded token counts give an estimated ₹1.42 for this batch including controls. The report records request counts, token use and observed median latencies. The estimate excludes earlier experiments and failed reservations. See [attribution and source revisions](field.md).

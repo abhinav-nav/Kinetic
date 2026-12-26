@@ -1,0 +1,41 @@
+.dk .ml-switch,.dk .ml-switch>div,.ml-title,.ml-chips,.ml-dialog .ml-heading,.ml-pair,.ml-result{display:flex;align-items:center;gap:10px}
+.dk:has(.ml-switch) .dk-heading{margin-bottom:14px}
+.dk .ml-switch{border-top:1px solid var(--edge);padding:12px 0;gap:16px;flex-wrap:wrap}
+.dk .ml-switch>div{background:#eff1f3;padding:3px;border-radius:8px;gap:2px}
+.dk .ml-switch button{padding:7px 12px;color:#4b535e}
+.dk .ml-switch button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #23273428;color:#17191c}
+.dk .ml-switch span,.ml-title span,.ml-dialog small{font-size:12px;color:#596271}
+.dk .ml-switch .ml-jump{margin-left:auto;color:#215486}
+.ml-title,.ml-dialog .ml-heading,.ml-result{justify-content:space-between}
+.ml-title strong,.ml-result strong{font-weight:580}
+.ml-title strong{font-size:16px;letter-spacing:-.03em}
+.dk .ml-copy{font-size:15px;line-height:1.42;letter-spacing:-.015em;margin:0;color:#232731}
+.ml-chips{gap:6px;flex-wrap:wrap}
+.dk .ml-chips button{font-size:12px;padding:6px 9px;border:1px solid var(--edge)}
+.ml-chips i{width:8px;height:8px;border-radius:50%;background:#9b9fa8}
+.ml-chips [data-color=blue]{background:#3071d4}
+.ml-chips [data-color=red]{background:#c33a2e}
+.dk .ml-flag{color:#984215;background:#fff5ea;font-size:12px;padding:8px;border-radius:5px}
+.dk .ml-detail{color:#24507b;background:#eff5fb;padding:9px 10px;text-align:left;justify-content:flex-start}
+.ml-detail svg:last-child{margin-left:auto}
+.dk .ml-interval{background:#3071d427;border-color:#3071d46b}
+.dk .ml-dialog{margin:auto;background:white;border:1px solid #d8dbdf;box-shadow:0 15px 80px #0e131926;border-radius:15px;width:min(760px,94vw);max-height:91svh;padding:clamp(16px,3vw,28px);color:#1b2026;white-space:normal;font-size:14px;line-height:1.45;overscroll-behavior:contain}
+.ml-dialog::backdrop{background:#14192264}
+.dk .ml-dialog small{font:400 12px/1.46 var(--body);letter-spacing:0}
+.dk .ml-dialog h2{font-size:22px;letter-spacing:-.04em;font-weight:540;margin:0}
+.dk .ml-dialog h3{margin:15px 0}
+.dk .ml-dialog p{font-size:14px;color:inherit;line-height:1.45;margin:14px 0}
+.dk .ml-dialog p small{display:inline-block;min-width:100px}
+.ml-pair figure{margin:0;flex:1;position:relative}
+.ml-pair video{display:block;width:100%;border-radius:7px;background:#111;aspect-ratio:16/9;object-fit:contain}
+.ml-pair figcaption{position:absolute;bottom:6px;left:6px;background:#000c;font:11px var(--code);padding:4px 6px;border-radius:3px;color:white}
+.dk .ml-result{padding:11px 0;border-top:1px solid var(--edge);border-radius:0;flex-wrap:wrap;text-align:left;white-space:normal;gap:4px;width:100%;font-size:14px}
+.ml-result span{font:12px var(--code);color:#235783}
+.ml-result small{flex-basis:100%;font-weight:400}
+@media(min-width:891px){.dk:has(.ml-switch) .dk-choices{max-height:clamp(126px,18svh,194px)}}
+@media(max-width:670px){.dk .ml-switch{gap:8px;justify-content:space-between}.dk .ml-switch button{padding:7px;font-size:12px}.dk .ml-switch span{order:3;flex-basis:100%}.dk .ml-switch .ml-jump{padding-inline:0}.ml-pair figcaption{font-size:10px}.ml-dialog .ml-pair{gap:5px}}
+
+/* Match the 420 × 192 tabletop region supplied to the comparison model. */
+.ml-pair figure{aspect-ratio:420/192;border-radius:7px;overflow:hidden}
+.ml-pair video{width:152.380952%;max-width:none;position:absolute;left:-14.761905%;top:-50%;border-radius:0}
+@media(max-width:580px){.ml-pair{display:grid;grid-template-columns:1fr}}

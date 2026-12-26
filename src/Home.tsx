@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {ArrowUpRight,ArrowRight,Menu,X,Play,Pause} from 'lucide-react'
+import {ArrowUpRight,ArrowRight,Menu,X,Play,Pause,Download,ArrowDown} from 'lucide-react'
 import {Brand} from './Brand.tsx'
 import {Orbit} from './Orbit.tsx'
 import {loadField,boundaries,type FieldResult} from './field.ts'
@@ -20,6 +20,17 @@ function Demonstration(){
  const point=edge?(edge.startFrame===0?edge.endFrame:edge.startFrame):last
  const cut=ep&&boundaries(ep)
  const src='/assets/field-so101-'+n+'-0.mp4'
+ function toggleTransfers(){
+  if(!running){
+   const video=ref.current!,rect=video.getBoundingClientRect()
+   // Keyboard seeking or jumping to this section can leave an ongoing smooth scroll.
+   // Keep explicit playback visible without moving an already visible video.
+   if(rect.top<80||rect.bottom>innerHeight)video.scrollIntoView({block:'center',behavior:'instant'})
+   else window.scrollTo({top:scrollY,behavior:'instant'})
+   if(at===last)choose(current)
+  }
+  run(!running)
+ }
  function go(t:number){run(false);ended(false);seek(t);ref.current!.currentTime=(t+.1)/fps}
  function choose(i:number){pick(i);seek(0);ended(false);if(i===current)ref.current!.currentTime=0}
  useEffect(()=>{
@@ -59,7 +70,7 @@ function Demonstration(){
      <span>SO-101 &nbsp; / &nbsp; Episode {n} {ep&&at===last?' · Final frame':edge&&at>=edge.startFrame&&at<=edge.endFrame?' · Stationary':''}</span>
     </div>
     <figcaption>
-     <button className="study-play" onClick={()=>{if(!running&&at===last)choose(current);run(!running)}} aria-label={running?'Pause transfers':'Play transfers'}>{running?<Pause/>:<Play/>}</button>
+     <button className="study-play" onClick={toggleTransfers} aria-label={running?'Pause transfers':'Play transfers'}>{running?<Pause/>:<Play/>}</button>
      <span>{time(at)}</span><input aria-label="Example time" type="range" min={0} max={last} value={at} disabled={!ep}
       aria-valuetext={time(at)} onPointerDown={()=>run(false)} onChange={e=>go(+e.target.value)}/><span>{time(last)}</span>
     </figcaption>
@@ -81,7 +92,8 @@ function Demonstration(){
  </div>
 }
 
-const sections=['Overview','Method','Benchmarks']
+const example='/?station&set=ur5&episode=16&labels'
+const sections=['Overview','Method','Sarvam','Benchmarks']
 function Top(){
  const [menu,toggle]=useState(false)
  const [current,set]=useState('Overview')
@@ -108,15 +120,73 @@ function Top(){
  </header>
 }
 
+
+const stack=[
+ ['Clef','Identify the object between the gripper fingers. Compare tabletop positions across a recording cut.'],
+ ['Sarvam 105B','Write an instruction for the actions in this segment. Kinetic preserves constraints from the source task.'],
+ ['105B Conversations','Rewrite proposals that fail to parse or assign a return action to the wrong object.'],
+ ['Sarvam Prism','Check the object order and destination against the evidence. Kinetic also checks the sequence with code.'],
+ ['EmbeddingGemma 2','Find similar instructions in other recordings so a reviewer can compare examples.']
+]
+function Sarvam(){
+ const frame=useRef<HTMLVideoElement>(null)
+ useEffect(()=>{
+  const v=frame.current!
+  const observe=new IntersectionObserver(([e])=>{
+   if(e.isIntersecting){
+    v.src='/assets/field-ur5-16-1.mp4'
+    observe.disconnect()
+   }
+  },{rootMargin:'350px'})
+  observe.observe(v)
+  return ()=>observe.disconnect()
+ },[])
+ return <section id="sarvam" className="section-block">
+  <div className="section-id"><span>02</span> Recovery mining</div>
+  <h2>Powered by Sarvam</h2>
+  <p className="lead">The task says to move two objects. After a break in the recording, the robot handles only the blue cube. What should the training label say?</p>
+  <div className="sv-grid">
+   <div>
+    <a className="sv-frame" href={example} aria-label="Open wrist evidence for episode 16">
+     <video ref={frame} muted playsInline preload="auto" onLoadedMetadata={e=>e.currentTarget.currentTime=155.1/30}/>
+     <span className="micro">UR5 &nbsp; / &nbsp; Wrist &nbsp; / &nbsp; F155</span>
+    </a>
+    <span className="micro">Proposed label &nbsp; / &nbsp; Episode 16</span>
+    <p>“Return the blue cube to the box. Leave all other objects outside the box.”</p>
+    <a className="text-link" href={example}>Inspect this recovery <ArrowUpRight/></a>
+   </div>
+   <div className="sv-stack">
+    <span className="micro">Sarvam Token Factory</span>
+    {stack.map(([name,role])=><div key={name}><h3>{name}</h3><p>{role}</p></div>)}
+   </div>
+  </div>
+  <p className="limitations sv-speech">Recording a new task? <a href="/?station=capture">Capture</a> also supports Saaras v4 for speech, Mayura for translation and Bulbul v4 Flash for spoken feedback. The recorded datasets above were processed without speech.</p>
+ </section>
+}
+
+async function downloadBenchmark(){
+ const {default:bench}=await import('./mining-bench.json')
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(bench,null,2)],{type:'application/json'}))
+ a.download='Kinetic-semantic-benchmark.json'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
 function Benchmarks(){
  return <section id="benchmarks" className="section-block">
-  <div className="section-id"><span>03</span> Benchmarks</div>
-  <h2>What the logs reveal</h2>
+  <div className="section-id"><span>04</span> Benchmarks</div>
+  <h2>From 153 episodes to 144 labels for review</h2>
+  <div className="numbers">
+   <div><strong>177 <i>/</i> 178</strong><p>Wrist frames where Clef matched the visual reference for red or blue. A pixel color rule matched 175.</p></div>
+   <div><strong>17 <i>/</i> 19</strong><p>Tagged UR5 cuts where Clef flagged displacement. It also flagged 2 of 15 continuous controls. A pixel rule flagged 14 cuts and 3 controls.</p></div>
+  </div>
+  <p className="limitations">Kinetic found 9 possible recoveries. One had a single-frame gripper pulse and was withheld. These checks use selected frames and known recording boundaries. A reviewer still needs to verify the action and outcome.</p>
+  <button className="text-link" onClick={()=>void downloadBenchmark()}>Download benchmark data <Download/></button>
   <div className="numbers">
    <div><strong>48 <i>/</i> 50</strong><p>SO-101 episodes begin or end with at least half a second of identical commands and joint readings.</p></div>
    <div><strong>53 <i>→</i> 34</strong><p>UR5 episodes trace back to 34 recordings. Keep segments from the same run together when splitting the dataset.</p></div>
   </div>
-  <p className="limitations">Kinetic checked 39,791 rows from <a href="https://huggingface.co/datasets/Z0217/so101-pick-cube-dataset">Z0217</a> and <a href="https://huggingface.co/datasets/EvntCN/ur5-pickplace-2obj">EvntCN</a>. These counts describe the recordings. Task success still needs human review.</p>
+  <p className="limitations">Kinetic checked 61,392 rows from <a href="https://huggingface.co/datasets/lsalomme/so101-d1v1-cube-pick-place">Luc Salommez</a>, <a href="https://huggingface.co/datasets/Z0217/so101-pick-cube-dataset">Z0217</a> and <a href="https://huggingface.co/datasets/EvntCN/ur5-pickplace-2obj">EvntCN</a>. These counts describe the recordings. Task success still needs human review.</p>
   <a className="text-link" href="/?station&set=ur5">Inspect the UR5 data <ArrowUpRight/></a>
  </section>
 }
@@ -133,8 +203,9 @@ export default function Home(){
    <section className="hero">
     <Orbit/>
     <h1>Quality control for robot data</h1>
-    <p>Catch errors in demonstrations and action logs before they reach training.</p>
-    <a className="launch try" href="/?station">Try product <ArrowUpRight/></a>
+    <p>Find recoveries, correct task labels and export robot data for training.</p>
+    <a className="launch try" href={example}>Try product <ArrowUpRight/></a>
+    <a href="#sarvam" className="sv-badge"><i/>Powered by <b>Sarvam</b><ArrowDown/></a>
    </section>
    <div className="page-width">
     <section id="method" className="section-block">
@@ -143,13 +214,14 @@ export default function Home(){
      <p className="lead">Three recorded transfers, one task. Compare the camera footage with the joint readings to decide where each training sequence should start and end.</p>
      <Demonstration/>
     </section>
+    <Sarvam/>
     <section className="section-block" id="station">
-     <div className="section-id"><span>02</span> Inside the station</div>
+     <div className="section-id"><span>03</span> Inside the station</div>
      {paths.map(([title,desc,path])=><a className="path" key={path} href={'/?station='+path}>
         <h3>{title}</h3><p>{desc}</p><ArrowUpRight/></a>)}
     </section>
     <Benchmarks/>
-    <section className="home-end"><h2>Make the call.</h2><p>Review 103 physical robot episodes. No account, camera or API key needed.</p>
+    <section className="home-end"><h2>Make the call.</h2><p>Review 153 physical robot episodes. No account, camera or API key needed.</p>
      <a className="launch" href="/?station&set=so101">Open SO-101 <ArrowRight/></a>
     </section>
    </div>

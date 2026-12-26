@@ -1,7 +1,8 @@
 import {auditTrajectory,trajectoryDemo,type TrajectoryEpisode as Episode,type TrajectoryIssue as Issue,type TrajectoryReport as Report} from './trajectoryAudit.ts'
 
 export type Decision='keep'|'exclude'
-export type Review={decision?:Decision,note?:string}
+import {canUse} from './semantic.ts'
+export type Review={decision?:Decision,note?:string,accepted?:string}
 import type {Field,FieldResult} from './field.ts'
 export function fromField(d:FieldResult,episodeId=0):Dataset{
  return {...d,checks:{},name:d.field.pack.name,episode:Math.max(0,d.report.episodes.findIndex(e=>e.episodeIndex===episodeId))}
@@ -16,19 +17,21 @@ export function dataset(text=trajectoryDemo(),file?:File):Dataset{
 export function reviewFile(data:Dataset){
  const {report,checks}=data
  return {
-  version:'kinetic.decisions.v1',synthetic:report.synthetic,source:data.field?{repo:data.field.pack.repo,revision:data.field.pack.revision,license:data.field.pack.license}:data.file?'local':'reach-example',
+  version:'kinetic.decisions.v1',semanticRun:data.field?.annotations?.run,synthetic:report.synthetic,source:data.field?{repo:data.field.pack.repo,revision:data.field.pack.revision,license:data.field.pack.license}:data.file?'local':'reach-example',
   frameCount:report.frameCount,episodeCount:report.episodeCount,
   episodes:report.episodes.map(e=>{
    const review=checks[e.episodeIndex]
    return {episode:e.episodeIndex,frames:e.frameCount,firstFrame:e.firstFrame,lastFrame:e.lastFrame,status:e.status,
-    decision:review?.decision??'pending',note:review?.note?.trim()||undefined,issues:e.issues}
+    accepted:review?.accepted,decision:review?.decision??'pending',note:review?.note?.trim()||undefined,issues:e.issues}
   })
  }
 }
-export function decide(data:Dataset,decision:Decision|undefined):Dataset{
+export function decide(data:Dataset,decision:Decision|undefined,accept=false):Dataset{
  const id=data.report.episodes[data.episode].episodeIndex
  if(decision==='keep'&&data.report.episodes[data.episode].status==='hold')throw Error('Resolve the data integrity issue before keeping this episode.')
- const checks={...data.checks,[id]:{...data.checks[id],decision}}
+ const label=data.field?.annotations?.labels[data.episode]
+ if(accept&&(decision!=='keep'||!canUse(label)))throw Error('Only a supported instruction can be confirmed.')
+ const checks={...data.checks,[id]:{...data.checks[id],decision,accepted:accept?label!.proposed.instruction:undefined}}
  const rows=data.report.episodes
  let next=data.episode
  if(decision)for(let i=1;i<rows.length;i++){
@@ -115,7 +118,9 @@ export function restoreReview(data:Dataset,body:string):Dataset{
   if(!r||r.episode!==e.episodeIndex||r.frames!==e.frameCount||r.firstFrame!==e.firstFrame||r.lastFrame!==e.lastFrame||
     !['keep','exclude','pending'].includes(r.decision)||(r.decision==='keep'&&e.status==='hold')||
     (r.note!==undefined&&(typeof r.note!=='string'||r.note.length>600)))return wrong()
-  checks[e.episodeIndex]={decision:r.decision==='pending'?undefined:r.decision,note:r.note}
+  const batch=data.field?.annotations
+  if(r.accepted!==undefined&&(!batch||json.semanticRun!==batch.run||!canUse(batch.labels[i])||r.decision!=='keep'||r.accepted!==batch.labels[i].proposed.instruction))return wrong()
+  checks[e.episodeIndex]={...(r.accepted?{accepted:r.accepted}:{}),decision:r.decision==='pending'?undefined:r.decision,note:r.note}
  }
  // Recompute all findings from the active data. Only reviewer input can be restored.
  return {...data,checks,episode:Math.max(0,data.report.episodes.findIndex(e=>!checks[e.episodeIndex].decision))}

@@ -5,6 +5,8 @@ import {dataset,decide,issueRow,names,reviewFile,scale,series,type Dataset,type 
 import {collections,sourceURL,loadField,importFolder,type Key,type Field,type Clip,type FieldResult} from './field.ts'
 import {fromField,command,restoreReview} from './desk.ts'
 import {Recording} from './Recording.tsx'
+import {LabelPanel} from './LabelPanel.tsx'
+import {canUse,type Label} from './semantic.ts'
 import {Training} from './Training.tsx'
 import {download} from './archive.ts'
 import './desk.css'
@@ -55,15 +57,15 @@ function Channels({ep,row,axis,seek,select}:PlotProps&{select:(n:number)=>void})
  </div>
 }
 
-function EpisodePlayer({ep,example,field,clip,sibling,onSibling,reportDecision,reviewed,note,annotate,undo,canUndo}:{
- ep:Episode,example:boolean,field?:Field,clip?:Clip,sibling?:Clip,onSibling:()=>void,reportDecision:(d:Decision|undefined)=>void,reviewed?:Decision,note:string,
+function EpisodePlayer({ep,label,related,accepted,example,field,clip,sibling,onSibling,reportDecision,reviewed,note,annotate,undo,canUndo}:{
+ ep:Episode,label?:Label,related:(n:number)=>void,accepted?:string,example:boolean,field?:Field,clip?:Clip,sibling?:Clip,onSibling:()=>void,reportDecision:(d:Decision|undefined,accept?:boolean)=>void,reviewed?:Decision,note:string,
  annotate:(text:string)=>void,undo:()=>void,canUndo:boolean
 }){
  const [issueIndex,inspect]=useState(0),issue=ep.issues[issueIndex]
- const [row,setRow]=useState(()=>issueRow(ep,issue)),[playing,play]=useState(false)
+ const [row,setRow]=useState(()=>label?.events[0]?.frame??issueRow(ep,issue)),[playing,play]=useState(false)
  function displayAxis(v:typeof issue){return v?.source==='action'&&ep.actionByState&&v.axis!=null?Math.max(0,ep.actionByState.indexOf(v.axis)):v?.axis??0}
- const [axis,select]=useState(displayAxis(issue))
- const [camera,watch]=useState(0)
+ const [axis,select]=useState(label?Math.max(0,(ep.stateWidth??1)-1):displayAxis(issue))
+ const [camera,watch]=useState(label?.events.length&&field?field.pack.cameras.length-1:0)
  const cam=clip?.cameras[camera]
  const repeats=useMemo(()=>clip?.cameras.flatMap((c,k)=>c.repeats.map(n=>({n,k}))).sort((a,b)=>a.n-b.n)??[],[clip])
  function chooseCamera(k:number){play(false);watch(k);show('camera')}
@@ -98,7 +100,7 @@ function EpisodePlayer({ep,example,field,clip,sibling,onSibling,reportDecision,r
  },[row,speed,playing,last,samples,r.time,mode])
  useEffect(()=>{
   function key(e:KeyboardEvent){
-   if(e.metaKey||e.altKey||e.ctrlKey||e.defaultPrevented||(e.target instanceof Element&&e.target.closest('input,textarea,select,button,a,summary,canvas,[contenteditable]')))return
+   if(e.metaKey||e.altKey||e.ctrlKey||e.defaultPrevented||(e.target instanceof Element&&e.target.closest('input,textarea,select,button,a,summary,dialog,canvas,[contenteditable]')))return
    if(e.code==='Space'){e.preventDefault();toggle()}
    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();seek(row+(e.key==='ArrowLeft'?-1:1))}
   }
@@ -154,7 +156,8 @@ function EpisodePlayer({ep,example,field,clip,sibling,onSibling,reportDecision,r
      {ep.stateWidth!==null&&<span><i/>State <b>{fmt(r.state?.[axis])}</b></span>}
     </div>
     <div className="dk-timeline">
-     {issue&&<div className="dk-zone" style={{left:fraction(start)*100+'%',width:(fraction(end)-fraction(start))*100+'%'}}/>}
+     {!label&&issue&&<div className="dk-zone" style={{left:fraction(start)*100+'%',width:(fraction(end)-fraction(start))*100+'%'}}/>}
+     {label?.events.map(e=><div key={e.frame} className="dk-zone ml-interval" style={{left:fraction(e.close)*100+'%',width:(fraction(e.open)-fraction(e.close))*100+'%'}}/>)}
      <Plot {...{ep,row,axis,seek}}/>
      <input aria-label="Episode playhead" aria-valuetext={'Frame '+r.frame} type="range" min={0} max={last} value={row}
       onChange={ev=>seek(+ev.target.value)}/>
@@ -163,6 +166,7 @@ function EpisodePlayer({ep,example,field,clip,sibling,onSibling,reportDecision,r
    </div>
   </div>
   <div className="dk-checks">
+   {label&&field?<LabelPanel field={field} label={label} go={related} jump={(n,k)=>{chooseCamera(k);seek(n)}}/>:<>
    <div className="dk-line dk-inspector">
     <h3>{issue?field&&ep.status!=='hold'?'Advisories':'Findings':'Review'} {issue&&<span>{issueIndex+1} / {ep.issues.length}</span>}</h3>
     {ep.issues.length>1&&<div className="dk-row">
@@ -175,16 +179,17 @@ function EpisodePlayer({ep,example,field,clip,sibling,onSibling,reportDecision,r
     <span>{issue.message}</span>
    </button>:<p className="dk-clean"><Check/>No data issues detected. Verify the motion before keeping it.</p>}
    {!!repeats.length&&<button className="dk-repeat" onClick={nextRepeat} title="Adjacent images have identical decoded pixels in the source. Step back to compare the log.">{repeats.some(x=>x.n===row&&x.k===camera)?'Repeat at F'+row+' · Next pair':repeats.length+' repeated frames · Inspect'}<ChevronRight/></button>}
+   </>}
    {sibling&&<button className="dk-repeat" onClick={onSibling}>Same run · Episode {id(sibling.id)}<ChevronRight/></button>}
    <div className="dk-note">
     <button onClick={()=>write(!notes)} aria-expanded={notes}><MessageSquare/>{notes?'Hide note':note?'View note':'Add note'}</button>
     {canUndo&&<button onClick={undo}><RotateCcw/>Undo</button>}
    </div>
    {notes&&<textarea placeholder="Why keep or exclude this episode?" aria-label="Review note" maxLength={600} value={note} onChange={e=>annotate(e.target.value)}/>}
-   {reviewed?<button className="dk-reopen" onClick={()=>reportDecision(undefined)}>{reviewed==='keep'?'Kept':'Excluded'} · Reopen episode</button>:
+   {reviewed?<button className="dk-reopen" onClick={()=>reportDecision(undefined)}>{reviewed==='keep'?accepted?'Label confirmed':'Kept':'Excluded'} · Reopen episode</button>:
     <div className="dk-decide">
      <button onClick={()=>reportDecision('exclude')}><X/>Exclude</button>
-     <button onClick={()=>reportDecision('keep')} title={hold?'Held for a data integrity issue':undefined} disabled={hold}><Check/>Keep</button>
+     <button onClick={()=>reportDecision('keep',!!label)} title={hold?'Held for a data integrity issue':undefined} disabled={hold||!!label&&!canUse(label)}><Check/>{label?'Confirm label':'Keep'}</button>
     </div>}
   </div>
  </>
@@ -198,7 +203,7 @@ export function Overview(props:Props){
   const params=new URLSearchParams(location.search)
   if(params.get('practice')==='1'){setInitial(dataset());return}
   let active=true
-  loadField(params.get('set')==='so101'?'so101':'ur5').then(d=>{
+  loadField(params.get('set')==='so101'?'so101':params.get('set')==='d1v1'?'d1v1':'ur5').then(d=>{
    if(active)setInitial(fromField(d,Number(params.get('episode'))))
   }).catch(()=>{if(active)fail('Could not load the robot recordings.')})
   return ()=>{active=false}
@@ -210,16 +215,18 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
  const [data,set]=useState(initial)
  const folder=useRef<HTMLInputElement>(null)
  const field=data.field,pack=field?.pack,clip=pack?.episodes[data.episode]
+ const [viewLabels,setView]=useState(()=>new URLSearchParams(location.search).has('labels'))
+ const batch=field?.annotations,labels=!!batch&&viewLabels
  const sibling=clip?.source?pack?.episodes.find(c=>c.source===clip.source&&c.id!==clip.id):undefined
  useEffect(()=>{
   cache.current=data
   if(new URLSearchParams(location.search).get('station')!=='')return
-  if(field?.key)history.replaceState(null,'','/?station&set='+field.key+'&episode='+clip!.id)
+  if(field?.key)history.replaceState(null,'','/?station&set='+field.key+'&episode='+clip!.id+(labels?'&labels':''))
   else if(!data.report.synthetic)history.replaceState(null,'','/?station')
- },[cache,data,field,clip])
+ },[cache,data,field,clip,labels])
  const [replace,ask]=useState<Dataset>()
  const [revision,bump]=useState(0)
- const [undo,remember]=useState<{index:number,prior?:Decision}>()
+ const [undo,remember]=useState<{index:number,prior?:Decision,accepted?:string}>()
  const [error,fail]=useState(''),[drag,hover]=useState(false),[busy,loading]=useState(false)
  const [status,say]=useState(''),[filter,choose]=useState('all')
  const input=useRef<HTMLInputElement>(null),token=useRef(0),list=useRef<HTMLDivElement>(null)
@@ -232,27 +239,34 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
   update(next);bump(n=>n+1);ask(undefined);choose('all');remember(undefined);say('');fail('')
  }
  function change(index:number){update({...data,episode:index})}
- function decision(d:Decision|undefined){
-  const changed=decide(data,d)
-  remember({index:episode,prior:review?.decision})
+ function decision(d:Decision|undefined,accept=false){
+  const changed=decide(data,d,accept)
+  remember({index:episode,prior:review?.decision,accepted:review?.accepted})
   update(changed);choose('all')
-  say('Episode '+id(idx)+(d==='exclude'?' excluded':d==='keep'?' kept':' reopened'))
+  say('Episode '+id(idx)+(d==='exclude'?' excluded':d==='keep'?accept?' label confirmed':' kept':' reopened'))
  }
  function revert(){
   if(!undo)return
   const n=report.episodes[undo.index].episodeIndex
-  update({...data,episode:undo.index,checks:{...checks,[n]:{...checks[n],decision:undo.prior}}})
+  update({...data,episode:undo.index,checks:{...checks,[n]:{...checks[n],decision:undo.prior,accepted:undo.accepted}}})
   choose('all');remember(undefined);say('Decision undone')
  }
  useEffect(()=>{
   const panel=list.current,btn=panel?.querySelector<HTMLElement>('[aria-pressed="true"]')
+  if(!btn||!panel)return
+  function reveal(){
   if(!btn||!panel)return
   const a=panel.getBoundingClientRect(),b=btn.getBoundingClientRect()
   if(b.bottom>a.bottom)panel.scrollTop+=b.bottom-a.bottom
   if(b.top<a.top)panel.scrollTop+=b.top-a.top
   if(b.left<a.left)panel.scrollLeft+=b.left-a.left
   if(b.right>a.right)panel.scrollLeft+=b.right-a.right
- },[episode,filter])
+  }
+  reveal()
+  const observer=new ResizeObserver(reveal)
+  observer.observe(panel)
+  return ()=>observer.disconnect()
+ },[episode,filter,labels,revision])
  useEffect(()=>()=>{token.current++},[])
  async function load(job:Promise<FieldResult>){
   const ticket=++token.current
@@ -292,7 +306,7 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
   }catch(e){if(ticket===token.current)fail((e instanceof TypeError?'Choose a UTF-8 log.':e instanceof Error?e.message:'Could not read this file.')+' The current dataset is unchanged.')}
   finally{if(ticket===token.current)loading(false)}
  }
- const visible=report.episodes.map((v,n)=>({v,n})).filter(({v,n})=>filter==='all'||(filter==='paired'?['pre','post'].includes(pack?.episodes[n].part??''):filter==='wrap'?v.issues.some(x=>x.kind==='rotation_wrap'):filter==='idle'?v.issues.some(x=>x.kind==='idle_edge'):filter==='pending'?!checks[v.episodeIndex]?.decision:v.status===filter))
+ const visible=report.episodes.map((v,n)=>({v,n})).filter(({v,n})=>filter==='all'||(filter==='recovery'?batch?.labels[n].proposed.kind==='recovery':filter==='unresolved'?!canUse(batch?.labels[n]):filter==='paired'?['pre','post'].includes(pack?.episodes[n].part??''):filter==='wrap'?v.issues.some(x=>x.kind==='rotation_wrap'):filter==='idle'?v.issues.some(x=>x.kind==='idle_edge'):filter==='pending'?!checks[v.episodeIndex]?.decision:v.status===filter))
  function advanced(){
   if(data.file)go(data.file,'Trajectories')
   else go(undefined,'Trajectories')
@@ -321,9 +335,14 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
     <input type="file" hidden ref={input} aria-label="Station input" accept={fileTypes} onChange={e=>{void inspect(e.target.files);e.target.value=''}}/>
     <button disabled={busy||!!replace} onClick={()=>input.current?.click()}><ArrowUpFromLine/>{busy?'Opening…':'Import'}</button>
     <button onClick={()=>{download('kinetic-'+(report.synthetic?'synthetic-':'')+'decisions.json',JSON.stringify(reviewFile(data),null,2));say('JSON export requested')}}><Download/>Export review</button>
-    {field&&<Training key={revision} data={data}/>}
+    {field&&<Training key={revision+':'+labels} data={data} labels={labels}/>}
    </div>
   </div>
+  {batch&&<div className="ml-switch">
+   <div><button aria-pressed={!labels} onClick={()=>{setView(false);choose('all')}}>Motion audit</button><button aria-pressed={labels} onClick={()=>{setView(true);choose('all')}}>Training labels</button></div>
+   <span>{labels?<>{batch.labels.filter(canUse).length} eligible · {Object.values(checks).filter(x=>x.accepted).length} confirmed</>:<>{batch.labels.filter(l=>l.proposed.kind==='recovery').length||'No'} recovery candidates</>}</span>
+   {batch.labels.some(l=>l.proposed.kind==='recovery'&&canUse(l))&&<button className="ml-jump" onClick={()=>{setView(true);choose('recovery');change(batch.labels.findIndex(l=>l.proposed.kind==='recovery'&&canUse(l)))}}>Review recoveries <ArrowUpRight/></button>}
+  </div>}
   {error&&<div className="dk-warn" role="alert">{error}<button aria-label="Dismiss" onClick={()=>fail('')}><X/></button></div>}
   {replace&&<div className="dk-warn" role="alert">Replace this dataset? Export your current review first to keep its notes and decisions.
    <button onClick={()=>ask(undefined)}>Cancel</button>
@@ -333,7 +352,7 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
    <div className="dk-episodes">
     <div className="dk-line dk-ep-head"><h3>Episodes <span>{report.episodeCount}</span></h3>
      <label><select aria-label="Filter episodes" value={filter} onChange={e=>choose(e.target.value)}>
-      <option value="all">All</option>{field?.key==='ur5'&&<><option value="paired">Paired</option><option value="wrap">Wraps</option></>}{field?.key==='so101'&&<option value="idle">Dwell</option>}<option value="pending">Pending</option><option value="hold">Hold</option><option value="inspect">Inspect</option><option value="clean">Clean</option>
+      <option value="all">All</option>{labels&&<><option value="recovery">Recovery</option><option value="unresolved">Withheld</option></>}{field?.key==='ur5'&&<><option value="paired">Paired</option><option value="wrap">Wraps</option></>}{field?.key==='so101'&&<option value="idle">Dwell</option>}<option value="pending">Pending</option><option value="hold">Hold</option><option value="inspect">Inspect</option><option value="clean">Clean</option>
      </select><ChevronsUpDown/></label>
     </div>
     <div className="dk-choices" ref={list}>
@@ -341,14 +360,14 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
       const reviewed=checks[v.episodeIndex]?.decision
       return <button key={v.episodeIndex} className="dk-episode" aria-pressed={n===episode} onClick={()=>change(n)}>
        <span>Episode {id(v.episodeIndex)}</span><Spark ep={v}/>
-       <span data-kind={reviewed??v.status}>{reviewed?reviewed==='keep'?'Kept':'Excluded':v.status==='clean'?'Clean':v.status==='hold'?'Hold':field?v.issues.length+' '+(v.issues.length===1?'flag':'flags'):'Inspect'}</span>
+       <span data-kind={reviewed??v.status}>{reviewed?reviewed==='keep'?labels&&checks[v.episodeIndex].accepted?'Confirmed':'Kept':'Excluded':labels?!canUse(batch?.labels[n])?'Withheld':batch?.labels[n].proposed.kind==='recovery'?'Recovery':'Transfer':v.status==='clean'?'Clean':v.status==='hold'?'Hold':field?v.issues.length+' '+(v.issues.length===1?'flag':'flags'):'Inspect'}</span>
       </button>
      })}
      {!visible.length&&<button className="dk-no-match" onClick={()=>choose('all')}>No matches · Show all episodes</button>}
     </div>
     <div className="dk-meter"><progress aria-label="Reviewed episodes" value={done} max={report.episodeCount}/>{done===report.episodeCount?'Review complete':done+' / '+report.episodeCount+' reviewed'}</div>
    </div>
-   <EpisodePlayer key={revision+':'+idx} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>change(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
+   <EpisodePlayer key={revision+':'+idx+':'+labels} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} related={n=>{choose('all');change(pack!.episodes.findIndex(c=>c.id===n))}} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>change(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
     note={review?.note??''} annotate={note=>update({...data,checks:{...checks,[idx]:{...review,note}}})}/>
   </div>
   <div className="dk-bottom">

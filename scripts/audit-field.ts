@@ -17,7 +17,7 @@ const counts=(report:TrajectoryReport)=>({
  findings:report.issues.reduce<Record<string,number>>((out,x)=>{out[x.kind]=(out[x.kind]??0)+1;return out},{})
 })
 const datasets:object[]=[]
-for(const key of ['ur5','so101'] as const){
+for(const key of ['ur5','so101','d1v1'] as const){
  const d=fieldData(JSON.parse(readFileSync('public/assets/field-'+key+'.json','utf8')),key)
  const p=d.field.pack,data=fromField(d)
  for(const e of p.episodes)for(const c of e.cameras){
@@ -33,10 +33,10 @@ for(const key of ['ur5','so101'] as const){
 }
 const report=auditTrajectory(gunzipSync(readFileSync('scripts/robotics/so101-d1v1.csv.gz')).toString(),{fps:30})
 const source='https://huggingface.co/datasets/lsalomme/so101-d1v1-cube-pick-place/tree/e1f5a9e312bcef6686021c386e0b5eab6c61f32c'
-datasets.push({source,...counts(report),cameraFrames:0})
+if(report.frameCount!==21601)throw Error('Unexpected D1 v1 source length')
 const attribution={license:'CC BY 4.0',url:'https://creativecommons.org/licenses/by/4.0/',
  changes:'Selected Parquet values flattened into CSV. Camera previews resized and split into silent episode clips where available. Findings and proposed splits by Kinetic.'}
 save('Kinetic-d1v1-log.json',{source,author:'Luc Salommez',...attribution,issues:report.issues})
-const summary={...attribution,notes:'Advisory findings, not task labels. Drafts include pending episodes. Overlap describes a hypothetical every-fifth-episode holdout. Groups count only published source tags. Camera frames count both views.',datasets}
+const summary={...attribution,notes:'Advisory findings, not task labels. Drafts include pending episodes. Overlap describes a hypothetical every-fifth-episode holdout. Groups count only published source tags. Camera frames count all indexed views.',datasets}
 save('Kinetic-field-results.json',summary)
 console.log(JSON.stringify(datasets,null,2))

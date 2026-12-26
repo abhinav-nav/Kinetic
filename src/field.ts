@@ -1,6 +1,7 @@
 import {auditTrajectory,motionThreshold,type TrajectoryEpisode as Episode,type TrajectoryReport as Report,type TrajectoryIssue as Issue} from './trajectoryAudit.ts'
 
 export const collections={
+ d1v1:{name:'SO-101 · Blue cube',id:'lsalomme/so101-d1v1-cube-pick-place',revision:'e1f5a9e312bcef6686021c386e0b5eab6c61f32c'},
  ur5:{name:'UR5 · Two-object sort',id:'EvntCN/ur5-pickplace-2obj',revision:'cf97f1fe4c89049a58195ff6ef3c95fbaf079f39'},
  so101:{name:'SO-101 · Cube transfer',id:'Z0217/so101-pick-cube-dataset',revision:'b9561855e37f51239ef81539744063e2039aacea'}
 }
@@ -9,7 +10,7 @@ export type Camera={file:string,first:number,original:string,sha256:string,repea
 export type Clip={id:number,frames:number,source:string|null,part:string|null,task:string,cameras:Camera[]}
 export type Pack={version:'kinetic.field.v1',name:string,repo:string,revision:string,license:string,robot:string,format:string,fps:number,frames:number,
  actions:string[],states:string[],cameras:string[],episodes:Clip[],csv:string}
-export type Field={pack:Pack,key?:Key,files?:Map<string,File>}
+export type Field={pack:Pack,annotations?:import('./semantic.ts').AnnotationSet,key?:Key,files?:Map<string,File>}
 export type FieldResult={report:Report,field:Field}
 export function sourceURL(p:Pack){return 'https://huggingface.co/datasets/'+p.repo+'/tree/'+p.revision}
 export function orientationChange(a:number[],b:number[]){
@@ -96,7 +97,11 @@ export function fieldData(p:Pack,key?:Key,files?:Map<string,File>):FieldResult{
 export async function loadField(key:Key):Promise<FieldResult>{
  const res=await fetch('/assets/field-'+key+'.json')
  if(!res.ok)throw Error('The recording index could not be loaded. Check the station and retry.')
- return fieldData(await res.json(),key)
+ const bytes=await res.arrayBuffer()
+ const result=fieldData(JSON.parse(new TextDecoder().decode(bytes)),key)
+ const {attach}=await import('./mining.ts')
+ await attach(result,bytes,key)
+ return result
 }
 export async function importFolder(files:File[]){
  const manifests=files.filter(f=>/^field-[a-z0-9-]+\.json$/.test(f.name))
@@ -106,13 +111,17 @@ export async function importFolder(files:File[]){
   if(map.has(f.name))throw Error('Folder contains conflicting camera names.')
   map.set(f.name,f)
  }
- const d=fieldData(JSON.parse(await manifests[0].text()),undefined,map)
+ const bytes=await manifests[0].arrayBuffer()
+ const d=fieldData(JSON.parse(new TextDecoder().decode(bytes)),undefined,map)
  for(const clip of d.field.pack.episodes)for(const cam of clip.cameras){
   const f=map.get(cam.file)!
   if(f.size>64*1024*1024)throw Error('A camera clip exceeds 64 MiB.')
   const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))
   if(Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')!==cam.sha256)throw Error('Camera file does not match its manifest.')
  }
+ const labels=files.filter(f=>f.name==='kinetic-labels.json')
+ if(labels.length>1)throw Error('Choose a folder with only one kinetic-labels.json file.')
+ if(labels.length)await (await import('./sidecar.ts')).importLabels(d,bytes,labels[0])
  return d
 }
 export function boundaries(e:Episode,context=6){

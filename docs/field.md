@@ -1,6 +1,6 @@
 # Review physical robot data in Kinetic
 
-Open **Try product**. The dataset title switches between two pinned LeRobot datasets. Each has a fixed and a wrist camera. One row and one frame in each view share the same episode index and frame slot. The camera follows the media clock while playing. Pause and use the sample buttons to inspect individual frames. The viewer follows the timing supplied by the publisher. It cannot measure physical capture latency.
+Open **Try product**. The dataset title switches between three pinned LeRobot datasets. The two-object UR5 and red cube SO-101 recordings have a fixed and a wrist camera. The blue cube SO-101 set has a wrist camera. Choose **Motion audit** for the trace checks below or **Training labels** to inspect [Sarvam evidence and labels](mining.md). One row and one frame in each view share the same episode index and frame slot. The camera follows the media clock while playing. Pause and use the sample buttons to inspect individual frames. The viewer follows the timing supplied by the publisher. It cannot measure physical capture latency.
 
 ## What to inspect
 
@@ -15,7 +15,7 @@ Keep, exclude, add notes or undo. Export review downloads local decisions. Impor
 
 **Prepare split** exports only kept episodes unless you explicitly include pending ones. Holds and exclusions always stay out. No trim runs by default. The ZIP contains numeric train and validation CSVs, review JSON and a manifest with the pinned source, camera files, SHA-256 of the viewing copies, frame offsets and half-open intervals. Original frame numbers and timestamps survive trimming. To locate a source image, add its camera offset to the CSV frame number. Video is referenced separately. Where no source groups are supplied, Kinetic partitions by episode without a guarantee against related recordings. Check that both sets contain enough reviewed examples before training. The files are working inputs for a data pipeline, separate from signed-in team approvals.
 
-These runs use local motion analysis and source metadata. There is no speech annotation or Sarvam inference on these recordings. No policy was trained or evaluated, no robot was controlled and these counts measure neither task accuracy nor robot safety.
+The motion audit uses local calculations. Separate batch inference uses selected image crops and task metadata. The station reads those results offline. No policy was trained or evaluated, no robot was controlled and these counts measure neither task accuracy nor robot safety.
 
 ## Prepare a local LeRobot snapshot
 
@@ -33,6 +33,6 @@ Supply the actual license. Select **Open LeRobot folder** and choose the newly p
 
 - [EvntCN, UR5 Pick-and-Place](https://huggingface.co/datasets/EvntCN/ur5-pickplace-2obj/tree/cf97f1fe4c89049a58195ff6ef3c95fbaf079f39) · LeRobot v2.1 · 20,613 rows at 30 Hz. Source and segment relationships come from the publisher’s segment tags.
 - [Z0217, SO101 Pick Cube Dataset](https://huggingface.co/datasets/Z0217/so101-pick-cube-dataset/tree/b9561855e37f51239ef81539744063e2039aacea) · LeRobot v3.0 · 19,178 rows at 30 Hz. See also Zhao et al., [Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware](https://arxiv.org/abs/2304.13705), 2023, and the [LeRobot team](https://github.com/huggingface/lerobot), 2024.
-- [Luc Salommez, SO-101 cube pick-and-place D1 v1](https://huggingface.co/datasets/lsalomme/so101-d1v1-cube-pick-place/tree/e1f5a9e312bcef6686021c386e0b5eab6c61f32c), 2026 · 21,601 rows across 50 episodes for an additional log-only check. The station includes no cameras from this source.
+- [Luc Salommez, SO-101 cube pick-and-place D1 v1](https://huggingface.co/datasets/lsalomme/so101-d1v1-cube-pick-place/tree/e1f5a9e312bcef6686021c386e0b5eab6c61f32c), 2026 · 21,601 rows across 50 episodes. The station includes the wrist camera only.
 
 All three datasets are licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Kinetic flattened selected Parquet columns into numeric CSV, split camera streams by episode, encoded silent H.264 viewing copies at up to 640 pixels wide, and generated independent annotations and suggested partitions. Preserve credit, source links, license and change notices when sharing. No publisher endorsement is implied.
