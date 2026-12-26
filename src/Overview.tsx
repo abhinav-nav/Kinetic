@@ -9,6 +9,8 @@ import {Recording,type Excerpt} from './Recording.tsx'
 import {ForecastEvidence,forecastFor,type ForecastCase} from './Forecast.tsx'
 import {FlagEditor,FlagPreview} from './FlagEditor.tsx'
 import {exportFlags,flagReasons,isFlagFile,previewFlags,recoveryLink,linkedHold,type RecoveryLink,type LabelFlag} from './labelFlags.ts'
+import {SnapshotDialog} from './SnapshotDialog.tsx'
+import {hasSnapshot} from './snapshot.ts'
 import {LabelerHelp} from './LabelerHelp.tsx'
 import {LabelPanel} from './LabelPanel.tsx'
 import {canUse,omittedTargets,returnConflict,type Label} from './semantic.ts'
@@ -292,6 +294,7 @@ export function Overview(props:Props){
 
 function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  const [data,set]=useState(initial)
+ const [snapshot,scan]=useState<File[]>()
  const folder=useRef<HTMLInputElement>(null)
  const field=data.field,pack=field?.pack,clip=pack?.episodes[data.episode]
  const [viewLabels,setView]=useState(()=>{
@@ -430,7 +433,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   }finally{if(ticket===token.current)loading(false)}
  }
  async function inspect(files:FileList|null){
-  if(!files?.length||busy||replace||incoming||queueOpen)return
+  if(!files?.length||busy||replace||incoming||queueOpen||snapshot)return
   fail('');say('')
   if(files.length!==1){fail(browserOnly?'Choose one CSV or JSONL log, or open a prepared folder.':'Choose one file. Use Capture → Batch videos for multiple recordings.');return}
   const file=files[0]
@@ -469,6 +472,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  }
  return <div className="dk" onDragOver={e=>{e.preventDefault();hover(true)}} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))hover(false)}}
   onDrop={e=>{e.preventDefault();hover(false);void inspect(e.dataTransfer.files)}}>
+  {snapshot&&<SnapshotDialog files={snapshot} close={()=>scan(undefined)} open={()=>folder.current?.click()}/>}
   {incoming&&<FlagPreview preview={incoming} cancel={()=>preview(undefined)} apply={()=>{
    open(incoming.next,true);setView(true);choose('flagged');preview(undefined)
    say('Flags imported · '+incoming.changes.length)
@@ -489,7 +493,8 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
    <div className="dk-tools">
     <input type="file" hidden ref={folder} aria-label="LeRobot directory" {...{webkitdirectory:''}} multiple onChange={e=>{
      const files=Array.from(e.target.files??[])
-     if(files.length)void load(importFolder(files))
+     if(hasSnapshot(files))scan(files)
+     else if(files.length)void load(importFolder(files))
      e.target.value=''
     }}/>
     <input type="file" hidden ref={input} aria-label="Station input" accept={fileTypes} onChange={e=>{void inspect(e.target.files);e.target.value=''}}/>
@@ -557,7 +562,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
     {stageFilter(filter)&&!!total?<div className="dk-meter">{filter==='ready'?'Ready for review':filter==='attention'?'Needs attention':'Reviewed'} · {total} {total===1?'episode':'episodes'} · {visible.reduce((sum,row)=>sum+row.v.frameCount,0).toLocaleString('en-US')} rows</div>:filter==='linked'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>Resolve the earlier grip</div>:filter==='flagged'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>{total===1?'One flag to resolve':total+' flags to resolve'}</div>:!!total&&<div className="dk-meter"><progress aria-label="Reviewed episodes" value={done} max={total}/><span>{done===total?filter==='all'?'Review complete':'Selection reviewed':done+' / '+total+' reviewed'}</span>
      {filter==='all'&&work.attention>0&&<button className="eq-needs" onClick={()=>filterBy('attention',labels,true)}>{work.attention} to check <ArrowUpRight/></button>}</div>}
    </div>
-   {!!visible.length&&<EpisodePlayer queueOpen={queueOpen} initialPin={arrival??(labels&&isWorkFilter(filter)?labelPin(data,episode):undefined)} forecast={forecast} blocker={labels?linkedHold(data,episode):undefined} dependent={dependent?.prior===idx?dependent:undefined} key={revision+':'+idx+':'+labels+':'+jump} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} flag={review?.flag} related={(n,pin)=>{arrive(pin);follow(pack!.episodes.findIndex(c=>c.id===n))}} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
+   {!!visible.length&&<EpisodePlayer queueOpen={queueOpen||!!snapshot} initialPin={arrival??(labels&&isWorkFilter(filter)?labelPin(data,episode):undefined)} forecast={forecast} blocker={labels?linkedHold(data,episode):undefined} dependent={dependent?.prior===idx?dependent:undefined} key={revision+':'+idx+':'+labels+':'+jump} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} flag={review?.flag} related={(n,pin)=>{arrive(pin);follow(pack!.episodes.findIndex(c=>c.id===n))}} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
     note={review?.note??''} annotate={note=>update({...data,checks:{...checks,[idx]:{...review,note}}})}/>}
    {!visible.length&&<div className="dk-review ml-empty"><h3>No episodes match this filter</h3><p>Choose another filter to continue reviewing.</p></div>}
   </div>
@@ -572,7 +577,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
     {data.project?<span>Changes save in this browser. Export a review JSON for a portable backup.</span>:field?.key&&batch?<><label className="ml-save"><input type="checkbox" checked={data.tabSave==='on'} onChange={e=>toggleTab(e.target.checked)}/>Save review in this tab</label>
       <span>{data.tabSave==='on'?'Decisions and notes survive reloads. Uncheck to erase the tab copy. Export to keep a file.':'Save a project or export a review to keep decisions after closing this tab.'}</span></>:
       <><FileUp/>{pack?'Import a review JSON to resume. Export before replacing data or reloading.':browserOnly?'Reopen the original log and import your review JSON to resume.':'Drop CSV, JSONL or video. Export before replacing data or reloading.'}</>}
-    <button disabled={busy||!!replace} title="Choose a folder prepared with scripts/robotics/field.py" onClick={()=>folder.current?.click()}>Open LeRobot folder</button>
+    <button disabled={busy||!!replace} title="Inspect a raw snapshot or open a folder prepared with field.py" onClick={()=>folder.current?.click()}>Open LeRobot folder</button>
     {field?.annotations&&field.documents?.[1]&&<button onClick={async()=>{
      try{download('kinetic-labels.json',await field.documents![1].text())}
      catch{fail('Reopen your original folder to retrieve the label file.')}

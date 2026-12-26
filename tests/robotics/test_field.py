@@ -1,0 +1,208 @@
+"""Check the offline snapshot converter, with no network, credentials or external datasets."""
+import contextlib
+import hashlib
+import io
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT/'scripts/robotics'))
+try:
+    import numpy
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+except ImportError:
+    pa = None
+else:
+    import field
+
+
+@unittest.skipUnless(pa, 'PyArrow and NumPy are required for field tests')
+class Snapshot(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.base = Path(scratch.name)
+        self.root = self.base / 'snapshot'
+        self.out = self.base / 'prepared'
+        self.meta = self.root/'meta'
+        self.data = self.root/'data/chunk-000/file-000.parquet'
+        self.index = self.meta/'episodes/chunk-000/file-000.parquet'
+        self.index.parent.mkdir(parents=True)
+        self.data.parent.mkdir(parents=True)
+        self.info = dict(codebase_version='v3.0', fps=30, total_episodes=2, total_frames=4,
+                         robot_type='fixture', features={
+                            'action': dict(shape=[1]), 'observation.state': dict(shape=[1]),
+                            'images.front': dict(dtype='video'), 'images.wrist': dict(dtype='video')})
+        self.files = {}
+        self.entries = [dict(episode_index=i, length=2, tasks=['pick']) for i in (9, 17)]
+        for view in ('front','wrist'):
+            self.files[view] = self.root/f'videos/images.{view}/chunk-002/file-004.mp4'
+            self.files[view].parent.mkdir(parents=True)
+            for n,e in enumerate(self.entries):
+                e.update({f'videos/images.{view}/{k}':v for k,v in
+                          dict(chunk_index=2, file_index=4, from_timestamp=(4+n*2)/30,
+                               to_timestamp=(6+n*2)/30).items()})
+        self.files['wrist'].write_bytes(b'video placeholder for metadata tests')
+        self.rows = [dict(episode_index=i, frame_index=j, task_index=0, timestamp=j/30,
+                          action=[j*.1], **{'observation.state':[j/10]}) for i in (9,17) for j in (0,1)]
+        self.tags = [dict(episode_index=i, source='paired', part=part) for i,part in [(9,'pre'),(17,'post')]]
+        self.write()
+
+    def write(self):
+        (self.meta/'info.json').write_text(json.dumps(self.info))
+        (self.meta/'segment_tags.json').write_text(json.dumps(self.tags))
+        pq.write_table(pa.Table.from_pylist(self.rows), self.data)
+        pq.write_table(pa.Table.from_pylist(self.entries), self.index)
+
+    def inspect(self, *extras):
+        return field.arguments([str(self.root),'--inspect',*extras])
+
+    def prepare(self, *extras):
+        return field.arguments([str(self.root),str(self.out),'--slug','arm','--repo','test/fixture',
+                                '--revision','a'*40,'--license','test','--name','Example',*extras])
+
+    def test_report_and_failure_are_read_only(self):
+        capture = io.StringIO()
+        with patch.object(field,'checked_video',side_effect=AssertionError), contextlib.redirect_stdout(capture):
+            self.assertEqual(field.run(self.inspect('--json')),2)
+            error = io.StringIO()
+            with contextlib.redirect_stderr(error):
+                self.assertEqual(field.run(self.prepare()),2)
+            self.assertIn('--camera=wrist',error.getvalue())
+        report = json.loads(capture.getvalue())
+        self.assertFalse(report['ready'])
+        self.assertNotIn(str(self.root),capture.getvalue())
+        self.assertEqual(report['cameras'][0]['missing'],['videos/images.front/chunk-002/file-004.mp4'])
+        self.assertEqual(report['cameras'][0]['missingEpisodes'],2)
+        self.assertEqual(report['sourceGroups'],1)
+        self.assertEqual(report['linkedGroups'],1)
+        self.assertEqual(list(self.base.iterdir()), [self.root])
+
+    def test_wrist_selection_and_v3_shared_shard_offsets(self):
+        report, body, jobs = field.plan(self.prepare('--camera','wrist'))
+        self.assertTrue(report['ready'])
+        self.assertEqual(body['cameras'],['wrist'])
+        self.assertEqual([e['id'] for e in body['episodes']],[9,17])
+        self.assertEqual([job[1] for job in jobs],[4,6])
+        self.assertEqual([job[3]['file'] for job in jobs],['field-arm-9-0.mp4','field-arm-17-0.mp4'])
+        self.assertEqual(report['csvBytes'],len(body['csv'].encode()))
+        self.assertIn('17,1,0.033333335,0,0.1,0.1',body['csv'])
+        self.assertEqual(body['episodes'][1]['part'],'post')
+
+    def test_camera_order_and_bad_selections(self):
+        _, body, _ = field.plan(self.inspect('--camera=wrist','--camera=front'))
+        self.assertEqual(body['cameras'],['front','wrist'])
+        for args in [('--camera=other',),('--camera=wrist','--camera=wrist')]:
+            with self.assertRaisesRegex(ValueError, 'Available views'):
+                field.plan(self.inspect(*args))
+        self.info['features']['extra.Wrist'] = dict(dtype='video')
+        self.write()
+        with self.assertRaisesRegex(ValueError, 'Ambiguous'):
+            field.plan(self.inspect())
+
+    def test_v21_sparse_episode_names_and_offsets(self):
+        self.info.update(codebase_version='v2.1', chunks_size=10)
+        self.write()
+        (self.meta/'episodes.jsonl').write_text('\n'.join(map(json.dumps,self.entries)))
+        report, _, jobs = field.plan(self.inspect('--camera=wrist'))
+        self.assertEqual([j[1] for j in jobs],[0,0])
+        self.assertEqual(report['cameras'][1]['missing'],[
+            'videos/chunk-000/images.wrist/episode_000009.mp4',
+            'videos/chunk-001/images.wrist/episode_000017.mp4'])
+
+    def test_no_aliasing_a_source_frame_or_rounding_half_frames(self):
+        for start,reason in [(5,'Overlapping'),(5.5,'from_timestamp')]:
+            self.entries[1].update({'videos/images.wrist/from_timestamp':start/30,
+                                    'videos/images.wrist/to_timestamp':(start+2)/30})
+            self.write()
+            with self.assertRaisesRegex(ValueError, reason):
+                field.plan(self.inspect('--camera=wrist'))
+
+    def test_avoid_labelling_a_mixed_task_as_the_first_task(self):
+        self.rows[1]['task_index'] = 1
+        self.write()
+        with self.assertRaisesRegex(ValueError,'one task'):
+            field.plan(self.inspect())
+
+    def test_duplicate_episode_and_tag_ids(self):
+        self.tags.append(self.tags[0])
+        self.write()
+        with self.assertRaisesRegex(ValueError,'duplicate segment'):
+            field.plan(self.inspect())
+        self.entries[1]['episode_index'] = 9
+        self.write()
+        with self.assertRaisesRegex(ValueError,'distinct episode'):
+            field.plan(self.inspect())
+
+    def test_reject_incomplete_or_invalid_telemetry(self):
+        row = self.rows[1]
+        for change,reason in [({'frame_index':0},'alignment'),({'timestamp':float('nan')},'alignment'),
+                              ({'action':[float('inf')]},'vector'),({'action':[]},'vector'),
+                              ({'observation.state':[1.,2.]},'vector')]:
+            self.rows[1] = {**row,**change}
+            self.write()
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, reason):
+                field.plan(self.inspect())
+        self.rows.pop()
+        self.write()
+        with self.assertRaisesRegex(ValueError,'3 of 4 telemetry'):
+            field.plan(self.inspect())
+
+    def test_untrusted_camera_paths_and_external_symlinks(self):
+        self.files['wrist'].unlink()
+        self.files['wrist'].symlink_to(self.base/'unrelated')
+        with self.assertRaisesRegex(ValueError,'outside the snapshot'):
+            field.plan(self.inspect())
+        self.info['features']['..'] = dict(dtype='video')
+        self.write()
+        with self.assertRaisesRegex(ValueError,'camera channels'):
+            field.plan(self.inspect())
+
+    def test_protect_output_and_source(self):
+        self.out.mkdir()
+        old = self.out/'field-arm.json'
+        old.write_text('retained')
+        for path in (self.out,self.root/'new'):
+            self.out = path
+            with self.assertRaisesRegex(ValueError,'new output folder'):
+                field.run(self.prepare('--camera=wrist'))
+        self.assertEqual(old.read_text(),'retained')
+        self.out = self.base/'fresh'
+        with self.assertRaisesRegex(ValueError,'commit hash'):
+            field.run(self.prepare('--revision','main'))
+
+    def test_cleanup_after_decoder_failure(self):
+        def fail(folder,body,jobs):
+            (folder/'partial.mp4').write_bytes(b'partial')
+            raise ValueError('bad video')
+        with patch.object(field,'encode',side_effect=fail), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(ValueError,'bad video'):
+                field.run(self.prepare('--camera=wrist'))
+        self.assertEqual(list(self.base.iterdir()), [self.root])
+
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'FFmpeg needed')
+    def test_actual_video_previews_hash_and_fps(self):
+        # Use a bundled physical clip with tiny test spans. The telemetry here is test-only.
+        source = ROOT/'public/assets/field-ur5-16-1.mp4'
+        shutil.copyfile(source,self.files['wrist'])
+        with self.assertRaisesRegex(ValueError, 'frame rate'):
+            field.checked_video(self.files['wrist'],25)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(field.run(self.prepare('--camera=wrist')),0)
+        body = json.loads((self.out/'field-arm.json').read_text())
+        self.assertEqual(len(list(self.out.iterdir())),3)
+        for e in body['episodes']:
+            clip = e['cameras'][0]
+            dest = self.out/clip['file']
+            self.assertEqual(len(field.checked_video(dest,30)),2)
+            self.assertEqual(clip['sha256'],hashlib.sha256(dest.read_bytes()).hexdigest())
+
+
+if __name__ == '__main__':
+    unittest.main()

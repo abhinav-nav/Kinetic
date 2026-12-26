@@ -8,7 +8,8 @@ import {localLog,fromField,type Dataset} from './desk.ts'
 import {importFolder} from './field.ts'
 import {trajectoryLimits} from './trajectoryAudit.ts'
 import TrajectoryAudit from './TrajectoryAudit.tsx'
-import converter from '../scripts/robotics/field.py?raw'
+import {SnapshotDialog,downloadConverter} from './SnapshotDialog.tsx'
+import {hasSnapshot} from './snapshot.ts'
 import './style.css'
 import './station.css'
 import './publicStation.css'
@@ -24,6 +25,7 @@ function save(body:string,filename:string,type:string){
 }
 
 function Intake({ready}:{ready:(d:Dataset)=>void}){
+ const [snapshot,inspect]=useState<File[]>()
  const log=useRef<HTMLInputElement>(null),directory=useRef<HTMLInputElement>(null)
  const [message,set]=useState(''),[busy,loading]=useState(false),[drag,hover]=useState(false)
  const mounted=useRef(true)
@@ -56,8 +58,9 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
  function folder(files:File[]){
   if(!files.length)return
   void run(async()=>{
+   if(hasSnapshot(files)){inspect(files);return}
    if(!window.isSecureContext)throw Error('Open this page over HTTPS to verify camera files.')
-   if(!files.some(f=>/^field-[a-z0-9-]+\.json$/.test(f.name)))throw Error('This folder needs a Kinetic manifest. See “Prepare a LeRobot folder” below or select a CSV log instead.')
+   if(!files.some(f=>/^field-[a-z0-9-]+\.json$/.test(f.name)))throw Error('Select the root with meta/info.json or a prepared Kinetic manifest. See “Prepare a LeRobot folder” below or select a CSV log instead.')
    return fromField(await importFolder(files))
   })
  }
@@ -77,6 +80,7 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
   })
  }
  return <section className="intake" aria-label="Open my data">
+  {snapshot&&<SnapshotDialog files={snapshot} close={()=>inspect(undefined)} open={()=>directory.current?.click()}/>}
   <div className="intake-label">01 &nbsp; / &nbsp; Robot data</div>
   <h1>Check your recordings</h1>
   <p>Find gaps, inspect motion and export review decisions. {privateStation?'You choose whether to share selected evidence for labelling.':'Your files stay on this device.'} Save a project here or export a review to keep your work.</p>
@@ -84,7 +88,7 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
   <input type="file" ref={directory} aria-label="Prepared LeRobot folder" hidden multiple {...{webkitdirectory:''}} onChange={e=>{folder(Array.from(e.target.files??[]));e.target.value=''}}/>
   <div className="intake-folder">
    <FolderOpen/><div><h2>Camera footage and actions</h2>
-   <p>Open a prepared LeRobot folder with the manifest and camera clips. Inspect grip events and attach labels for compatible recordings.</p></div>
+   <p>Inspect cameras in a raw LeRobot snapshot or open a prepared folder to review grip events and labels.</p></div>
    <button disabled={busy} onClick={()=>directory.current?.click()}>Open LeRobot folder</button>
   </div>
   <div className="intake-example">
@@ -118,7 +122,9 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
   <details>
    <summary>Prepare a LeRobot folder</summary>
    <p>For a LeRobot v2.1 or v3.0 snapshot, run this converter locally with Python 3.12, PyArrow 20, NumPy, FFmpeg and ffprobe. Use your dataset ID, full 40-character revision, and license. Choose the new folder above.</p>
-   <button onClick={()=>save(converter,'field.py','text/plain')}><Download/> Download field.py</button>
+   <button onClick={downloadConverter}><Download/> Download field.py</button>
+   <p>Choose your raw folder above to preview cameras and build a command. Use a new output path outside the snapshot. The converter requires all views unless you select cameras explicitly, for example <code>--camera wrist</code>.</p>
+   <pre>python3 field.py ./snapshot --inspect</pre>
    <pre>python3 field.py ./snapshot ./prepared --repo OWNER/DATASET --revision FULL_COMMIT_SHA --slug arm --name "Arm recordings" --license LICENSE</pre>
   </details>
   <details ref={help} id="labeler">

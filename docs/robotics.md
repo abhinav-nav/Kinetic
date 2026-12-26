@@ -93,9 +93,9 @@ Exit code 0 indicates a written sidecar or successful inspection. Exit code 2 in
 
 ```sh
 python3 -B tests/robotics/test_alignment.py -v
-uv run --python 3.12 --with pyarrow==20.0.0 python -B tests/robotics/test_alignment.py -v
+uv run --python 3.12 --with pyarrow==20.0.0 --with numpy python -B -m unittest discover -s tests/robotics -p 'test_[af]*.py' -v
 ```
 
-The first command skips Parquet if PyArrow is unavailable. The full suite constructs an actual Parquet shard with adjacent synthetic episodes and separate episode metadata. It also tests corruption, wrong IDs, drift, dropped rows, consent, simulation gating and overwrite prevention. No physical robot or private dataset was used.
+The first command runs alignment tests only and skips Parquet if PyArrow is unavailable. The second includes [snapshot import](field.md#prepare-a-local-lerobot-snapshot) with PyArrow and NumPy. Install FFmpeg and ffprobe for the camera test, which uses two short spans of a bundled recording with test metadata. The full suite constructs an actual Parquet shard with adjacent synthetic episodes and separate episode metadata. It also tests corruption, wrong IDs, drift, dropped rows, consent, simulation gating and overwrite prevention. No physical robot or private dataset was used.
 
 To regenerate just the synthetic inputs from the station's renderer and serializer, run `node --import tsx scripts/robotics/example/generate.mts`. This replaces the three included example inputs.

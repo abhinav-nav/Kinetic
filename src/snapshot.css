@@ -1,0 +1,57 @@
+.raw-plan{padding:0 clamp(18px,3vw,32px) 20px;color:#161a1e;background:white;border:none;border-radius:16px;width:min(780px,94vw);max-height:92dvh;margin:auto;font:15px/1.42 var(--body);overflow-wrap:anywhere;overscroll-behavior:contain}
+.raw-plan::backdrop{background:#0c16276b}
+body:has(.raw-plan[open]){overflow:hidden}
+.raw-plan :is(p,h2,h3){margin:0}
+.raw-plan button,.raw-plan summary{display:inline-flex;align-items:center;gap:7px;font:500 14px/1.3 var(--body);color:#11478c;min-height:40px;cursor:pointer}
+.raw-plan button:hover,.raw-plan summary:hover{color:#0a2b58;text-decoration:underline}
+.raw-head,.raw-sub,.raw-foot,.raw-command{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.raw-head{background:white;padding:21px 0 15px;position:sticky;top:0;z-index:1;border-bottom:1px solid #e1e5eb}
+.raw-caption{font:12px/1.5 var(--code);letter-spacing:.05em;color:#485464;text-transform:uppercase}
+.raw-head h2{font:400 clamp(23px,3vw,32px)/1.14 var(--display);letter-spacing:-.035em;margin-top:5px}
+.raw-head button{width:40px;flex-shrink:0;border-radius:100%;color:#262d34;background:#f3f5f7}
+.raw-head button:hover{background:#e6ebef}
+.raw-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:15px 0 0}
+.raw-stats b{display:block;font:450 22px/1.22 var(--body);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.raw-stats span,.raw-sub span,.raw-foot span,.raw-plan p{font:400 14px/1.46 var(--body);color:#515e68}
+.raw-plan p{margin:10px 0}
+.raw-sub{margin:16px 0 9px;gap:6px;flex-wrap:wrap}
+.raw-sub h3{font:500 18px/1.2 var(--body);letter-spacing:-.025em}
+.raw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.raw-card{overflow:hidden;border-radius:10px;border:1px solid #dce1e7}
+.raw-card[data-selected=true]{border-color:#6892cb}
+.raw-media{aspect-ratio:2.05;display:flex;align-items:center;justify-content:center;gap:8px;position:relative;flex-direction:column;background:#171b21;color:#e1e7ee;font-size:14px}
+.raw-media video{width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+.raw-card label{display:flex;align-items:center;gap:8px;cursor:pointer;padding:11px;flex-wrap:wrap;min-height:46px}
+.raw-card label:focus-within{outline-offset:-3px}
+.raw-card input{width:17px;height:17px;margin:0;accent-color:#164987}
+.raw-card label b{font-weight:550}
+.raw-card label span{margin-left:auto;font-size:13px;color:#45515e}
+.raw-card label span[data-missing=true]{color:#963708}
+.raw-result,.raw-plan [role=alert]{background:#ebf3fc;color:#1b406e;border-radius:7px;padding:11px 14px;margin-top:12px;font-size:14px}
+.raw-result[data-invalid=true],.raw-plan [role=alert]{background:#fff3e7;color:#833707}
+.raw-result b{font-weight:600}
+.raw-plan .raw-sub:has(button){border-top:1px solid #e0e4e7;padding-top:10px;margin-bottom:-5px}
+.raw-command{background:#f1f4f6;padding:7px 13px;border-radius:7px}
+.raw-command code{font:13px/1.55 var(--code);user-select:all}
+.raw-command button{flex-shrink:0}
+.raw-plan details{margin-top:6px}
+.raw-plan details[open] summary svg{transform:rotate(90deg)}
+.raw-plan details summary::-webkit-details-marker{display:none}
+.raw-fields{display:grid;grid-template-columns:1.1fr 1.5fr .9fr;gap:12px;margin:14px 0}
+.raw-fields label{font-size:14px;font-weight:500}
+.raw-fields input{display:block;margin-top:4px;width:100%;border-radius:6px;border:1px solid #cad1dc;font-weight:400;min-height:40px;padding:6px 9px}
+.raw-foot{border-top:1px solid #e0e4e7;margin-top:10px;padding-top:15px;flex-wrap:wrap}
+.raw-foot button{background:#15171a;color:white;border-radius:7px;padding:6px 14px}
+.raw-foot button:hover{color:white;background:#293341;text-decoration:none}
+@media(max-width:620px){
+ .raw-stats,.raw-grid{gap:10px}
+ .raw-plan{border-radius:11px}
+ .raw-stats{grid-template-columns:repeat(2,1fr)}
+ .raw-grid,.raw-fields{grid-template-columns:1fr}
+ .raw-head{padding:14px 0 11px}
+ .raw-head h2{font-size:21px}
+ .raw-fields input{font-size:16px}
+ .raw-command{flex-direction:column;align-items:flex-start;gap:0;padding:12px 12px 4px}
+ .raw-command button{align-self:flex-end}
+ .raw-foot{gap:6px}
+}

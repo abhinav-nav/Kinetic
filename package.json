@@ -36,7 +36,7 @@
     "audit:field": "tsx scripts/audit-field.ts",
     "audit:video": "tsx scripts/video/audit.ts",
     "test:training": "python3 -B tests/robotics/test_training.py -v",
-    "test:robotics": "python3 -B tests/robotics/test_alignment.py",
+    "test:robotics": "python3 -B -m unittest discover -s tests/robotics -p \"test_[af]*.py\"",
     "bench:language": "tsx scripts/language.ts"
   },
   "dependencies": {

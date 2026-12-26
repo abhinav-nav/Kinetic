@@ -3,19 +3,26 @@ Requires PyArrow, NumPy, ffmpeg and ffprobe. No remote or repository code is run
 """
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
-import argparse, csv, hashlib, io, json, math, re, subprocess
-import numpy as np
-import pyarrow.parquet as pq
+from collections import Counter
+import argparse, csv, hashlib, io, json, math, re, subprocess, sys, tempfile
+try:
+    import numpy as np
+    import pyarrow.parquet as pq
+except ImportError as error:
+    raise SystemExit("Install NumPy and PyArrow 20 in your Python 3.12 environment before running field.py.") from error
 
 
-def checked_video(path):
+def checked_video(path, fps):
     """Hash decoded source pixels (not thumbnails or proxies) in presentation order."""
     command = ['ffmpeg', '-nostdin', '-v', 'error', '-xerror', '-threads', '2',
-               '-i', path, '-map', '0:v:0', '-fps_mode', 'passthrough',
+               '-protocol_whitelist', 'file', '-f', 'mov', '-i', path, '-map', '0:v:0', '-fps_mode', 'passthrough',
                '-f', 'framehash', '-hash', 'sha256', '-']
     raw = subprocess.run(command, capture_output=True, text=True, check=True).stdout
+    clock = re.search(r'^#tb 0: (\d+)/(\d+)$', raw, re.M)
+    if not clock or int(clock[1]) == 0 or abs(int(clock[2])/int(clock[1])-fps) > .0001:
+        raise ValueError('Source frame rate disagrees with telemetry: ' + str(path))
     frames = [x.split(',') for x in raw.splitlines() if x and not x.startswith('#')]
-    if not all(int(x[2]) == n for n, x in enumerate(frames)):
+    if not frames or not all(int(x[2]) == n for n, x in enumerate(frames)):
         raise ValueError('Nonuniform video time base in ' + str(path))
     return [x[-1].strip() for x in frames]
 
@@ -24,7 +31,8 @@ def preview(path, target, first, count, fps):
     # Seek just inside the previous frame interval to avoid rounding to the next frame.
     start = max(0, first - 0.25) / fps
     subprocess.run(['ffmpeg', '-nostdin', '-y', '-v', 'error', '-xerror', '-threads', '2',
-                    '-ss', str(start), '-i', path, '-map', '0:v:0', '-an', '-sn', '-dn',
+                    '-ss', str(start), '-protocol_whitelist', 'file', '-f', 'mov',
+                    '-i', path, '-map', '0:v:0', '-an', '-sn', '-dn',
                     '-frames:v', str(count), '-vf', 'scale=min(640\\,iw):-2:flags=lanczos,setpts=PTS-STARTPTS',
                     '-fps_mode', 'passthrough', '-map_metadata', '-1', '-c:v', 'libx264',
                     '-threads', '2', '-preset', 'veryfast', '-crf', '25', '-pix_fmt', 'yuv420p',
@@ -39,103 +47,303 @@ def preview(path, target, first, count, fps):
     return hashlib.sha256(target.read_bytes()).hexdigest()
 
 
-def run(args):
-    root = args.snapshot.resolve()
-    load = lambda rel: json.loads((root / rel).read_text(encoding='utf-8'))
+def integer(n, label, minimum=0, maximum=2147483647):
+    if type(n) is not int or not minimum <= n <= maximum:
+        raise ValueError(f'Expected {label} between {minimum} and {maximum}')
+    return n
+
+
+def local(root, path):
+    if not path.resolve().is_relative_to(root):
+        raise ValueError(f'File points outside the snapshot: {path.relative_to(root)}')
+    return path
+
+
+def records(root, pattern, limit, columns, label):
+    result = []
+    for path in sorted(root.glob(pattern)):
+        with pq.ParquetFile(local(root, path)) as table:
+            if table.metadata.num_rows > limit - len(result):
+                raise ValueError(f'Extra {label} in {pattern}. Check for duplicate or stale files.')
+            missing = set(columns) - set(table.schema_arrow.names)
+            if missing:
+                raise ValueError(f'Expected {", ".join(sorted(missing))} in {path.relative_to(root)}')
+            result.extend(table.read(columns=columns).to_pylist())
+    if len(result) != limit:
+        raise ValueError(f'Found {len(result)} of {limit} {label}. Check {pattern}.')
+    return result
+
+
+def read_index(root, version, total, keys):
+    if version == 'v3.0':
+        columns = ['episode_index', 'length', 'tasks'] + [
+            f'videos/{key}/{field}' for key in keys
+            for field in ('chunk_index', 'file_index', 'from_timestamp', 'to_timestamp')]
+        entries = records(root, 'meta/episodes/*/*.parquet', total, columns, 'episodes')
+    else:
+        path = local(root, root/'meta/episodes.jsonl')
+        if path.stat().st_size > 8 * 1024**2:
+            raise ValueError('The episode index exceeds 8 MiB.')
+        entries = [json.loads(line) for line in path.read_text(encoding='utf-8').splitlines() if line.strip()]
+    ids = {integer(e['episode_index'], 'episode ID') for e in entries}
+    if len(entries) != total or len(ids) != total:
+        raise ValueError(f'Expected {total} distinct episode IDs in the index.')
+    return sorted(entries, key=lambda e: e['episode_index'])
+
+
+def video_source(info, e, key, fps):
+    i = e['episode_index']
+    if info['codebase_version'] == 'v2.1':
+        chunk = i // integer(info.get('chunks_size', 1000), 'chunk size', 1)
+        return f'videos/chunk-{chunk:03d}/{key}/episode_{i:06d}.mp4', 0
+    prefix = 'videos/'+key+'/'
+    chunk = integer(e[prefix+'chunk_index'], 'video chunk')
+    num = integer(e[prefix+'file_index'], 'video file')
+    def frame(field):
+        pos = e[prefix+field]*fps
+        if not math.isfinite(pos) or pos < 0 or abs(pos-round(pos)) > .1:
+            raise ValueError(f'Invalid {field} for {key} in episode {i}')
+        return integer(round(pos), 'camera offset')
+    first = frame('from_timestamp')
+    if frame('to_timestamp') != first + e['length']:
+        raise ValueError(f'Metadata frame span mismatch for {key} in episode {i}')
+    return f'videos/{key}/chunk-{chunk:03d}/file-{num:03d}.mp4', first
+
+
+def validate_export(args, root):
+    if not args.output or not all(value and value.strip() for value in
+                                  (args.slug, args.repo, args.revision, args.name, args.license)):
+        raise ValueError('Supply a new output folder, --slug, --repo, --revision, --name and --license, or use --inspect.')
+    if not re.fullmatch(r'[a-z0-9-]{1,30}', args.slug):
+        raise ValueError('Use a short lowercase slug')
+    if not re.fullmatch(r'[\w.-]+/[\w.-]+', args.repo, re.ASCII) or set(args.repo.split('/')) & {'.', '..'}:
+        raise ValueError('Supply --repo OWNER/DATASET')
+    if not re.fullmatch(r'[a-f0-9]{40}', args.revision):
+        raise ValueError('Supply the complete lowercase 40-character commit hash for --revision')
+    if args.output.exists() or args.output.is_symlink() or args.output.resolve().is_relative_to(root):
+        raise ValueError('Choose a new output folder outside the snapshot. Existing files will not be replaced.')
+
+
+def plan(args):
+    root = args.snapshot.resolve(strict=True)
+    if not args.inspect:
+        validate_export(args, root)
+    def load(rel):
+        path = local(root, root/rel)
+        if path.stat().st_size > 2 * 1024**2:
+            raise ValueError(f'{rel} exceeds 2 MiB')
+        return json.loads(path.read_text(encoding='utf-8'))
     info = load('meta/info.json')
     version = info['codebase_version']
     if version not in ('v2.1', 'v3.0'):
         raise ValueError('Expected LeRobot v2.1 or v3.0')
-    if not re.fullmatch(r'[a-z0-9-]{1,30}', args.slug):
-        raise ValueError('Use a short lowercase slug')
     fps = float(info['fps'])
-    if not 1 <= fps <= 120 or not 1 <= info['total_frames'] <= 25000:
-        raise ValueError('Expected 1–120 FPS and at most 25,000 rows per dataset')
+    total = integer(info['total_episodes'], 'episode count', 1, 500)
+    frames = integer(info['total_frames'], 'row count', total, 25000)
+    if not 1 <= fps <= 120 or not isinstance(info['robot_type'], str) or not info['robot_type'].strip():
+        raise ValueError('Expected a robot type and 1–120 FPS')
     specs = info['features']
     keys = [name for name, spec in specs.items() if spec.get('dtype') == 'video']
-    if not keys or len(keys) > 6 or any(not re.fullmatch(r'[\w.\-]+', k) for k in keys):
-        raise ValueError('Expected one to six camera channels')
-    tags = {e['episode_index']: e for e in load('meta/segment_tags.json')} if (root/'meta/segment_tags.json').is_file() else {}
-    if version == 'v3.0':
-        indexes = [e for p in sorted(root.glob('meta/episodes/*/*.parquet')) for e in pq.read_table(p).to_pylist()]
-    else:
-        indexes = [json.loads(line) for line in (root/'meta/episodes.jsonl').read_text().splitlines() if line.strip()]
-    indexes.sort(key=lambda e: e['episode_index'])
-    rows = {}
-    cols = ['episode_index', 'frame_index', 'timestamp', 'task_index', 'action', 'observation.state']
-    for p in sorted(root.glob('data/*/*.parquet')):
-        for x in pq.read_table(p, columns=cols).to_pylist():
-            rows.setdefault(x['episode_index'], []).append(x)
-    if len(rows) != len(indexes) or len(rows) != info['total_episodes'] or sum(map(len, rows.values())) != info['total_frames']:
-        raise ValueError('Snapshot is incomplete')
+    if not 1 <= len(keys) <= 6 or any(not re.fullmatch(r'[\w-]+(?:\.[\w-]+)*', k, re.ASCII) or len(k)>180 for k in keys):
+        raise ValueError('Expected one to six named camera channels')
+    roles = [key.split('.')[-1] for key in keys]
+    if len(set(r.lower() for r in roles)) != len(roles):
+        raise ValueError('Ambiguous camera roles. Each video feature needs a unique final name.')
+    chosen = args.camera or roles
+    if len(chosen) != len(set(chosen)) or set(chosen) - set(roles):
+        raise ValueError('Use --camera once per selected view. Available views: ' + ', '.join(roles))
+    # Preserve feature order even if the switches were supplied in a different order.
+    selected = [role for role in roles if role in chosen]
     def labels(key):
-        width = specs[key]['shape'][0]
+        shape = specs[key]['shape']
+        if len(shape) != 1:
+            raise ValueError('Expected a vector for ' + key)
+        width = integer(shape[0], key+' width', 1, 64)
         names = specs[key].get('names')
-        return names if isinstance(names, list) and len(names) == width else [key+'.'+str(n) for n in range(width)]
+        if not isinstance(names, list):
+            return [key+'.'+str(n) for n in range(width)]
+        if len(names) != width or any(not isinstance(x, str) or not x.strip() or len(x)>180 for x in names):
+            raise ValueError('Check channel names and width for ' + key)
+        return names
     actions, states = labels('action'), labels('observation.state')
+    indexes = read_index(root, version, total, keys)
+    tags = {}
+    if local(root, root/'meta/segment_tags.json').is_file():
+        for tag in load('meta/segment_tags.json'):
+            i = integer(tag['episode_index'], 'segment ID')
+            if i in tags or any(tag.get(k) is not None and
+                                (not isinstance(tag[k], str) or not tag[k].strip() or tag[k].strip()!=tag[k])
+                                for k in ('source','part')):
+                raise ValueError(f'Invalid or duplicate segment tag for episode {i}')
+            tags[i] = tag
+        if set(tags) - {e['episode_index'] for e in indexes}:
+            raise ValueError('Segment tags refer to unknown episodes')
+    cols = ['episode_index', 'frame_index', 'timestamp', 'task_index', 'action', 'observation.state']
+    rows = {}
+    for x in records(root, 'data/*/*.parquet', frames, cols, 'telemetry rows'):
+        rows.setdefault(integer(x['episode_index'], 'sample episode ID'), []).append(x)
+    if set(rows) != {e['episode_index'] for e in indexes}:
+        raise ValueError('Telemetry episode IDs differ from the index.')
     out = io.StringIO()
     writer = csv.writer(out, lineterminator='\n')
     writer.writerow(cols[:4]+['action.'+str(i) for i in range(len(actions))]+['observation.state.'+str(i) for i in range(len(states))])
-    jobs, episodes, inputs = [], [], {}
+    jobs, episodes = [], []
+    # Each source file can carry many disjoint episode spans in v3.
+    coverage = {role:{} for role in roles}
     for e in indexes:
-        i, count = e['episode_index'], e['length']
-        if len(rows[i]) != count or not count:
+        i, count = e['episode_index'], integer(e['length'], 'episode length', 1, frames)
+        if len(rows[i]) != count:
             raise ValueError(f'Length mismatch in episode {i}')
+        if (not isinstance(e['tasks'], list) or len(e['tasks']) != 1 or
+                not isinstance(e['tasks'][0], str) or not e['tasks'][0].strip() or
+                len({integer(row['task_index'], 'task ID') for row in rows[i]}) != 1):
+            raise ValueError(f'Expected one task per episode. Check episode {i}.')
         for n, row in enumerate(rows[i]):
-            if row['frame_index'] != n or abs(row['timestamp']-n/fps) > 0.1/fps:
+            time = np.float32(row['timestamp'])
+            if integer(row['frame_index'], 'frame') != n or not math.isfinite(time) or abs(float(time)*fps-n) > .1:
                 raise ValueError(f'Cannot establish camera alignment in episode {i}, row {n}. Use raw audit instead.')
-            # Round-trip the original float32 values through shortest decimal strings.
-            writer.writerow([i,n,np.float32(row['timestamp']),row['task_index'],*np.array(row['action'],dtype='float32'),*np.array(row['observation.state'],dtype='float32')])
+            action = np.asarray(row['action'], dtype='float32')
+            state = np.asarray(row['observation.state'], dtype='float32')
+            if (action.shape!=(len(actions),) or state.shape!=(len(states),) or
+                    not np.isfinite(action).all() or not np.isfinite(state).all()):
+                raise ValueError(f'Invalid action or state vector in episode {i}, row {n}')
+            writer.writerow([i,n,time,integer(row['task_index'], 'task ID'),*action,*state])
         tag = tags.get(i, {})
         episode = dict(id=i, frames=count, task=e['tasks'][0], cameras=[], source=tag.get('source'), part=tag.get('part'))
-        for j, key in enumerate(keys):
-            if version == 'v2.1':
-                chunk = i // int(info.get('chunks_size', 1000))
-                file = root / f'videos/chunk-{chunk:03d}/{key}/episode_{i:06d}.mp4'
-                first = 0
-            else:
-                k = 'videos/'+key+'/'
-                chunk, num = e[k+'chunk_index'], e[k+'file_index']
-                file = root / f'videos/{key}/chunk-{chunk:03d}/file-{num:03d}.mp4'
-                first = round(e[k+'from_timestamp'] * fps)
-                if round(e[k+'to_timestamp']*fps) != first + count:
-                    raise ValueError('Metadata frame span mismatch')
-            if first < 0 or not file.resolve().is_relative_to(root) or not file.is_file():
-                raise ValueError('Missing camera recording')
-            target = f'field-{args.slug}-{i}-{j}.mp4'
-            entry = dict(file=target, first=first, original=str(file.relative_to(root)), repeats=[])
-            episode['cameras'].append(entry)
-            jobs.append((file, first, count, entry))
-            inputs[file] = None
+        for role, key in zip(roles, keys):
+            original, first = video_source(info, e, key, fps)
+            file = local(root, root/original)
+            coverage[role].setdefault(file, []).append((first, first+count, i))
+            if role in selected:
+                target = f'field-{args.slug}-{i}-{selected.index(role)}.mp4'
+                entry = dict(file=target, first=first, original=original, repeats=[])
+                episode['cameras'].append(entry)
+                jobs.append((file, first, count, entry))
         episodes.append(episode)
-    args.output.mkdir(parents=True, exist_ok=True)
-    def read_source(p):
-        return p, checked_video(p)
-    print(f'Checking {len(inputs)} video files', flush=True)
+    cameras = []
+    for role, files in coverage.items():
+        missing, affected, size = [], 0, 0
+        for file, spans in files.items():
+            spans.sort()
+            if any(a[1] > b[0] for a,b in zip(spans, spans[1:])):
+                raise ValueError(f'Overlapping episode spans in {file.relative_to(root)}')
+            if not file.is_file() or not file.stat().st_size:
+                missing.append(file.relative_to(root).as_posix())
+                affected += len(spans)
+            else:
+                size += file.stat().st_size
+        cameras.append(dict(role=role, selected=role in selected, files=len(files),
+                            bytes=size, missing=missing, missingEpisodes=affected))
+    if out.tell() > 8 * 1024**2:
+        raise ValueError('Telemetry CSV exceeds 8 MiB. Use a smaller snapshot.')
+    body = dict(version='kinetic.field.v1', name=args.name, repo=args.repo, revision=args.revision,
+                license=args.license, robot=info['robot_type'], format=version, fps=fps, frames=frames,
+                actions=actions, states=states, episodes=episodes, cameras=selected, csv=out.getvalue())
+    groups = Counter(e['source'] for e in episodes if e['source'])
+    report = dict(version='kinetic.snapshot.v1', format=version, robot=body['robot'], fps=fps,
+                  episodes=total, frames=frames, actions=len(actions), states=len(states),
+                  sourceGroups=len(groups), linkedGroups=sum(v>1 for v in groups.values()),
+                  cameras=cameras, previews=len(jobs), csvBytes=out.tell(),
+                  ready=not any(c['selected'] and c['missing'] for c in cameras))
+    return report, body, jobs
+
+
+def describe(report):
+    lines = ["{robot} · LeRobot {format} · {fps:g} Hz · {episodes} episodes · {frames:,} rows".format(**report),
+             "{actions} actions · {states} states · {sourceGroups} source groups ({linkedGroups} linked)".format(**report)]
+    for c in report['cameras']:
+        count = c['files'] - len(c['missing'])
+        mark = 'selected' if c['selected'] else 'excluded'
+        lines.append(f"  {c['role']} ({mark}) · {count}/{c['files']} files · {c['bytes']/1024**2:.1f} MiB")
+        if c['missing']:
+            lines.append(f"    {c['missingEpisodes']} episodes missing footage. First missing or empty file: {c['missing'][0]}")
+    if report['ready']:
+        lines.append(f"Planned {report['previews']} clips. Decoding and video timing checks run during conversion.")
+    else:
+        usable = ' '.join('--camera='+c['role'] for c in report['cameras'] if not c['missing'])
+        lines.append('Restore missing videos before conversion.' + (' To keep only complete views, specify '+usable if usable else ''))
+    return '\n'.join(lines)
+
+
+def encode(folder, body, jobs):
+    sources = list(dict.fromkeys(j[0] for j in jobs))
+    fps = body['fps']
+    print(f'Checking {len(sources)} video files', flush=True)
     with ThreadPoolExecutor(3) as pool:
-        sources = dict(pool.map(read_source, inputs))
+        hashes = dict(zip(sources, pool.map(lambda path: checked_video(path, fps), sources)))
         def make(job):
             path, first, count, entry = job
-            frames = sources[path][first:first+count]
+            frames = hashes[path][first:first+count]
             if len(frames) != count:
                 raise ValueError('Truncated source ' + str(path))
             entry['repeats'] = [i for i in range(1,count) if frames[i] == frames[i-1]]
-            target = args.output / entry['file']
+            target = folder / entry['file']
             entry['sha256'] = preview(path, target, first, count, fps)
+            if target.stat().st_size > 64 * 1024**2:
+                raise ValueError('A camera clip exceeds 64 MiB.')
         print(f'Encoding {len(jobs)} aligned previews', flush=True)
         list(pool.map(make, jobs))
-    body = dict(version='kinetic.field.v1', name=args.name, repo=args.repo, revision=args.revision,
-                license=args.license, robot=info['robot_type'], format=version, fps=fps, frames=info['total_frames'],
-                actions=actions, states=states, episodes=episodes, cameras=[k.split('.')[-1] for k in keys], csv=out.getvalue())
-    dest = args.output / f'field-{args.slug}.json'
-    dest.write_text(json.dumps(body, separators=(',',':')), encoding='utf-8')
-    print(dest, len(episodes), body['frames'], 'repeats', sum(len(j[3]['repeats']) for j in jobs))
+
+
+def run(args):
+    report, body, jobs = plan(args)
+    if args.inspect:
+        print(json.dumps(report) if args.json else describe(report))
+        return 0 if report['ready'] else 2
+    if not report['ready']:
+        print(describe(report), file=sys.stderr)
+        return 2
+    print(describe(report), flush=True)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    manifest = f'field-{args.slug}.json'
+    with tempfile.TemporaryDirectory(dir=args.output.parent, prefix='.kinetic-') as temp:
+        folder = Path(temp)
+        encode(folder, body, jobs)
+        text = json.dumps(body, separators=(',',':'), allow_nan=False)
+        if len(text) > 15 * 1024**2:
+            raise ValueError('Field manifest exceeds 15 MiB.')
+        (folder / manifest).write_text(text, encoding='utf-8')
+        # Reserve the destination exclusively. Publish the manifest last, after the clips.
+        if args.output.resolve().is_relative_to(args.snapshot.resolve()):
+            raise ValueError('The output path now points inside the snapshot.')
+        args.output.mkdir(mode=0o700)
+        try:
+            for _, _, _, entry in jobs:
+                (folder / entry['file']).rename(args.output / entry['file'])
+            (folder / manifest).rename(args.output / manifest)
+        except OSError as exc:
+            raise OSError('Could not finish the new output folder. Check disk space and retry in another folder.') from exc
+    print(args.output / manifest, len(body['episodes']), body['frames'], 'repeats', sum(len(j[3]['repeats']) for j in jobs))
+    return 0
+
+
+def arguments(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('snapshot', type=Path)
+    parser.add_argument('output', type=Path, nargs='?', help='New folder outside the snapshot')
+    parser.add_argument('--inspect', action='store_true', help='Check rows, camera paths and spans without encoding or writing files')
+    parser.add_argument('--json', action='store_true', help='Emit the inspection as JSON')
+    parser.add_argument('--camera', action='append', metavar='ROLE', help='Include this view. Repeat for more. Default: require every view.')
+    for arg in ('slug','name','repo','revision','license'):
+        parser.add_argument('--'+arg)
+    args = parser.parse_args(argv)
+    if args.json and not args.inspect:
+        parser.error('--json requires --inspect')
+    if args.inspect and args.output:
+        parser.error('Omit the output path with --inspect')
+    return args
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('snapshot', type=Path)
-    parser.add_argument('output', type=Path)
-    for arg in ('slug','name','repo','revision','license'):
-        parser.add_argument('--'+arg, required=True)
-    run(parser.parse_args())
+    args = arguments()
+    try:
+        raise SystemExit(run(args))
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError, OSError, RuntimeError, OverflowError, subprocess.CalledProcessError) as exc:
+        message = f'Could not prepare the snapshot. {exc}'
+        if isinstance(exc, subprocess.CalledProcessError):
+            message = 'Could not decode or encode video. Check the MP4 files, ffprobe and FFmpeg with libx264.'
+        if args.json:
+            print(json.dumps(dict(version='kinetic.snapshot.v1', ready=False, error=message)))
+        else:
+            print(message, file=sys.stderr)
+        raise SystemExit(2)

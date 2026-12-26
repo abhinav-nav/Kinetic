@@ -8,6 +8,14 @@ Extract this toolkit on your computer in a private, writable directory. Keep the
 
 A prepared folder contains one `field-*.json` and its MP4 clips at the same level. For a raw LeRobot v2.1 or v3.0 snapshot, use the included converter locally with Python 3.12, PyArrow 20, NumPy, FFmpeg and ffprobe. Supply your real dataset identifier, full 40-character revision and license. Use a new destination directory. Each dataset must fit within 25,000 rows. For UR5 recovery comparisons across a recording cut, preserve the original pre and post segment tags in meta/segment_tags.json.
 
+Use **Open LeRobot folder** on the website to preview the raw cameras or inspect from the terminal. Inspection does not decode video or write files.
+
+```sh
+python3 field.py ./snapshot --inspect
+```
+
+Check the counts and restore missing recordings before converting. All cameras are required by default. To choose an explicit subset, repeat `--camera ROLE` on both commands for each included view. For instance, `--camera wrist` keeps just the wrist camera on a compatible SO-101. Keep both global and wrist views for UR5. The converter checks source timing and decodes the selected files during conversion. Choose a new destination outside the snapshot.
+
 ```sh
 python3 field.py ./snapshot ./prepared --repo OWNER/DATASET --revision FULL_COMMIT_SHA --slug arm --name "Arm recordings" --license LICENSE
 ```

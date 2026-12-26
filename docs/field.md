@@ -31,7 +31,23 @@ The motion audit uses local calculations. Separate batch inference uses selected
 
 ## Prepare a local LeRobot snapshot
 
-Use Python 3.12, PyArrow 20, NumPy, FFmpeg with libx264 and ffprobe. Use snapshots you have permission to process. From this folder's parent directory run
+Choose **Open my data → Open LeRobot folder** and select the snapshot root containing `meta/info.json`. The review station has the same folder picker. You can play the first available MP4 in each view, check the declared sample counts and choose which cameras to include. The previews are independent. For v2.1 the browser matches episode IDs to paths. For v3.0 it counts the MP4 files present. Only the offline converter reads the Parquet index to determine exactly which episodes those files cover.
+
+Download **field.py** or use the copy in the source tree. Work on a local copy of a snapshot you have permission to process. Keep the metadata, segment tags, Parquet files and camera paths intact. Use ordinary files within the snapshot root. The converter rejects links outside it. Use Python 3.12, PyArrow 20 and NumPy for inspection. Conversion also needs FFmpeg with libx264 and ffprobe.
+
+### Inspect without encoding
+
+```sh
+python3 scripts/robotics/field.py /path/to/snapshot --inspect
+```
+
+This reads samples, camera spans and paths without decoding or writing files. It checks the episode index, contiguous frame numbers, timestamps, action and state vectors, and counts source groups and missing files per view. One missing v3.0 MP4 can affect many episodes. Use `--inspect --json` for relative paths and counts. A successful inspection exits with code 0. A missing required file or invalid input exits with code 2. Video frame rate, decodability and proxy checks run during conversion.
+
+All declared views are required by default. To omit a view, pass one `--camera` per retained role to **both** commands. Use the final component of the video feature name. For example, the blue cube snapshot used here has three local wrist files covering all 50 episodes. Seven front files were absent from our local copy. With `--camera wrist`, the 21,601 samples could be reviewed with wrist footage. Keep both `--camera global --camera wrist` for UR5 semantic labelling. Dropping the global view leaves motion review available. Selection keeps the original feature order, episode IDs, group tags and frame offsets.
+
+### Convert the selected views
+
+Use **Build conversion command** in the inspection panel or run the following from the source tree. Supply the actual Hugging Face dataset, revision and license. Kinetic records what you provide and does not contact the registry to verify it. Choose a new destination outside the snapshot. Use the same camera switches you inspected.
 
 ```sh
 python3 scripts/robotics/field.py /path/to/snapshot /path/to/new-folder \
@@ -39,7 +55,7 @@ python3 scripts/robotics/field.py /path/to/snapshot /path/to/new-folder \
   --slug arm --name 'Arm recordings' --license CC-BY-4.0
 ```
 
-Supply the actual license. Select **Open LeRobot folder** and choose the newly prepared directory, one manifest per folder. The browser verifies video digests. The converter expects standard LeRobot v2.1 episode MP4s or v3.0 indexed camera chunks, contiguous zero-based frame numbers, regular 1–120 Hz timing, one to six cameras and numeric action and state arrays. Current limits include 25,000 telemetry rows, 500 episodes, 64 channels per vector, 8 MiB CSV, 15 MiB manifest and 64 MiB per proxy. Use the raw log importer to inspect incomplete trajectories. In the full source package, run `npm run audit:field` to reproduce the bundled audit summaries and draft ZIPs.
+The converter stages the clips before writing the field manifest. It will not replace an existing output directory. Select **Open prepared folder** in the inspection panel or **Open LeRobot folder** and choose the newly prepared directory, one manifest per folder. The browser verifies video digests. The converter expects standard LeRobot v2.1 episode MP4s or v3.0 indexed camera chunks, contiguous zero-based frame numbers, regular 1–120 Hz timing, one task per episode, one to six cameras with distinct names and numeric action and state arrays. It converts telemetry to float32 for export. Current limits include 25,000 telemetry rows, 500 episodes, 64 channels per vector, 8 MiB CSV, 15 MiB manifest and 64 MiB per proxy. Use the raw log importer to inspect incomplete trajectories. In the full source package, run `npm run audit:field` to reproduce the bundled audit summaries and draft ZIPs.
 
 When there is no label file, open **Ready for label mining** to check which camera and action channel will supply the grip evidence. A **Motion audit only** message explains any incompatible metadata. The [mining guide](mining.md#supported-30-hz-recordings) lists calibrated channel names, camera roles and tasks. Reordered channels and sparse episode IDs keep their source order in the CSVs and arrays.
 

@@ -431,3 +431,50 @@ test('project counts, linked holds, searchable camera evidence and release decis
  assert.equal(await page.getByLabel('Filter episodes').inputValue(),'ready')
  assert.equal(await page.locator('.dk-episode').count(),52)
 })
+
+test('raw LeRobot inspection plays a local camera, identifies missing episodes and builds an offline conversion command',async t=>{
+ const {page,download,click}=await session(t)
+ const folder=join(dir,'raw-arm')
+ const write=(path:string,body:Buffer|string)=>{
+  mkdirSync(dirname(join(folder,path)),{recursive:true})
+  writeFileSync(join(folder,path),body)
+ }
+ const pack=JSON.parse(readFileSync('public/assets/field-ur5.json','utf8'))
+ const ep=pack.episodes[16]
+ write('meta/info.json',JSON.stringify({codebase_version:'v2.1',total_frames:ep.frames,total_episodes:1,fps:pack.fps,robot_type:pack.robot,
+  features:{action:{shape:[pack.actions.length],names:pack.actions},'observation.state':{shape:[pack.states.length],names:pack.states},
+   'observation.images.global':{dtype:'video'},'observation.images.wrist':{dtype:'video'}}}))
+ write('meta/episodes.jsonl',JSON.stringify({episode_index:ep.id,length:ep.frames}))
+ write('data/chunk-000/episode_000016.parquet','Not decoded in the browser')
+ write(ep.cameras[1].original,readFileSync('public/assets/'+ep.cameras[1].file))
+ await page.goto(base+'/?station=import')
+ await page.getByLabel('Prepared LeRobot folder').setInputFiles(folder)
+ const dialog=page.getByRole('dialog',{name:'raw-arm'})
+ await dialog.getByText(/Restore missing files or deselect global/).waitFor()
+ await page.waitForFunction(()=>{
+  const v=document.querySelector<HTMLVideoElement>('dialog video')
+  return v?.currentSrc.startsWith('blob:')&&v.readyState>=2&&v.videoWidth>0
+ })
+ assert.equal(await dialog.getByText('Build conversion command').count(),0)
+ await dialog.getByLabel('Include global').uncheck()
+ await dialog.getByText(/Motion review only/).waitFor()
+ assert.equal(await dialog.locator('code').innerText(),'python3 field.py ./raw-arm --inspect --camera=wrist')
+ assert.deepEqual(await download('Download field.py'),readFileSync('scripts/robotics/field.py'))
+ await dialog.getByText('Build conversion command').click()
+ await dialog.getByLabel('Dataset ID').fill('example/arm')
+ await dialog.getByLabel('License ID').fill('CC-BY-4.0')
+ await dialog.getByLabel('Commit revision').fill('invalid')
+ assert.equal(await dialog.locator('details code').count(),0)
+ await dialog.getByLabel('Commit revision').fill('a'.repeat(40))
+ assert.match(await dialog.locator('details code').innerText(),/\.\/prepared --camera=wrist --repo=example\/arm/)
+ await page.setViewportSize({width:360,height:780})
+ assert(await dialog.evaluate(el=>el.scrollWidth===el.clientWidth))
+ await page.keyboard.press('Escape')
+ await dialog.waitFor({state:'detached'})
+ await page.goto(base+'/?station&set=ur5&episode=16&labels')
+ await page.getByText(/40 eligible · 0 confirmed/).waitFor()
+ await page.getByLabel('LeRobot directory').setInputFiles(folder)
+ await dialog.getByText(/Restore missing files/).waitFor()
+ await click('Close snapshot inspection')
+ await page.getByText(/40 eligible · 0 confirmed/).waitFor()
+})
