@@ -19,6 +19,7 @@ test('review UI exposes frame navigation and suppresses approval and positive cu
    return renderToStaticMarkup(createElement(Player,{c,stored:c,enabled:true}))
   }
   const held=render('return')
+  assert.match(held,/Compare ending/)
   for(const text of ['Loop change','Placement changed','Inspect flagged frame','Next frame','Previous frame','Change after placement','Exclude from dataset','Audit hold','aria-valuetext="Frame'])assert.ok(held.includes(text),text)
   assert.doesNotMatch(held,/Approve take|Play operator cue/)
   const clean=render('clean')

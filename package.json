@@ -21,6 +21,7 @@
     "test:review": "node --test scripts/review.test.mjs",
     "doctor": "npm run build && npm run verify-release && node scripts/launch.mjs --source --check",
     "verify:qa": "tsx scripts/verify-qa.ts",
+    "verify:team": "tsx scripts/verify-team.ts",
     "test:video": "tsx --test scripts/video/*.test.ts",
     "audit:video": "tsx scripts/video/audit.ts",
     "test:robotics": "python3 -B tests/robotics/test_alignment.py",

@@ -12,7 +12,7 @@ There is no npm install, cloud account or device permission needed for this walk
 
 ## See why time matters
 
-**Start in Replay.** In Hidden detour, red ends in blue. Green moved first. Click **Loop decision** and compare the two motion tracks. Use the word buttons to inspect the saved speech timing. Speech and motion have separate clocks.
+**Start in Replay.** Choose **Compare ending**. Red ends in blue, but green moved first. Click **Loop decision**. The endpoint stays fixed while the operator’s extra move repeats. Use the word buttons to inspect the saved speech timing. Speech and motion have separate clocks.
 
 **Choose Exit and return.** Red reaches blue, stays long enough for a successful first decision, leaves and returns. The first decision and final picture both pass. **Loop change** shows the later movement that blocks approval. Use either slider and the arrow keys to inspect one frame at a time. **Save to review** runs an independent visual check against the stored trace.
 

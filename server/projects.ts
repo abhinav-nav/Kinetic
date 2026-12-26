@@ -1,0 +1,288 @@
+import {createHash,randomUUID} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {isDeepStrictEqual} from 'node:util'
+import type {DatabaseSync} from 'node:sqlite'
+import {z} from 'zod'
+import {validate,unpack,pack,type Take} from '../src/archive.ts'
+import {auditSummary,type AuditReport} from '../src/forensics.ts'
+import {requireContinuity} from '../src/continuity.ts'
+import {finalFrame,policy} from '../src/engine.ts'
+import type {User,Project,Item,Event,Release,Snapshot} from '../src/workspaceApi.ts'
+import {exampleTakes,recheck,RecheckError} from './recheck.ts'
+
+const schema=`
+CREATE TABLE IF NOT EXISTS kt_projects(
+ id TEXT PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE NOT NULL, created TEXT NOT NULL,
+ seeded INTEGER NOT NULL DEFAULT 0
+) STRICT;
+CREATE TABLE IF NOT EXISTS kt_items(
+ id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES kt_projects(id), take_id TEXT NOT NULL,
+ source TEXT NOT NULL, data TEXT NOT NULL CHECK(json_valid(data)), version INTEGER NOT NULL,
+ UNIQUE(project,take_id), UNIQUE(project,source)
+) STRICT;
+CREATE INDEX IF NOT EXISTS kt_items_by_project ON kt_items(project);
+CREATE TABLE IF NOT EXISTS kt_pixels(
+ id TEXT PRIMARY KEY REFERENCES kt_items(id), evidence TEXT NOT NULL, report TEXT NOT NULL,
+ report_hash TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS kt_events(
+ id INTEGER PRIMARY KEY, project TEXT NOT NULL REFERENCES kt_projects(id), at TEXT NOT NULL,
+ actor TEXT NOT NULL, actor_id TEXT NOT NULL, action TEXT NOT NULL, item_id TEXT, detail TEXT NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS kt_events_by_project ON kt_events(project,id);
+CREATE TABLE IF NOT EXISTS kt_releases(
+ id TEXT PRIMARY KEY, project TEXT NOT NULL REFERENCES kt_projects(id), snapshot TEXT NOT NULL,
+ header TEXT NOT NULL, payload TEXT NOT NULL, UNIQUE(project,snapshot)
+) STRICT;`
+const uuid=z.string().uuid()
+const byId=z.strictObject({id:uuid}),byProject=z.strictObject({projectId:uuid})
+const mutation=byId.extend({version:z.number().int().min(1)})
+const decision=mutation.extend({verdict:z.enum(['accepted','excluded']),note:z.string().trim().max(360).default('')})
+const sha=(s:string|Uint8Array)=>createHash('sha256').update(s).digest('hex')
+const digest=(t:Take)=>sha(JSON.stringify({version:policy.version,take:t}))
+const leaseMs=10*60*1000
+const maxBytes=32*1024*1024
+const conflict='The queue changed. Refresh before reviewing this take.'
+export class ProjectError extends Error{
+ constructor(readonly status:number,message:string){super(message)}
+}
+function requireRole(user:User,...roles:User['role'][]){
+ if(!roles.includes(user.role))throw new ProjectError(403,'Your workspace role does not permit this action.')
+}
+function ensureRealProvenance(t:Take){
+ if(t.origin==='test'||t.origin==='fixture')return
+ if(t.command.source==='Fixture'||!t.clock)throw new ProjectError(422,'Use an original recording with a source clock.')
+ if(t.batch&&['clean','bump','detour'].some(k=>sha(readFileSync(new URL('../src/clips/'+k+'.mp4',import.meta.url)))===t.batch!.sha256))
+  throw new ProjectError(422,'A bundled demonstration must stay marked as a simulation.')
+}
+function sourceDigest(t:Take){
+ if(t.scene)return sha(JSON.stringify([t.scene,t.command.task,t.samples]))
+ const hash=createHash('sha256')
+ for(const f of t.frames??[])hash.update(f).update('\n')
+ return hash.digest('hex')
+}
+function checkApproval(t:Take,report:AuditReport){
+ if(t.result.status!=='ready'||report.level==='discrepancy'||report.replay.status!=='ready')
+  throw new ProjectError(422,'This evidence is held. Exclude it and collect a replacement.')
+ if(report.level==='inspect'&&!t.note.trim())throw new ProjectError(422,'Explain the flagged evidence in a reviewer note.')
+ if(t.command.check&&t.command.check.choice!=='supported')throw new ProjectError(422,'The speech check did not support this instruction.')
+ try{requireContinuity(t);validate(t)}catch{throw new ProjectError(422,'This recording cannot be approved under the current motion policy.')}
+}
+type Prepared={evidence:Take,report:AuditReport,source:string}
+type Checked={item:Item,take:Take,report:AuditReport}
+type Dependencies={audit:typeof recheck,examples:typeof exampleTakes,now:()=>number}
+export class Projects{
+ private readonly services:Dependencies
+ constructor(private db:DatabaseSync,options:Partial<Dependencies>={}){
+  this.services={audit:recheck,examples:exampleTakes,now:Date.now,...options}
+  db.exec(schema)
+  for(const table of ['kt_pixels','kt_events','kt_releases'])for(const verb of ['UPDATE','DELETE'])
+   db.exec("CREATE TRIGGER IF NOT EXISTS "+table+"_"+verb+" BEFORE "+verb+" ON "+table+" BEGIN SELECT RAISE(ABORT,'Immutable record'); END;")
+ }
+ private time(){return new Date(this.services.now()).toISOString()}
+ // Never wait for worker or network I/O while holding a write lock.
+ private write<T>(fn:()=>T):T{
+  this.db.exec('BEGIN IMMEDIATE')
+  try{const result=fn();this.db.exec('COMMIT');return result}
+  catch(error){this.db.exec('ROLLBACK');throw error}
+ }
+ private event(project:string,user:User,action:string,detail:string,item:string|null=null){
+  this.db.prepare('INSERT INTO kt_events(project,at,actor,actor_id,action,item_id,detail) VALUES(?,?,?,?,?,?,?)')
+   .run(project,this.time(),user.name,user.id,action,item,detail)
+ }
+ private project(id:string){
+  if(!this.db.prepare('SELECT id FROM kt_projects WHERE id=?').get(id))throw new ProjectError(404,'Project not found.')
+ }
+ private projects():Project[]{
+  return this.db.prepare(`SELECT p.id,p.name,p.created,p.seeded,count(i.id) AS total,
+   count(CASE WHEN json_extract(i.data,'$.review')='pending' THEN 1 END) AS pending
+   FROM kt_projects p LEFT JOIN kt_items i ON p.id=i.project GROUP BY p.id ORDER BY p.created DESC,p.rowid DESC`)
+   .all().map(row=>({...row,seeded:!!row.seeded})) as unknown as Project[]
+ }
+ private create(user:User,name:string){
+  requireRole(user,'owner')
+  return this.write(()=>{
+   if(this.db.prepare('SELECT id FROM kt_projects WHERE name=?').get(name))throw new ProjectError(409,'A project already has this name.')
+   const id=randomUUID(),created=this.time()
+   this.db.prepare('INSERT INTO kt_projects(id,name,created) VALUES(?,?,?)').run(id,name,created)
+   this.event(id,user,'created','Project created')
+   return {project:{id,name,created,total:0,pending:0,seeded:false}}
+  })
+ }
+ private item(row:{data:unknown,version:unknown,id:unknown,project:unknown}){
+  const item=JSON.parse(String(row.data)) as Item
+  if(item.version!==row.version||item.id!==row.id||item.projectId!==row.project)throw new ProjectError(409,'Invalid project metadata.')
+  if(item.claim&&Date.parse(item.claim.expires)<=this.services.now())item.claim=null
+  return item
+ }
+ private list(project:string):Snapshot{
+  this.project(project)
+  const items=this.db.prepare('SELECT id,project,data,version FROM kt_items WHERE project=? ORDER BY rowid DESC').all(project)
+   .map(row=>this.item({data:row.data,version:row.version,id:row.id,project:row.project}))
+  const events=this.db.prepare('SELECT id,at,actor,action,item_id AS itemId,detail FROM kt_events WHERE project=? ORDER BY id DESC LIMIT 100')
+   .all(project) as unknown as Event[]
+  const releases=this.db.prepare('SELECT header FROM kt_releases WHERE project=? ORDER BY rowid DESC').all(project)
+   .map(r=>JSON.parse(String(r.header)) as Release)
+  return {items,events,releases}
+ }
+ private async prepare(t:Take):Promise<Prepared>{
+  ensureRealProvenance(t)
+  const pending=validate({...t,review:'pending',note:'',reviewedAt:undefined,audit:undefined})
+  let report:AuditReport
+  try{report=await this.services.audit(pending)}
+  catch(e){if(e instanceof RecheckError)throw e;throw new ProjectError(422,'Server pixel check did not complete. Verify the saved pictures or retry when the station is idle.')}
+  if(report.id!==pending.id||report.frames.length!==pending.samples.length||report.source!==pending.origin||
+      JSON.stringify(report.reference)!==JSON.stringify(pending.result))throw new ProjectError(422,'The pixel report did not match the recording.')
+  const evidence=validate({...pending,audit:auditSummary(report)})
+  if(Buffer.byteLength(JSON.stringify(evidence))>maxBytes-4096)throw new ProjectError(413,'Evidence exceeds the workspace size limit.')
+  return {evidence,report,source:sourceDigest(evidence)}
+ }
+ private store(project:string,user:User,{evidence:t,report,source}:Prepared){
+  if(this.db.prepare('SELECT id FROM kt_items WHERE project=? AND (take_id=? OR source=?)').get(project,t.id,source))
+   throw new ProjectError(409,'This project already contains the take or its frame sequence.')
+  const id=randomUUID(),raw=JSON.stringify(report),simulated=t.origin==='fixture'||t.origin==='test'
+  const disputed=t.command.check&&t.command.check.choice!=='supported'
+  const item:Item={id,projectId:project,takeId:t.id,version:1,created:this.time(),submittedBy:user.name,
+   origin:t.origin,simulated,task:t.command.task,source:t.command.source,result:t.result,audit:report.level,
+   reason:disputed?'Instruction check disagreed.':report.level==='discrepancy'||t.result.status==='ready'&&report.level==='inspect'
+    ?report.findings[0]?.reason??t.result.reason:t.result.reason,
+   hold:!!disputed||t.result.status!=='ready'||report.level==='discrepancy'||report.replay.status!=='ready',
+   review:'pending',reviewedBy:null,reviewedAt:null,note:'',claim:null,sha256:digest(t),
+   finalFramePass:finalFrame(t.samples.at(-1)!,t.command.task)}
+  this.db.prepare('INSERT INTO kt_items(id,project,take_id,source,data,version) VALUES(?,?,?,?,?,1)')
+   .run(id,project,t.id,source,JSON.stringify(item))
+  this.db.prepare('INSERT INTO kt_pixels(id,evidence,report,report_hash) VALUES(?,?,?,?)').run(id,JSON.stringify(t),raw,sha(raw))
+  this.event(project,user,'submitted',(simulated?'Simulation':'Recording')+' · '+(item.hold?'held':item.audit==='inspect'?'inspect':'ready for review'),id)
+  return id
+ }
+ private async submit(project:string,auth:()=>User,bundle?:string){
+  requireRole(auth(),'operator','owner')
+  this.project(project)
+  const seeding=bundle===undefined
+  const checkSeed=()=>{
+   if(seeding&&this.db.prepare('SELECT seeded FROM kt_projects WHERE id=?').get(project)?.seeded===1)
+    throw new ProjectError(409,'The synthetic walkthrough is already in this project.')
+  }
+  checkSeed()
+  let rows:Take[]
+  if(seeding)rows=await this.services.examples()
+  else{
+   try{
+    if(Buffer.byteLength(bundle)>maxBytes)throw Error()
+    const t=await unpack(bundle)
+    if(JSON.stringify(JSON.parse(bundle).take)!==JSON.stringify(t))throw Error()
+    rows=[t]
+   }catch{throw new ProjectError(422,'Evidence failed the checksum, schema or motion replay check.')}
+  }
+  const ready:Prepared[]=[]
+  for(const row of rows)ready.push(await this.prepare(row))
+  return this.write(()=>{
+   const user=auth()
+   requireRole(user,'operator','owner')
+   checkSeed()
+   if(seeding){
+    this.db.prepare('UPDATE kt_projects SET seeded=1 WHERE id=?').run(project)
+    this.event(project,user,'seeded','Added three synthetic transfers')
+   }
+   // Reverse insertion keeps the original order in the newest-first list.
+   return {ids:ready.reverse().map(row=>this.store(project,user,row)).reverse()}
+  })
+ }
+ private open(id:string):Checked{
+  const row=this.db.prepare(`SELECT i.id,i.project,i.data,i.version,p.evidence,p.report,p.report_hash FROM kt_items i
+   JOIN kt_pixels p ON i.id=p.id WHERE i.id=?`).get(id)
+  if(!row)throw new ProjectError(404,'This take is unavailable.')
+  const item=this.item({id:row.id,project:row.project,data:row.data,version:row.version})
+  try{
+   const original=validate(JSON.parse(String(row.evidence)))
+   const report=JSON.parse(String(row.report)) as AuditReport
+   if(digest(original)!==item.sha256||original.id!==item.takeId||sha(String(row.report))!==row.report_hash||
+      report.id!==original.id||!isDeepStrictEqual(original.audit,auditSummary(report)))throw Error()
+   const take=validate({...original,review:item.review,reviewedAt:item.reviewedAt??undefined,note:item.note})
+   return {item,take,report}
+  }catch{throw new ProjectError(409,'Stored evidence or its pixel report failed validation. Release is blocked.')}
+ }
+ private mutate(action:'claim'|'release'|'decide',body:unknown,user:User){
+  requireRole(user,'owner','reviewer')
+  const input=action==='decide'?decision.parse(body):mutation.parse(body)
+  return this.write(()=>{
+   const {item,take,report}=this.open(input.id)
+   if(item.version!==input.version||item.review!=='pending')throw new ProjectError(409,conflict)
+   if(item.claim&&item.claim.userId!==user.id)throw new ProjectError(409,'Another reviewer holds this take.')
+   if(action!=='claim'&&!item.claim)throw new ProjectError(409,'Claim the take before deciding. Claims expire after ten minutes.')
+   let event:string,detail:string
+   if(action==='claim'){
+    event='claimed';detail='Review reserved for ten minutes'
+    item.claim={name:user.name,userId:user.id,expires:new Date(this.services.now()+leaseMs).toISOString()}
+   }else if(action==='release'){
+    item.claim=null;event='released';detail='Returned to queue'
+   }else{
+    const {verdict,note}=decision.parse(body)
+    const done={...take,review:verdict,note,reviewedAt:this.time()}
+    if(verdict==='accepted')checkApproval(done,report)
+    validate(done)
+    item.claim=null;item.review=verdict;item.reviewedAt=done.reviewedAt;item.reviewedBy=user.name;item.note=note
+    event=verdict;detail=verdict==='accepted'?(item.simulated?'Simulation approved for rehearsal only':'Recording approved'):'Excluded from the dataset'
+   }
+   item.version++
+   const count=this.db.prepare('UPDATE kt_items SET data=?,version=? WHERE id=? AND version=?')
+    .run(JSON.stringify(item),item.version,item.id,input.version)
+   if(count.changes!==1)throw new ProjectError(409,conflict)
+   this.event(item.projectId,user,event,detail,item.id)
+   return {item}
+  })
+ }
+ private publish(project:string,user:User){
+  requireRole(user,'owner')
+  return this.write(()=>{
+   this.project(project)
+   const ids=this.db.prepare("SELECT id FROM kt_items WHERE project=? AND json_extract(data,'$.review')='accepted' ORDER BY id").all(project)
+   const rows=[]
+   for(const row of ids){
+    const {take:t,item,report}=this.open(String(row.id))
+    if(t.origin!=='camera'&&t.origin!=='video')continue
+    if(t.review!=='accepted'||!item.reviewedAt||!item.reviewedBy)throw new ProjectError(409,conflict)
+    checkApproval(t,report)
+    rows.push({id:item.id,takeId:t.id,origin:t.origin,task:t.command.task,decisionMs:t.result.at,reviewedAt:item.reviewedAt,
+     evidenceSha256:digest(t),auditSha256:sha(JSON.stringify(report))})
+   }
+   if(!rows.length)throw new ProjectError(422,'Approve at least one camera or uploaded recording first. Simulations are excluded.')
+   const snapshot=sha(JSON.stringify(rows))
+   if(this.db.prepare('SELECT id FROM kt_releases WHERE project=? AND snapshot=?').get(project,snapshot))
+    throw new ProjectError(409,'These recordings are already frozen. Download the existing manifest.')
+   const id=randomUUID(),created=this.time()
+   const payload=JSON.stringify({version:'kinetic.release.v1',policy:policy.version,id,projectId:project,created,rows})
+   const release:Release={id,created,createdBy:user.name,count:rows.length,sha256:sha(payload)}
+   this.db.prepare('INSERT INTO kt_releases(id,project,snapshot,header,payload) VALUES(?,?,?,?,?)')
+    .run(id,project,snapshot,JSON.stringify(release),payload)
+   this.event(project,user,'frozen',rows.length+' approved recordings · '+release.sha256.slice(0,12))
+   return {release}
+  })
+ }
+ private manifest(id:string){
+  const row=this.db.prepare('SELECT header,payload FROM kt_releases WHERE id=?').get(id)
+  if(!row)throw new ProjectError(404,'Release not found.')
+  const header=JSON.parse(String(row.header)) as Release
+  if(sha(String(row.payload))!==header.sha256||header.id!==id)throw new ProjectError(409,'The release checksum does not match.')
+  return {manifest:{...JSON.parse(String(row.payload)),sha256:header.sha256}}
+ }
+ async handle(action:string,body:unknown,auth:()=>User):Promise<unknown>{
+  const user=auth()
+  switch(action){
+   case 'projects':return {projects:this.projects()}
+   case 'create':return this.create(user,z.strictObject({name:z.string().trim().min(2).max(80)}).parse(body).name)
+   case 'list':return this.list(byProject.parse(body).projectId)
+   case 'seed':return this.submit(byProject.parse(body).projectId,auth)
+   case 'submit':{
+    const {projectId,bundle}=byProject.extend({bundle:z.string().min(1).max(maxBytes)}).parse(body)
+    return this.submit(projectId,auth,bundle)
+   }
+   case 'open':return this.open(byId.parse(body).id)
+   case 'bundle':return {bundle:await pack(this.open(byId.parse(body).id).take)}
+   case 'claim':case 'release':case 'decide':return this.mutate(action,body,user)
+   case 'publish':return this.publish(byProject.parse(body).projectId,user)
+   case 'manifest':return this.manifest(byId.parse(body).id)
+   default:throw new ProjectError(404,'Unknown workspace action.')
+  }
+ }
+}

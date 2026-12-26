@@ -8,6 +8,8 @@ import {createHash} from 'node:crypto'
 const offline={
  name:'offline-review',
  setup(context){
+  context.onResolve({filter:/^\.\/team\.ts$/},()=>({path:'team',namespace:'review-team'}))
+  context.onLoad({filter:/.*/,namespace:'review-team'},()=>({contents:'export function teamRequest(){throw Error("No team storage in reviewer")}'}))
   context.onResolve({filter:/^\.\/sarvam\.ts$/},()=>({path:'offline',namespace:'review'}))
   context.onLoad({filter:/.*/,namespace:'review'},()=>({contents:
    "export const configured=false,edition='review',budget=0,usage=()=>0;"+
@@ -19,7 +21,7 @@ async function bundle(entry,format){
  const result=await build({entryPoints:[entry],format,platform:'node',target:'node22',bundle:true,write:false,
   minify:true,legalComments:'inline',plugins:[offline],metafile:true,
   define:{'process.env.WS_NO_BUFFER_UTIL':'true','process.env.WS_NO_UTF_8_VALIDATE':'true'}})
- if(Object.keys(result.metafile.inputs).some(k=>/server\/(sarvam|relay)\.ts$/.test(k)))throw Error('Unexpected provider in offline build.')
+ if(Object.keys(result.metafile.inputs).some(k=>/server\/(sarvam|relay|team|projects|identity|recheck)\.ts$/.test(k)))throw Error('Unexpected service in offline build.')
  return result.outputFiles[0].contents
 }
 if(existsSync('.env'))process.loadEnvFile('.env')

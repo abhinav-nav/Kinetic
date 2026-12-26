@@ -10,7 +10,7 @@ import {type Block,type Task,type Status,type Command,type Outcome,cap,cue,time,
 import {blocks,bins,homes,evaluate,finalFrame,type Sample,type Result} from './engine.ts'
 import {type Scene,scenarios,draw} from './scene.ts'
 import {post} from './speech.ts'
-import {StepBack,StepForward,Repeat} from 'lucide-react'
+import {StepBack,StepForward,Repeat,Columns2} from 'lucide-react'
 import {continuity,type ContinuityIssue} from './continuity.ts'
 import {eventWindow,frameIndex,loopTime,playerKey,stepTime} from './playback.ts'
 export const shortId=(t:Take)=>t.id.slice(0,7).toUpperCase()
@@ -129,6 +129,8 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
  const hold=lateHold?issue.reason:current?.level==='discrepancy'?current.findings[0]?.reason||'Visual evidence mismatch.':undefined
  const flaggedAt=lateHold?issue.at:current?.findings[0]?.at??outcome.onset
  const [loop,repeat]=useState(false)
+ const [compare,split]=useState(false)
+ const lastPass=finalFrame(c.samples.at(-1)!,c.command.task)
  const slider=useRef<HTMLInputElement>(null)
  const focusStart=issue?.at??outcome.onset,focusEnd=issue?.through??outcome.at
  const windowMs=useMemo(()=>eventWindow(c.samples,focusStart,focusEnd),[c,focusStart,focusEnd])
@@ -186,8 +188,18 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
   <section className="panel visual">
    <div className="row head">
    {change?<select className="scene" aria-label="Replay scenario" value={scene} onChange={e=>change(e.target.value as Scene)}>{Object.entries(scenarios).map(([k,v],i)=><option key={k} value={k}>{'0'+(i+1)+'  /  '+v}</option>)}</select>:<h3>Take {stored&&shortId(stored)}</h3>}
-   <button aria-pressed={!hide} className={'sub '+(!hide?'active':'')} onClick={()=>toggle(!hide)}><ScanLine size={16}/> {hide?'Show tracks':'Tracks on'}</button></div>
-   <Evidence c={c} t={t} hidden={hide}/>
+   <div className="compare-actions">
+    <button aria-pressed={compare} disabled={c.samples.length<2} className={'sub '+(compare?'active':'')} onClick={()=>{
+     if(!compare&&t>=dur)at(hold?flaggedAt:outcome.at)
+     split(!compare)
+    }}><Columns2/> {compare?'Single view':'Compare ending'}</button>
+    <button aria-pressed={!hide} className={'sub '+(!hide?'active':'')} onClick={()=>toggle(!hide)}><ScanLine size={16}/> {hide?'Show tracks':'Tracks on'}</button>
+   </div></div>
+   {compare?<div className="split-evidence">
+    <div><Evidence c={c} t={t} hidden={hide}/><div><small>Full take</small><strong className={ok&&!issue?'pass':''}>{ok?issue?'Inspect':'Ready':'Hold'}</strong></div></div>
+    <div><Evidence c={c} t={dur} hidden/><div><small>Final frame alone</small><strong className={lastPass?'pass':''}>{lastPass?'Pass':'Hold'}</strong></div></div>
+    <p>Scrub the motion while the last frame stays fixed. {lastPass&&!ok?'The target finishes in the right bin. The full sequence still requires a hold.':lastPass?'The last image shows placement. Check which block moved and how long it stayed.':'The final image cannot confirm a successful placement.'}</p>
+   </div>:<Evidence c={c} t={t} hidden={hide}/>}
    <div className="controls"><button className="icon play" disabled={!dur} aria-label={play?'Pause':'Play take'} onClick={togglePlay}>{play?<Pause/>:<Play fill="currentColor"/>}</button>
    <button className="icon" aria-label="Restart" onClick={()=>at(0)}><RotateCcw size={17}/></button>
    <input ref={slider} type="range" aria-label="Playback" aria-valuetext={description} aria-keyshortcuts="ArrowLeft ArrowRight Space O D L Home End" min={0} max={dur||1} value={t} onKeyDown={keyboard} onChange={e=>at(+e.target.value)}/>

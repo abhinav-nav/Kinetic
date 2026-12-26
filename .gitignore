@@ -14,6 +14,11 @@ captures/
 *.kinetic.zip
 *.qa-check.json
 .runtime/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.release.json
 
 __pycache__/
 *.pyc

@@ -1,6 +1,10 @@
 # Kinetic
 
-Capture-time quality checks for narrated tabletop demonstrations. Kinetic compares a confirmed instruction against a full sequence of overhead camera measurements. It holds failed takes, links retries and lets a reviewer inspect saved pixels before accepting evidence.
+**Which demonstrations should a robot learn from?** A red block ends in the blue bin. The label looks correct. Two seconds earlier the operator moved the wrong block, put it back and tried again. A dataset that retains the whole demonstration also retains the mistake.
+
+Kinetic is a quality-control station for robotics data teams. It connects a spoken instruction to the objects that moved, the first moment the action went wrong and the corresponding robot recorder frames. Operators can collect a replacement while the setup is still in place. Reviewers can see the evidence behind each hold and freeze a verified list of accepted recordings.
+
+Try **Replay → Hidden detour → Compare ending**. The six-second clip puts the decisive motion beside the last frame. Select **Exit and return** to see a different failure where both the initial placement and the ending look right.
 
 ## Open the station
 
@@ -18,9 +22,15 @@ Open [the local station](http://127.0.0.1:4173). Keep the same host and port bet
 
 On macOS, **Start Kinetic.command** opens the running station or builds and starts it. A first installation can need network access to download npm dependencies. After installation, `npm run doctor` builds, checks the distribution for private paths and the configured key, checks the local port and reports optional Python availability. When a station is already running it compares every served file with the build. The check does not activate a device, validate a provider account or consume credits.
 
-- **Offline path.** Replay works without a key. Under Capture choose Local rules and use a short command such as “Move the red block into the blue bin.” All frame processing and storage are in the browser.
+- **Offline path.** Replay works without a key. Under Capture choose Local rules and use a short command such as “Move the red block into the blue bin.” Single-station capture and the personal review queue run in the browser. A team submission copies the selected take to the local workspace server for a second pixel check.
 - **Speech path.** Put a Sarvam API key in a private `.env` next to `package.json` using `.env.example` as a guide, or set the process environment. Restart the server. Never put the key into browser code, screenshots or exports. The header shows configuration, not account validity.
 - **Data.** With Sarvam selected, instruction text and optional microphone audio go through the local gateway to Sarvam. Bulbul receives short corrective phrases. No video is sent to Sarvam. Evidence files can contain private images, notes and transcripts. Use consented footage, download needed records and delete local takes after use.
+
+## Team review and dataset release
+
+Open **Workspace** on the full station. The first local user creates the owner account. Set it up on a trusted computer. Create a project and choose **Load three examples**. All three demonstrations end correctly. The server independently measures the images and holds two. Choose **Inspect hidden risk**, compare the incident and ending, claim a review and record the reason for exclusion. The examples stay out of releases.
+
+For a collection run, use **Submit local take** to add a consented recording. The owner can invite operators and reviewers, review evidence and freeze a local manifest of accepted recordings. A frozen manifest includes evidence hashes and task labels. Freezing never publishes files. Use the [team workspace guide](docs/workspace.md), [account model](docs/identity.md), [server pixel check](docs/recheck.md) and [offline release verifier](docs/team-release.md).
 
 ## Three-minute walkthrough
 
@@ -94,7 +104,7 @@ With port 4174 free and Python 3.10+ available as `python3`, run `npm run test:r
 
 ### Limits
 
-This is a single-station pilot. Storage is local, subject to browser quota, and can be cleared. There is no multi-user identity, remote durable store, signed evidence, continuous operator monitoring, or enterprise permission model. Avoid concurrent writers. A reviewer can verify agreement with the station policy. They cannot certify physics, robot safety or suitability for training from this alone.
+This is a loopback-only pilot for one trusted station. Personal takes use browser storage. Team accounts, project evidence, decisions and local releases use SQLite in `.runtime/team/` on the same machine. Workspace roles govern the team database. They do not isolate personal browser history on a shared browser profile. Use separate operating-system profiles where appropriate. A workspace submission creates a persistent copy. The current pilot has no automatic retention policy, off-site backup, remote tenancy or signed attestations. Reviewers can check the evidence against the station policy. They cannot certify physics, robot safety or suitability for training from this alone.
 
 ## Recorder integration
 

@@ -93,6 +93,7 @@ test('isolated offline server serves all assets, checks sample video ranges and 
   }
   const post=(path,body)=>fetch(url+path,{method:'POST',headers:{Origin:url,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})
   const disabled=await post('/api/task',{text:'red to blue'})
+  assert.equal((await post('/api/team/status',{})).status,404)
   assert.equal(disabled.status,502)
   assert.match((await disabled.json()).error,/offline review/)
   const example=file=>readFileSync('scripts/robotics/example/'+file,'utf8')
