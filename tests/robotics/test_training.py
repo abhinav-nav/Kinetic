@@ -13,7 +13,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/semantic'))
 from read_training import load_windows, load_grips, examples  # noqa: E402
-from forecast import report, matches, evaluate, samples, fit, predict, ALPHA  # noqa: E402
+from forecast import report, matches, evaluate, samples, fit, predict, ALPHA, grip_study, selections, study_step, columns  # noqa: E402
 
 
 class TrainingInterop(unittest.TestCase):
@@ -33,6 +33,74 @@ class TrainingInterop(unittest.TestCase):
         path = self.folder / self._testMethodName
         shutil.copytree(self.folder / key, path)
         return path
+
+    def test_real_grip_study_reproduces_three_horizons_and_all_selections(self):
+        stored = json.loads((self.folder / 'grip-study.json').read_text())
+        self.assertEqual(stored, json.loads((ROOT / 'src/grip-study.json').read_text()))
+        actual = grip_study(self.folder, allow_draft=True)
+        self.assertTrue(matches(actual, stored))
+        baseline = json.loads((self.folder / 'forecast.json').read_text())['datasets']['ur5']
+        for row, original in zip(actual['scores'], baseline['scores'], strict=True):
+            self.assertEqual(row['step'], original['step'])
+            self.assertEqual(row['scale'], original['scale'])
+            self.assertEqual(row['heldout']['full']['full']['mae'], original['ridge'])
+            self.assertEqual(row['sensitivity']['return_grip']['improved'], 0)
+            self.assertEqual([r['excludedEpisodes'] for r in row['folds']],
+                             [[13, 14], [17, 18], [27, 28], [32, 33], [40, 41], [45, 46]])
+            self.assertEqual([x['episodes'] for x in row['heldout']['full']['returns']['byRecording']], [[16], [35]])
+            for scores in row['heldout'].values():
+                self.assertEqual(scores['returns']['windows'], 248 - 2 * row['step'])
+                self.assertEqual(scores['returns']['groups'], 2)
+                self.assertEqual(scores['full']['windows'], original['validationWindows'])
+        last = actual['scores'][-1]
+        self.assertEqual({k: d['trainWindows'] for k, d in last['heldout'].items()},
+                         dict(full=12625, grip=5127, whole_recovery=2274, place=4549, return_grip=578))
+        self.assertLess(last['heldout']['return_grip']['returns']['mae'], last['heldout']['full']['returns']['mae'])
+        self.assertGreater(last['sensitivity']['return_grip']['mae'], last['sensitivity']['full']['mae'])
+        last['folds'][0]['models']['full']['mae'] += 0.01
+        self.assertFalse(matches(actual, stored))
+
+    def study_parts(self):
+        path = self.folder / 'ur5'
+        m = json.loads((path / 'manifest.json').read_text())
+        names, axes = columns(m)
+        states = [m['states'].index(n) for n in names]
+        actions = [m['actions'].index(n) for n in axes]
+        groups, episodes = {}, {}
+        for item in m['items']:
+            if item['split'] != 'omit':
+                source = next(i['episode'] for i in m['items'] if i['group'] == item['group'])
+                groups[item['episode']] = source
+                episodes.setdefault(source, []).append(item['episode'])
+        parts = [selections(load_grips(path, part, allow_draft=True), 15, states, actions, groups,
+                            [14, 16, 18, 28, 33, 35, 41, 46]) for part in ('train', 'validation')]
+        return parts[0], parts[1], episodes
+
+    def test_sensitivity_never_fits_validation_or_the_sibling_segment(self):
+        train, test, episodes = self.study_parts()
+        before = study_step(train, test, 15, episodes)
+        test[0]['y'] += 10
+        after = study_step(train, test, 15, episodes)
+        self.assertEqual(before['folds'], after['folds'])
+        self.assertNotEqual(before['heldout'], after['heldout'])
+        train[0]['y'][train[0]['ep'] == 13] += 10
+        mutated = study_step(train, test, 15, episodes)
+        self.assertEqual(after['folds'][0], mutated['folds'][0])
+        self.assertNotEqual(after['folds'][1], mutated['folds'][1])
+        with self.assertRaisesRegex(ValueError, 'entered an evaluation fold'):
+            study_step(train, train, 15, episodes)
+
+    def test_selection_study_rejects_insufficient_data_and_unapproved_drafts(self):
+        with self.assertRaisesRegex(ValueError, 'Unreviewed'):
+            grip_study(self.folder)
+        with self.assertRaisesRegex(ValueError, 'UR5'):
+            grip_study(self.folder / 'so101', allow_draft=True)
+        with self.assertRaisesRegex(ValueError, 'both train and validation'):
+            grip_study(self.folder / 'ur5-fixture')
+        train, test, episodes = self.study_parts()
+        train[2]['return_grip'] &= train[0]['ep'] == 14
+        with self.assertRaisesRegex(ValueError, 'at least two train recordings'):
+            study_step(train, test, 15, episodes)
 
     def test_forecasts_reproduce_every_group_and_highlight(self):
         reference = json.loads((self.folder / 'forecast.json').read_text())

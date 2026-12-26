@@ -42,6 +42,14 @@ if(keys.every(k=>recorded[k]?.manifestSha256===hash(Buffer.from(files[k+'/manife
  files['forecast.json']=forecast
  writeFileSync(join(out,'Kinetic-motion-forecast.json'),forecast)
 }
+const study=readFileSync('src/grip-study.json')
+const selected=JSON.parse(study.toString('utf8'))
+if(files['forecast.json']&&selected.version==='kinetic.grip-study.v1'&&selected.run===recorded.ur5.run&&
+ ['manifest.json','train.csv','validation.csv','training/grips.jsonl','training/annotations.jsonl']
+  .every(name=>selected.sha256[name]===hash(Buffer.from(files['ur5/'+name])))){
+ files['grip-study.json']=study
+ writeFileSync(join(out,'Kinetic-grip-study.json'),study)
+}else console.warn('Grip study omitted. Refit with forecast.py --grip-study for the current UR5 split.')
 files['README.md']=strToU8(`# Kinetic training drafts
 
 All proposals in this archive are **unreviewed**. Review the evidence before using them. No robot success or safety has been established. Open the recordings in Kinetic, choose Training labels, confirm or exclude each episode, and download a new split with the draft option off.
@@ -92,7 +100,13 @@ Grip IDs are local to one partition. A value of −1 means no grip. Entries in \
 
 With NumPy installed, run \`python3 forecast.py . --allow-draft${files['forecast.json']?' --check forecast.json':''}\` to fit and evaluate all three datasets. Use \`python3 forecast.py ur5 --allow-draft\` to inspect one. The script compares a ridge regression using state history to repeating the previous command. It skips padded inputs and targets. Scores use training standard deviations and give each held-out recording or episode equal weight. This diagnostic does not establish the effect of the proposed labels or success on hardware.
 
-## Coverage and provenance
+${files['grip-study.json']?`## Compare training selections
+
+Run \`python3 forecast.py . --allow-draft --grip-study --check grip-study.json\` to reproduce the UR5 selection study. Remove \`--check grip-study.json\` to print the report. The study compares all training windows with four subsets. Each comparison uses the same model, evaluation frames and units. The folds exclude each training recording with a proposed return in turn, including its other segments. The original validation set stays separate.
+
+At 500 ms the return-only model reduced average command error by 6.7% on returns in two validation recordings. Its error was higher on each of the six returns held out one at a time from train, by 22.5% on average relative to the full model. It also increased whole-motion validation error by 74.8%. Keep the full data available. This small diagnostic does not establish a policy gain. The JSON includes all three offsets, fit sizes, recording IDs by episode, error scales and source fingerprints. Grip timing and proposed labels define the slices. They never enter the predictor.
+
+`:''}## Coverage and provenance
 
 Check training/coverage.json for exact instruction text found only in validation and the recovery counts on each side. Task IDs index text within one export. They are not a guarantee that a training example exists for every label.
 

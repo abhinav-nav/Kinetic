@@ -16,6 +16,13 @@ function GripCoverage({data,result,horizon}:{data:Dataset,result:ReturnType<type
  const scoped=gripCounts(grips.filter(g=>returns.has(g.episode_index)),horizon??1)
  const legend=[['Return',scoped.returnFrames],['Place',scoped.frames-scoped.returnFrames],['Outside grips',rows-scoped.frames]] as const
  const n=(v:number)=>v.toLocaleString('en-US')
+ const groups=(split:'train'|'validation',verb:string)=>{
+  const sources=new Map(result.items.filter(x=>x.split===split).map(i=>[i.episode,i.group]))
+  return new Set(grips.filter(g=>g.split===split&&g.verb===verb&&g.endExclusive-g.first>=(horizon??1))
+   .map(g=>sources.get(g.episode_index))).size
+ }
+ const compare=horizon&&horizon>1&&data.field!.pack.robot==='ur5'&&groups('train','return')>=2&&
+  groups('validation','return')>0&&groups('train','place')>=2
  return <details className="split-windows split-grips">
   <summary>Grip targets · {n(all.grips)} intervals · {n(all.frames)} rows</summary>
   {rows>0&&<>
@@ -27,6 +34,9 @@ function GripCoverage({data,result,horizon}:{data:Dataset,result:ReturnType<type
   {horizon&&<>
    <p><strong>{n(all.complete)} complete {horizon}-step chunks</strong> stay inside one grip · {n(train.complete)} train and {n(all.complete-train.complete)} validation.{rows>0?' Of these, '+n(all.returnComplete)+' are returns.':''} Mask targets after the grip ends.</p>
    <code>python3 read_training.py . <span>--grips</span>{result.pending&&<> <span>--allow-draft</span></>}</code>
+   {rows>0&&horizon>1&&(compare?<><p>Compare five training selections on your UR5 split. Each test holds out an entire recording.</p>
+    <code>python3 forecast.py . <span>--grip-study</span>{result.pending&&<> <span>--allow-draft</span></>}</code></>:
+    <p>For the selection study, include full chunks from two train recordings each for returns and placements, and a validation return.</p>)}
   </>}
  </details>
 }
@@ -40,7 +50,8 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
  const [arrays,setArrays]=useState(true)
  const [history,historySize]=useState(defaultWindows.history)
  const [horizon,horizonSize]=useState(defaultWindows.horizon)
- const options={trim,pending,semantic,windows:semantic&&arrays?{history,horizon}:undefined}
+ // Match the combined export's option order so identical manifests have identical bytes.
+ const options={semantic,trim,pending,windows:semantic&&arrays?{history,horizon}:undefined}
  const result=plan(data,options)
  const coverage=semantic?taskCoverage(data,result):undefined
  const count=(part:'train'|'validation')=>countWindows(result.items,part,{history,horizon})

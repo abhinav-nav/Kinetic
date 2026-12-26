@@ -130,6 +130,38 @@ On the landing page, choose **See training check** and **Largest miss**. The lin
 
 This is an offline diagnostic using unreviewed proposals selected after inspecting entire episodes. Overlapping windows are correlated. The comparison tests the exported signals and the evaluation pipeline. It cannot establish a benefit from Sarvam labels, task completion or control performance.
 
+## Compare five training selections
+
+Open **Training data selection** at [the local station](http://127.0.0.1:4173/#grip-study). Pick a training subset and a prediction horizon, then open the recording list. A link takes you to the exact wrist image behind the return, including the second grip in a mixed episode.
+
+From the extracted combined drafts, use NumPy and run
+
+```sh
+python3 forecast.py . --grip-study --allow-draft --check grip-study.json
+```
+
+From a new confirmed UR5 export containing NumPy arrays, run `python3 forecast.py . --grip-study --output selection.json`. The reader verifies the grip sidecar, retained commands, masks, grouping and review state. Drafts require explicit consent. The exported JSON includes the inference run, source revision and five input fingerprints. A new split should generate its own results. In the source edition, regenerate the saved report from the freshly extracted drafts with `python3 scripts/semantic/forecast.py PATH --allow-draft --grip-study`. Packaging skips a stale report if the input fingerprints differ.
+
+We changed the training examples and kept the ridge estimator, inputs and evaluation cases fixed. The largest offset is 15 frames (500 ms) in this export. A grip window requires both the anchor and the predicted command inside one retained grip. Whole recovery episodes include movement before and after each grip, as well as any placements. Placements alone serve as a control. No grip, task, image, future state or outcome label enters the predictor.
+
+| Training windows used | Count | Validation returns | Train folds, returns | All validation motion |
+| --- | ---: | ---: | ---: | ---: |
+| All valid windows | 12,625 | 0.2354 | 0.2045 | 0.2116 |
+| Entire recovery episodes | 2,274 | 0.2363 | 0.2290 | 0.2351 |
+| All grips | 5,127 | 0.2257 | 0.1814 | 0.3399 |
+| Placement grips | 4,549 | 0.2333 | 0.1831 | 0.3492 |
+| Return grips | 578 | 0.2195 | 0.2504 | 0.3698 |
+
+Each cell is mean absolute XYZ command error. Lower is better. Each axis uses the standard deviation of that target in the full fitting set, fixed across the five models in the comparison. The feature scaling and weights for each fit come from the selected training windows. We average errors across axes and valid windows within a recording, then give each recording equal weight.
+
+- **Validation returns** covers 218 overlapping windows from just two recording groups, episodes 16 and 35. The return-only fit reduced error by 6.7% against the full fit on these examples.
+- **Train folds** checks sensitivity to which recordings were available. Each of six folds removes one entire recording with a return, including the earlier segment, and refits all five models. The two validation examples never participate. The return-only fit did worse on all six folds, with 22.5% higher mean error.
+- **All validation motion** covers 3,308 valid windows across six recordings. Restricting training to returns increased error by 74.8%. Even the all-grip fit, which lowered return error in both checks, increased full-motion error by 60.6%.
+
+Keep the full recordings available. Only one training return is blue and five are red. More diverse, reviewed returns are needed before drawing a conclusion about generalization. Sarvam's proposed labels select the cases. These motion forecasts cannot establish causal gains from relabelling or a change in robot success.
+
+For custom exports use at least two training recordings with usable returns, at least one validation return and enough variation to fit every subset after each exclusion. Include placements from separate training sources. If a horizon leaves too few windows, shorten the action horizon in **Prepare split**. The study requires a UR5 split. The original motion forecast supports all three datasets.
+
 ## Reproduce in the source edition
 
 Use Node 22.13 or newer and run `npm ci` in the source directory. Install FFmpeg for crop extraction. The portable station includes the saved results, the offline reader and the field converter. Fresh inference requires the source edition.

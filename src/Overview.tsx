@@ -286,7 +286,13 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
   return queue(initial,name,labels).some(item=>item.n===initial.episode)?name:'all'
  })
  // Each episode mounts a fresh player. Consume an explicit camera jump only on arrival.
- const [arrival,arrive]=useState<Pin>()
+ const [arrival,arrive]=useState<Pin|undefined>(()=>{
+  const params=new URLSearchParams(location.search),number=params.get('grip')
+  if(!labels||!pack||!field?.key||field.files||params.has('forecast')||params.get('episode')!==String(clip?.id)||
+    !number||!/^[1-9]\d*$/.test(number))return
+  const event=batch.labels[data.episode]?.events[Number(number)-1]
+  if(event)return {frame:event.frame,camera:cameraRoles(pack).wrist}
+ })
  useEffect(()=>{if(arrival)arrive(undefined)},[arrival])
  const [study,resetStudy]=useState(()=>forecastFor(initial,Number(new URLSearchParams(location.search).get('forecast'))))
  const forecast=labels&&study&&study.key===field?.key&&study.episode===clip?.id?study:undefined

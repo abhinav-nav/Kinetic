@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {ArrowUpRight,ArrowRight,Menu,X,Play,Pause,Download,ArrowDown} from 'lucide-react'
+import {GripStudy} from './GripStudy.tsx'
 import {GripPlayer} from './GripPlayer.tsx'
 import {Forecast} from './Forecast.tsx'
 import {Brand} from './Brand.tsx'
@@ -147,6 +148,7 @@ function Sarvam(){
     {stack.map(([name,role])=><div key={name}><h3>{name}</h3><p>{role}</p></div>)}
    </div>
   </div>
+  <a className="text-link" href="#grip-study">Compare training selections <ArrowDown/></a>
   <p className="limitations sv-speech">Recording a new task? <a href="/?station=capture">Capture</a> also supports Saaras v4 for speech, Mayura for translation and Bulbul v4 Flash for spoken feedback. The recorded datasets above were processed without speech.</p>
  </section>
 }
@@ -239,6 +241,7 @@ export default function Home(){
     </section>
     <Benchmarks/>
     <Forecast/>
+    <GripStudy/>
     <section className="home-end"><h2>Make the call.</h2><p>Review 153 physical robot episodes. No account, camera or API key needed.</p>
      <a className="launch" href="/?station&set=so101">Open SO-101 <ArrowRight/></a>
     </section>

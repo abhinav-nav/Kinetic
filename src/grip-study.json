@@ -1,0 +1,2856 @@
+{
+  "version": "kinetic.grip-study.v1",
+  "repo": "EvntCN/ur5-pickplace-2obj",
+  "revision": "cf97f1fe4c89049a58195ff6ef3c95fbaf079f39",
+  "run": "63e06c9333219d8c7774f1b4995c45fd4cfdfa486df8edb1b77043c4b99b7fe1",
+  "sha256": {
+    "manifest.json": "725aea14e6c53f4b8a8a62dc4421195ab5a1721c86ad58c27b190fedf543733d",
+    "train.csv": "c94f0d2e18f2ba0674d0ffd2ff7357e550cc5aed8da39dc81e9faa51e6167920",
+    "validation.csv": "32022b79fc298b91baf1801711ae14e70c3f637d6f0d8294702f561ee51f0a16",
+    "training/grips.jsonl": "508c48d80ef136c353f588bfa4b3893c5c043841668e52bc8169b9d3aeb02573",
+    "training/annotations.jsonl": "e132cacfa267a9297d8304782a8172bf815e201e3c47c4ded27d90899766f97d"
+  },
+  "draft": true,
+  "fps": 30,
+  "history": 2,
+  "horizon": 16,
+  "states": [
+    "robot_x",
+    "robot_y",
+    "robot_z",
+    "q1",
+    "q2",
+    "q3",
+    "q4",
+    "q5",
+    "q6",
+    "gripper"
+  ],
+  "actions": [
+    "target_x",
+    "target_y",
+    "target_z"
+  ],
+  "alpha": 0.01,
+  "method": "Fit the same ridge estimator to five training selections. Use states through t and the previous command to predict XYZ at t + step. A grip requires both endpoints in that grip.",
+  "error": "Absolute error divided by the full fitting set target standard deviation for each axis. Average over axes and windows per recording, then equally over recordings. Lower is better.",
+  "folds": "For each return recording in train, exclude its entire group and refit all five models. Evaluate on its return windows only. No validation recordings participate in these folds.",
+  "limits": "Retrospective slices from proposed labels and command timing. Grouping depends on the supplied source IDs. Overlapping windows are correlated. No policy or hardware assessment.",
+  "returns": [
+    {
+      "episode": 14,
+      "split": "train",
+      "frame": 234,
+      "order": 1,
+      "color": "red",
+      "object": "cylinder",
+      "first": 216,
+      "endExclusive": 312
+    },
+    {
+      "episode": 18,
+      "split": "train",
+      "frame": 267,
+      "order": 1,
+      "color": "blue",
+      "object": "cube",
+      "first": 249,
+      "endExclusive": 337
+    },
+    {
+      "episode": 28,
+      "split": "train",
+      "frame": 149,
+      "order": 0,
+      "color": "red",
+      "object": "cylinder",
+      "first": 131,
+      "endExclusive": 228
+    },
+    {
+      "episode": 33,
+      "split": "train",
+      "frame": 308,
+      "order": 1,
+      "color": "red",
+      "object": "cylinder",
+      "first": 290,
+      "endExclusive": 403
+    },
+    {
+      "episode": 41,
+      "split": "train",
+      "frame": 304,
+      "order": 1,
+      "color": "red",
+      "object": "cylinder",
+      "first": 286,
+      "endExclusive": 409
+    },
+    {
+      "episode": 46,
+      "split": "train",
+      "frame": 96,
+      "order": 0,
+      "color": "red",
+      "object": "cylinder",
+      "first": 78,
+      "endExclusive": 229
+    },
+    {
+      "episode": 16,
+      "split": "validation",
+      "frame": 155,
+      "order": 0,
+      "color": "blue",
+      "object": "cube",
+      "first": 137,
+      "endExclusive": 257
+    },
+    {
+      "episode": 35,
+      "split": "validation",
+      "frame": 158,
+      "order": 0,
+      "color": "red",
+      "object": "cylinder",
+      "first": 140,
+      "endExclusive": 268
+    }
+  ],
+  "scores": [
+    {
+      "step": 1,
+      "scale": [
+        0.0573357,
+        0.1083399,
+        0.0588911
+      ],
+      "heldout": {
+        "full": {
+          "trainWindows": 13073,
+          "trainGroups": 23,
+          "returns": {
+            "windows": 246,
+            "groups": 2,
+            "byRecording": [
+              {
+                "episodes": [
+                  16
+                ],
+                "windows": 119,
+                "mae": 0.0254197
+              },
+              {
+                "episodes": [
+                  35
+                ],
+                "windows": 127,
+                "mae": 0.0248583
+              }
+            ],
+            "mae": 0.025139
+          },
+          "placements": {
+            "windows": 1178,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 239,
+                "mae": 0.0268546
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 208,
+                "mae": 0.0346485
+              },
+              {
+                "episodes": [
+                  15
+                ],
+                "windows": 202,
+                "mae": 0.0254929
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 117,
+                "mae": 0.0234405
+              },
+              {
+                "episodes": [
+                  34
+                ],
+                "windows": 216,
+                "mae": 0.0229201
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 196,
+                "mae": 0.0234727
+              }
+            ],
+            "mae": 0.0261382
+          },
+          "full": {
+            "windows": 3420,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 583,
+                "mae": 0.0332088
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 472,
+                "mae": 0.0335743
+              },
+              {
+                "episodes": [
+                  15,
+                  16
+                ],
+                "windows": 741,
+                "mae": 0.0248834
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 328,
+                "mae": 0.0211624
+              },
+              {
+                "episodes": [
+                  34,
+                  35
+                ],
+                "windows": 811,
+                "mae": 0.0248348
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 485,
+                "mae": 0.0225839
+              }
+            ],
+            "mae": 0.026708
+          }
+        },
+        "grip": {
+          "trainWindows": 5841,
+          "trainGroups": 23,
+          "returns": {
+            "windows": 246,
+            "groups": 2,
+            "byRecording": [
+              {
+                "episodes": [
+                  16
+                ],
+                "windows": 119,
+                "mae": 0.0247874
+              },
+              {
+                "episodes": [
+                  35
+                ],
+                "windows": 127,
+                "mae": 0.024353
+              }
+            ],
+            "mae": 0.0245702
+          },
+          "placements": {
+            "windows": 1178,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 239,
+                "mae": 0.0263516
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 208,
+                "mae": 0.0316956
+              },
+              {
+                "episodes": [
+                  15
+                ],
+                "windows": 202,
+                "mae": 0.0263585
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 117,
+                "mae": 0.025888
+              },
+              {
+                "episodes": [
+                  34
+                ],
+                "windows": 216,
+                "mae": 0.0232233
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 196,
+                "mae": 0.0231711
+              }
+            ],
+            "mae": 0.0261147
+          },
+          "full": {
+            "windows": 3420,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 583,
+                "mae": 0.0423387
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 472,
+                "mae": 0.040328
+              },
+              {
+                "episodes": [
+                  15,
+                  16
+                ],
+                "windows": 741,
+                "mae": 0.0333131
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 328,
+                "mae": 0.0355106
+              },
+              {
+                "episodes": [
+                  34,
+                  35
+                ],
+                "windows": 811,
+                "mae": 0.0326421
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 485,
+                "mae": 0.0292753
+              }
+            ],
+            "mae": 0.035568
+          }
+        },
+        "whole_recovery": {
+          "trainWindows": 2358,
+          "trainGroups": 6,
+          "returns": {
+            "windows": 246,
+            "groups": 2,
+            "byRecording": [
+              {
+                "episodes": [
+                  16
+                ],
+                "windows": 119,
+                "mae": 0.0253439
+              },
+              {
+                "episodes": [
+                  35
+                ],
+                "windows": 127,
+                "mae": 0.0228643
+              }
+            ],
+            "mae": 0.0241041
+          },
+          "placements": {
+            "windows": 1178,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 239,
+                "mae": 0.0276989
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 208,
+                "mae": 0.0372085
+              },
+              {
+                "episodes": [
+                  15
+                ],
+                "windows": 202,
+                "mae": 0.0253067
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 117,
+                "mae": 0.0247211
+              },
+              {
+                "episodes": [
+                  34
+                ],
+                "windows": 216,
+                "mae": 0.023624
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 196,
+                "mae": 0.0238599
+              }
+            ],
+            "mae": 0.0270699
+          },
+          "full": {
+            "windows": 3420,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 583,
+                "mae": 0.0343607
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 472,
+                "mae": 0.0361097
+              },
+              {
+                "episodes": [
+                  15,
+                  16
+                ],
+                "windows": 741,
+                "mae": 0.0252935
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 328,
+                "mae": 0.0234213
+              },
+              {
+                "episodes": [
+                  34,
+                  35
+                ],
+                "windows": 811,
+                "mae": 0.0250793
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 485,
+                "mae": 0.0239199
+              }
+            ],
+            "mae": 0.0280307
+          }
+        },
+        "place": {
+          "trainWindows": 5179,
+          "trainGroups": 23,
+          "returns": {
+            "windows": 246,
+            "groups": 2,
+            "byRecording": [
+              {
+                "episodes": [
+                  16
+                ],
+                "windows": 119,
+                "mae": 0.0254726
+              },
+              {
+                "episodes": [
+                  35
+                ],
+                "windows": 127,
+                "mae": 0.0252814
+              }
+            ],
+            "mae": 0.025377
+          },
+          "placements": {
+            "windows": 1178,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 239,
+                "mae": 0.026328
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 208,
+                "mae": 0.0317578
+              },
+              {
+                "episodes": [
+                  15
+                ],
+                "windows": 202,
+                "mae": 0.0268457
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 117,
+                "mae": 0.0258147
+              },
+              {
+                "episodes": [
+                  34
+                ],
+                "windows": 216,
+                "mae": 0.0234002
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 196,
+                "mae": 0.0230945
+              }
+            ],
+            "mae": 0.0262068
+          },
+          "full": {
+            "windows": 3420,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 583,
+                "mae": 0.0432805
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 472,
+                "mae": 0.0413136
+              },
+              {
+                "episodes": [
+                  15,
+                  16
+                ],
+                "windows": 741,
+                "mae": 0.0340641
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 328,
+                "mae": 0.03628
+              },
+              {
+                "episodes": [
+                  34,
+                  35
+                ],
+                "windows": 811,
+                "mae": 0.0336344
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 485,
+                "mae": 0.0297608
+              }
+            ],
+            "mae": 0.0363889
+          }
+        },
+        "return_grip": {
+          "trainWindows": 662,
+          "trainGroups": 6,
+          "returns": {
+            "windows": 246,
+            "groups": 2,
+            "byRecording": [
+              {
+                "episodes": [
+                  16
+                ],
+                "windows": 119,
+                "mae": 0.023716
+              },
+              {
+                "episodes": [
+                  35
+                ],
+                "windows": 127,
+                "mae": 0.0213455
+              }
+            ],
+            "mae": 0.0225307
+          },
+          "placements": {
+            "windows": 1178,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 239,
+                "mae": 0.029651
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 208,
+                "mae": 0.0348284
+              },
+              {
+                "episodes": [
+                  15
+                ],
+                "windows": 202,
+                "mae": 0.026491
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 117,
+                "mae": 0.0306935
+              },
+              {
+                "episodes": [
+                  34
+                ],
+                "windows": 216,
+                "mae": 0.0252778
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 196,
+                "mae": 0.0270075
+              }
+            ],
+            "mae": 0.0289915
+          },
+          "full": {
+            "windows": 3420,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 583,
+                "mae": 0.04608
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 472,
+                "mae": 0.0422235
+              },
+              {
+                "episodes": [
+                  15,
+                  16
+                ],
+                "windows": 741,
+                "mae": 0.0348197
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 328,
+                "mae": 0.038898
+              },
+              {
+                "episodes": [
+                  34,
+                  35
+                ],
+                "windows": 811,
+                "mae": 0.0336526
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 485,
+                "mae": 0.0336561
+              }
+            ],
+            "mae": 0.0382216
+          }
+        }
+      },
+      "folds": [
+        {
+          "excludedEpisodes": [
+            13,
+            14
+          ],
+          "returnEpisodes": [
+            14
+          ],
+          "windows": 95,
+          "models": {
+            "full": {
+              "trainWindows": 12466,
+              "trainGroups": 22,
+              "mae": 0.0312552
+            },
+            "grip": {
+              "trainWindows": 5548,
+              "trainGroups": 22,
+              "mae": 0.0289821
+            },
+            "whole_recovery": {
+              "trainWindows": 2021,
+              "trainGroups": 5,
+              "mae": 0.0348852
+            },
+            "place": {
+              "trainWindows": 4981,
+              "trainGroups": 22,
+              "mae": 0.0293828
+            },
+            "return_grip": {
+              "trainWindows": 567,
+              "trainGroups": 5,
+              "mae": 0.0354553
+            }
+          },
+          "scale": [
+            0.0579647,
+            0.1089727,
+            0.0593506
+          ]
+        },
+        {
+          "excludedEpisodes": [
+            17,
+            18
+          ],
+          "returnEpisodes": [
+            18
+          ],
+          "windows": 87,
+          "models": {
+            "full": {
+              "trainWindows": 12327,
+              "trainGroups": 22,
+              "mae": 0.0204988
+            },
+            "grip": {
+              "trainWindows": 5525,
+              "trainGroups": 22,
+              "mae": 0.0217541
+            },
+            "whole_recovery": {
+              "trainWindows": 1970,
+              "trainGroups": 5,
+              "mae": 0.0220099
+            },
+            "place": {
+              "trainWindows": 4950,
+              "trainGroups": 22,
+              "mae": 0.0216538
+            },
+            "return_grip": {
+              "trainWindows": 575,
+              "trainGroups": 5,
+              "mae": 0.0381868
+            }
+          },
+          "scale": [
+            0.0582622,
+            0.1083018,
+            0.0591528
+          ]
+        },
+        {
+          "excludedEpisodes": [
+            27,
+            28
+          ],
+          "returnEpisodes": [
+            28
+          ],
+          "windows": 96,
+          "models": {
+            "full": {
+              "trainWindows": 12345,
+              "trainGroups": 22,
+              "mae": 0.0258042
+            },
+            "grip": {
+              "trainWindows": 5546,
+              "trainGroups": 22,
+              "mae": 0.0254506
+            },
+            "whole_recovery": {
+              "trainWindows": 1897,
+              "trainGroups": 5,
+              "mae": 0.025515
+            },
+            "place": {
+              "trainWindows": 4980,
+              "trainGroups": 22,
+              "mae": 0.0255481
+            },
+            "return_grip": {
+              "trainWindows": 566,
+              "trainGroups": 5,
+              "mae": 0.0295598
+            }
+          },
+          "scale": [
+            0.0578382,
+            0.1094146,
+            0.0590306
+          ]
+        },
+        {
+          "excludedEpisodes": [
+            32,
+            33
+          ],
+          "returnEpisodes": [
+            33
+          ],
+          "windows": 112,
+          "models": {
+            "full": {
+              "trainWindows": 12284,
+              "trainGroups": 22,
+              "mae": 0.0234295
+            },
+            "grip": {
+              "trainWindows": 5495,
+              "trainGroups": 22,
+              "mae": 0.021582
+            },
+            "whole_recovery": {
+              "trainWindows": 1915,
+              "trainGroups": 5,
+              "mae": 0.0227883
+            },
+            "place": {
+              "trainWindows": 4945,
+              "trainGroups": 22,
+              "mae": 0.0216771
+            },
+            "return_grip": {
+              "trainWindows": 550,
+              "trainGroups": 5,
+              "mae": 0.0326009
+            }
+          },
+          "scale": [
+            0.0584954,
+            0.1078983,
+            0.0588665
+          ]
+        },
+        {
+          "excludedEpisodes": [
+            40,
+            41
+          ],
+          "returnEpisodes": [
+            41
+          ],
+          "windows": 122,
+          "models": {
+            "full": {
+              "trainWindows": 12300,
+              "trainGroups": 22,
+              "mae": 0.0223096
+            },
+            "grip": {
+              "trainWindows": 5498,
+              "trainGroups": 22,
+              "mae": 0.022098
+            },
+            "whole_recovery": {
+              "trainWindows": 1905,
+              "trainGroups": 5,
+              "mae": 0.0230755
+            },
+            "place": {
+              "trainWindows": 4958,
+              "trainGroups": 22,
+              "mae": 0.0219481
+            },
+            "return_grip": {
+              "trainWindows": 540,
+              "trainGroups": 5,
+              "mae": 0.024595
+            }
+          },
+          "scale": [
+            0.0580731,
+            0.1095412,
+            0.0593778
+          ]
+        },
+        {
+          "excludedEpisodes": [
+            45,
+            46
+          ],
+          "returnEpisodes": [
+            46
+          ],
+          "windows": 150,
+          "models": {
+            "full": {
+              "trainWindows": 12251,
+              "trainGroups": 22,
+              "mae": 0.0283142
+            },
+            "grip": {
+              "trainWindows": 5447,
+              "trainGroups": 22,
+              "mae": 0.0267484
+            },
+            "whole_recovery": {
+              "trainWindows": 2082,
+              "trainGroups": 5,
+              "mae": 0.0361801
+            },
+            "place": {
+              "trainWindows": 4935,
+              "trainGroups": 22,
+              "mae": 0.0269789
+            },
+            "return_grip": {
+              "trainWindows": 512,
+              "trainGroups": 5,
+              "mae": 0.0328282
+            }
+          },
+          "scale": [
+            0.0569093,
+            0.1064433,
+            0.0591109
+          ]
+        }
+      ],
+      "sensitivity": {
+        "full": {
+          "mae": 0.0252686,
+          "improved": 0
+        },
+        "grip": {
+          "mae": 0.0244359,
+          "improved": 5
+        },
+        "whole_recovery": {
+          "mae": 0.027409,
+          "improved": 2
+        },
+        "place": {
+          "mae": 0.0245315,
+          "improved": 5
+        },
+        "return_grip": {
+          "mae": 0.0322043,
+          "improved": 0
+        }
+      }
+    },
+    {
+      "step": 8,
+      "scale": [
+        0.0577362,
+        0.1090304,
+        0.0567877
+      ],
+      "heldout": {
+        "full": {
+          "trainWindows": 12849,
+          "trainGroups": 23,
+          "returns": {
+            "windows": 232,
+            "groups": 2,
+            "byRecording": [
+              {
+                "episodes": [
+                  16
+                ],
+                "windows": 112,
+                "mae": 0.1370768
+              },
+              {
+                "episodes": [
+                  35
+                ],
+                "windows": 120,
+                "mae": 0.1289994
+              }
+            ],
+            "mae": 0.1330381
+          },
+          "placements": {
+            "windows": 1101,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 225,
+                "mae": 0.1278083
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 194,
+                "mae": 0.1582577
+              },
+              {
+                "episodes": [
+                  15
+                ],
+                "windows": 188,
+                "mae": 0.1204818
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 110,
+                "mae": 0.1181384
+              },
+              {
+                "episodes": [
+                  34
+                ],
+                "windows": 202,
+                "mae": 0.115468
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 182,
+                "mae": 0.1164215
+              }
+            ],
+            "mae": 0.126096
+          },
+          "full": {
+            "windows": 3364,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 576,
+                "mae": 0.135773
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 465,
+                "mae": 0.1454811
+              },
+              {
+                "episodes": [
+                  15,
+                  16
+                ],
+                "windows": 727,
+                "mae": 0.1273648
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 321,
+                "mae": 0.1010996
+              },
+              {
+                "episodes": [
+                  34,
+                  35
+                ],
+                "windows": 797,
+                "mae": 0.1159429
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 478,
+                "mae": 0.1098841
+              }
+            ],
+            "mae": 0.1225909
+          }
+        },
+        "grip": {
+          "trainWindows": 5484,
+          "trainGroups": 23,
+          "returns": {
+            "windows": 232,
+            "groups": 2,
+            "byRecording": [
+              {
+                "episodes": [
+                  16
+                ],
+                "windows": 112,
+                "mae": 0.1245843
+              },
+              {
+                "episodes": [
+                  35
+                ],
+                "windows": 120,
+                "mae": 0.1226765
+              }
+            ],
+            "mae": 0.1236304
+          },
+          "placements": {
+            "windows": 1101,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 225,
+                "mae": 0.1151707
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 194,
+                "mae": 0.1442
+              },
+              {
+                "episodes": [
+                  15
+                ],
+                "windows": 188,
+                "mae": 0.1187416
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 110,
+                "mae": 0.1255305
+              },
+              {
+                "episodes": [
+                  34
+                ],
+                "windows": 202,
+                "mae": 0.115858
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 182,
+                "mae": 0.1146291
+              }
+            ],
+            "mae": 0.122355
+          },
+          "full": {
+            "windows": 3364,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 576,
+                "mae": 0.2016351
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 465,
+                "mae": 0.1984774
+              },
+              {
+                "episodes": [
+                  15,
+                  16
+                ],
+                "windows": 727,
+                "mae": 0.1884976
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 321,
+                "mae": 0.2069641
+              },
+              {
+                "episodes": [
+                  34,
+                  35
+                ],
+                "windows": 797,
+                "mae": 0.1700418
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 478,
+                "mae": 0.1683634
+              }
+            ],
+            "mae": 0.1889966
+          }
+        },
+        "whole_recovery": {
+          "trainWindows": 2316,
+          "trainGroups": 6,
+          "returns": {
+            "windows": 232,
+            "groups": 2,
+            "byRecording": [
+              {
+                "episodes": [
+                  16
+                ],
+                "windows": 112,
+                "mae": 0.1384176
+              },
+              {
+                "episodes": [
+                  35
+                ],
+                "windows": 120,
+                "mae": 0.1164979
+              }
+            ],
+            "mae": 0.1274578
+          },
+          "placements": {
+            "windows": 1101,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 225,
+                "mae": 0.1307876
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 194,
+                "mae": 0.1725518
+              },
+              {
+                "episodes": [
+                  15
+                ],
+                "windows": 188,
+                "mae": 0.1205271
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 110,
+                "mae": 0.1243747
+              },
+              {
+                "episodes": [
+                  34
+                ],
+                "windows": 202,
+                "mae": 0.1171726
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 182,
+                "mae": 0.1220871
+              }
+            ],
+            "mae": 0.1312501
+          },
+          "full": {
+            "windows": 3364,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 576,
+                "mae": 0.1428049
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 465,
+                "mae": 0.1614597
+              },
+              {
+                "episodes": [
+                  15,
+                  16
+                ],
+                "windows": 727,
+                "mae": 0.1322167
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 321,
+                "mae": 0.1128114
+              },
+              {
+                "episodes": [
+                  34,
+                  35
+                ],
+                "windows": 797,
+                "mae": 0.1176597
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 478,
+                "mae": 0.1225996
+              }
+            ],
+            "mae": 0.131592
+          }
+        },
+        "place": {
+          "trainWindows": 4864,
+          "trainGroups": 23,
+          "returns": {
+            "windows": 232,
+            "groups": 2,
+            "byRecording": [
+              {
+                "episodes": [
+                  16
+                ],
+                "windows": 112,
+                "mae": 0.1277551
+              },
+              {
+                "episodes": [
+                  35
+                ],
+                "windows": 120,
+                "mae": 0.1281733
+              }
+            ],
+            "mae": 0.1279642
+          },
+          "placements": {
+            "windows": 1101,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 225,
+                "mae": 0.114811
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 194,
+                "mae": 0.1447996
+              },
+              {
+                "episodes": [
+                  15
+                ],
+                "windows": 188,
+                "mae": 0.1205714
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 110,
+                "mae": 0.12482
+              },
+              {
+                "episodes": [
+                  34
+                ],
+                "windows": 202,
+                "mae": 0.1168905
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 182,
+                "mae": 0.1136865
+              }
+            ],
+            "mae": 0.1225965
+          },
+          "full": {
+            "windows": 3364,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 576,
+                "mae": 0.2079579
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 465,
+                "mae": 0.2043439
+              },
+              {
+                "episodes": [
+                  15,
+                  16
+                ],
+                "windows": 727,
+                "mae": 0.1924533
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 321,
+                "mae": 0.2110615
+              },
+              {
+                "episodes": [
+                  34,
+                  35
+                ],
+                "windows": 797,
+                "mae": 0.1757992
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 478,
+                "mae": 0.170364
+              }
+            ],
+            "mae": 0.1936633
+          }
+        },
+        "return_grip": {
+          "trainWindows": 620,
+          "trainGroups": 6,
+          "returns": {
+            "windows": 232,
+            "groups": 2,
+            "byRecording": [
+              {
+                "episodes": [
+                  16
+                ],
+                "windows": 112,
+                "mae": 0.1320523
+              },
+              {
+                "episodes": [
+                  35
+                ],
+                "windows": 120,
+                "mae": 0.1035595
+              }
+            ],
+            "mae": 0.1178059
+          },
+          "placements": {
+            "windows": 1101,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 225,
+                "mae": 0.1340444
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 194,
+                "mae": 0.155736
+              },
+              {
+                "episodes": [
+                  15
+                ],
+                "windows": 188,
+                "mae": 0.1264796
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 110,
+                "mae": 0.1558101
+              },
+              {
+                "episodes": [
+                  34
+                ],
+                "windows": 202,
+                "mae": 0.1219847
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 182,
+                "mae": 0.1427045
+              }
+            ],
+            "mae": 0.1394599
+          },
+          "full": {
+            "windows": 3364,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 576,
+                "mae": 0.2255863
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 465,
+                "mae": 0.2071547
+              },
+              {
+                "episodes": [
+                  15,
+                  16
+                ],
+                "windows": 727,
+                "mae": 0.2040129
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 321,
+                "mae": 0.2235715
+              },
+              {
+                "episodes": [
+                  34,
+                  35
+                ],
+                "windows": 797,
+                "mae": 0.180597
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 478,
+                "mae": 0.2059321
+              }
+            ],
+            "mae": 0.2078091
+          }
+        }
+      },
+      "folds": [
+        {
+          "excludedEpisodes": [
+            13,
+            14
+          ],
+          "returnEpisodes": [
+            14
+          ],
+          "windows": 88,
+          "models": {
+            "full": {
+              "trainWindows": 12256,
+              "trainGroups": 22,
+              "mae": 0.1480929
+            },
+            "grip": {
+              "trainWindows": 5212,
+              "trainGroups": 22,
+              "mae": 0.1374782
+            },
+            "whole_recovery": {
+              "trainWindows": 1986,
+              "trainGroups": 5,
+              "mae": 0.1795569
+            },
+            "place": {
+              "trainWindows": 4680,
+              "trainGroups": 22,
+              "mae": 0.1394488
+            },
+            "return_grip": {
+              "trainWindows": 532,
+              "trainGroups": 5,
+              "mae": 0.183012
+            }
+          },
+          "scale": [
+            0.0583605,
+            0.1096572,
+            0.0572032
+          ]
+        },
+        {
+          "excludedEpisodes": [
+            17,
+            18
+          ],
+          "returnEpisodes": [
+            18
+          ],
+          "windows": 80,
+          "models": {
+            "full": {
+              "trainWindows": 12117,
+              "trainGroups": 22,
+              "mae": 0.103526
+            },
+            "grip": {
+              "trainWindows": 5189,
+              "trainGroups": 22,
+              "mae": 0.1002736
+            },
+            "whole_recovery": {
+              "trainWindows": 1935,
+              "trainGroups": 5,
+              "mae": 0.1124621
+            },
+            "place": {
+              "trainWindows": 4649,
+              "trainGroups": 22,
+              "mae": 0.0991245
+            },
+            "return_grip": {
+              "trainWindows": 540,
+              "trainGroups": 5,
+              "mae": 0.1553846
+            }
+          },
+          "scale": [
+            0.0586715,
+            0.1089788,
+            0.057038
+          ]
+        },
+        {
+          "excludedEpisodes": [
+            27,
+            28
+          ],
+          "returnEpisodes": [
+            28
+          ],
+          "windows": 89,
+          "models": {
+            "full": {
+              "trainWindows": 12135,
+              "trainGroups": 22,
+              "mae": 0.1238176
+            },
+            "grip": {
+              "trainWindows": 5210,
+              "trainGroups": 22,
+              "mae": 0.1076322
+            },
+            "whole_recovery": {
+              "trainWindows": 1862,
+              "trainGroups": 5,
+              "mae": 0.1180073
+            },
+            "place": {
+              "trainWindows": 4679,
+              "trainGroups": 22,
+              "mae": 0.1079566
+            },
+            "return_grip": {
+              "trainWindows": 531,
+              "trainGroups": 5,
+              "mae": 0.1452437
+            }
+          },
+          "scale": [
+            0.0582392,
+            0.1101468,
+            0.0569022
+          ]
+        },
+        {
+          "excludedEpisodes": [
+            32,
+            33
+          ],
+          "returnEpisodes": [
+            33
+          ],
+          "windows": 105,
+          "models": {
+            "full": {
+              "trainWindows": 12074,
+              "trainGroups": 22,
+              "mae": 0.1064012
+            },
+            "grip": {
+              "trainWindows": 5159,
+              "trainGroups": 22,
+              "mae": 0.0938322
+            },
+            "whole_recovery": {
+              "trainWindows": 1880,
+              "trainGroups": 5,
+              "mae": 0.1013032
+            },
+            "place": {
+              "trainWindows": 4644,
+              "trainGroups": 22,
+              "mae": 0.094932
+            },
+            "return_grip": {
+              "trainWindows": 515,
+              "trainGroups": 5,
+              "mae": 0.1409434
+            }
+          },
+          "scale": [
+            0.0589035,
+            0.1085693,
+            0.0566926
+          ]
+        },
+        {
+          "excludedEpisodes": [
+            40,
+            41
+          ],
+          "returnEpisodes": [
+            41
+          ],
+          "windows": 115,
+          "models": {
+            "full": {
+              "trainWindows": 12090,
+              "trainGroups": 22,
+              "mae": 0.1040784
+            },
+            "grip": {
+              "trainWindows": 5162,
+              "trainGroups": 22,
+              "mae": 0.1016693
+            },
+            "whole_recovery": {
+              "trainWindows": 1870,
+              "trainGroups": 5,
+              "mae": 0.1094228
+            },
+            "place": {
+              "trainWindows": 4657,
+              "trainGroups": 22,
+              "mae": 0.1008059
+            },
+            "return_grip": {
+              "trainWindows": 505,
+              "trainGroups": 5,
+              "mae": 0.1165582
+            }
+          },
+          "scale": [
+            0.0585051,
+            0.1102305,
+            0.0572552
+          ]
+        },
+        {
+          "excludedEpisodes": [
+            45,
+            46
+          ],
+          "returnEpisodes": [
+            46
+          ],
+          "windows": 143,
+          "models": {
+            "full": {
+              "trainWindows": 12041,
+              "trainGroups": 22,
+              "mae": 0.1427347
+            },
+            "grip": {
+              "trainWindows": 5111,
+              "trainGroups": 22,
+              "mae": 0.1283498
+            },
+            "whole_recovery": {
+              "trainWindows": 2047,
+              "trainGroups": 5,
+              "mae": 0.1845095
+            },
+            "place": {
+              "trainWindows": 4634,
+              "trainGroups": 22,
+              "mae": 0.1303158
+            },
+            "return_grip": {
+              "trainWindows": 477,
+              "trainGroups": 5,
+              "mae": 0.1625109
+            }
+          },
+          "scale": [
+            0.057313,
+            0.1071065,
+            0.0569792
+          ]
+        }
+      ],
+      "sensitivity": {
+        "full": {
+          "mae": 0.1214418,
+          "improved": 0
+        },
+        "grip": {
+          "mae": 0.1115392,
+          "improved": 6
+        },
+        "whole_recovery": {
+          "mae": 0.1342103,
+          "improved": 2
+        },
+        "place": {
+          "mae": 0.1120973,
+          "improved": 6
+        },
+        "return_grip": {
+          "mae": 0.1506088,
+          "improved": 0
+        }
+      }
+    },
+    {
+      "step": 15,
+      "scale": [
+        0.058036,
+        0.1096685,
+        0.0549916
+      ],
+      "heldout": {
+        "full": {
+          "trainWindows": 12625,
+          "trainGroups": 23,
+          "returns": {
+            "windows": 218,
+            "groups": 2,
+            "byRecording": [
+              {
+                "episodes": [
+                  16
+                ],
+                "windows": 105,
+                "mae": 0.2540685
+              },
+              {
+                "episodes": [
+                  35
+                ],
+                "windows": 113,
+                "mae": 0.2166433
+              }
+            ],
+            "mae": 0.2353559
+          },
+          "placements": {
+            "windows": 1024,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 211,
+                "mae": 0.2262767
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 180,
+                "mae": 0.2711895
+              },
+              {
+                "episodes": [
+                  15
+                ],
+                "windows": 174,
+                "mae": 0.210894
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 103,
+                "mae": 0.2122293
+              },
+              {
+                "episodes": [
+                  34
+                ],
+                "windows": 188,
+                "mae": 0.198683
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 168,
+                "mae": 0.1962308
+              }
+            ],
+            "mae": 0.2192505
+          },
+          "full": {
+            "windows": 3308,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 569,
+                "mae": 0.2225261
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 458,
+                "mae": 0.2408189
+              },
+              {
+                "episodes": [
+                  15,
+                  16
+                ],
+                "windows": 713,
+                "mae": 0.2260352
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 314,
+                "mae": 0.1791619
+              },
+              {
+                "episodes": [
+                  34,
+                  35
+                ],
+                "windows": 783,
+                "mae": 0.1967876
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 471,
+                "mae": 0.2041751
+              }
+            ],
+            "mae": 0.2115841
+          }
+        },
+        "grip": {
+          "trainWindows": 5127,
+          "trainGroups": 23,
+          "returns": {
+            "windows": 218,
+            "groups": 2,
+            "byRecording": [
+              {
+                "episodes": [
+                  16
+                ],
+                "windows": 105,
+                "mae": 0.2309416
+              },
+              {
+                "episodes": [
+                  35
+                ],
+                "windows": 113,
+                "mae": 0.2205238
+              }
+            ],
+            "mae": 0.2257327
+          },
+          "placements": {
+            "windows": 1024,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 211,
+                "mae": 0.1918753
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 180,
+                "mae": 0.232664
+              },
+              {
+                "episodes": [
+                  15
+                ],
+                "windows": 174,
+                "mae": 0.1922873
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 103,
+                "mae": 0.2193909
+              },
+              {
+                "episodes": [
+                  34
+                ],
+                "windows": 188,
+                "mae": 0.2002557
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 168,
+                "mae": 0.1949123
+              }
+            ],
+            "mae": 0.2052309
+          },
+          "full": {
+            "windows": 3308,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 569,
+                "mae": 0.3498758
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 458,
+                "mae": 0.3428521
+              },
+              {
+                "episodes": [
+                  15,
+                  16
+                ],
+                "windows": 713,
+                "mae": 0.3453547
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 314,
+                "mae": 0.3818886
+              },
+              {
+                "episodes": [
+                  34,
+                  35
+                ],
+                "windows": 783,
+                "mae": 0.3053599
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 471,
+                "mae": 0.3138415
+              }
+            ],
+            "mae": 0.3398621
+          }
+        },
+        "whole_recovery": {
+          "trainWindows": 2274,
+          "trainGroups": 6,
+          "returns": {
+            "windows": 218,
+            "groups": 2,
+            "byRecording": [
+              {
+                "episodes": [
+                  16
+                ],
+                "windows": 105,
+                "mae": 0.2650501
+              },
+              {
+                "episodes": [
+                  35
+                ],
+                "windows": 113,
+                "mae": 0.2075232
+              }
+            ],
+            "mae": 0.2362867
+          },
+          "placements": {
+            "windows": 1024,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 211,
+                "mae": 0.2298945
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 180,
+                "mae": 0.3047175
+              },
+              {
+                "episodes": [
+                  15
+                ],
+                "windows": 174,
+                "mae": 0.2105861
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 103,
+                "mae": 0.2159336
+              },
+              {
+                "episodes": [
+                  34
+                ],
+                "windows": 188,
+                "mae": 0.2048521
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 168,
+                "mae": 0.2163003
+              }
+            ],
+            "mae": 0.2303807
+          },
+          "full": {
+            "windows": 3308,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 569,
+                "mae": 0.2402384
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 458,
+                "mae": 0.2785466
+              },
+              {
+                "episodes": [
+                  15,
+                  16
+                ],
+                "windows": 713,
+                "mae": 0.2403004
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 314,
+                "mae": 0.2021925
+              },
+              {
+                "episodes": [
+                  34,
+                  35
+                ],
+                "windows": 783,
+                "mae": 0.2103246
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 471,
+                "mae": 0.2391406
+              }
+            ],
+            "mae": 0.2351238
+          }
+        },
+        "place": {
+          "trainWindows": 4549,
+          "trainGroups": 23,
+          "returns": {
+            "windows": 218,
+            "groups": 2,
+            "byRecording": [
+              {
+                "episodes": [
+                  16
+                ],
+                "windows": 105,
+                "mae": 0.2342671
+              },
+              {
+                "episodes": [
+                  35
+                ],
+                "windows": 113,
+                "mae": 0.2323527
+              }
+            ],
+            "mae": 0.2333099
+          },
+          "placements": {
+            "windows": 1024,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 211,
+                "mae": 0.1929909
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 180,
+                "mae": 0.2331661
+              },
+              {
+                "episodes": [
+                  15
+                ],
+                "windows": 174,
+                "mae": 0.1948641
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 103,
+                "mae": 0.2162798
+              },
+              {
+                "episodes": [
+                  34
+                ],
+                "windows": 188,
+                "mae": 0.2021002
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 168,
+                "mae": 0.1939012
+              }
+            ],
+            "mae": 0.2055504
+          },
+          "full": {
+            "windows": 3308,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 569,
+                "mae": 0.3632424
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 458,
+                "mae": 0.3527091
+              },
+              {
+                "episodes": [
+                  15,
+                  16
+                ],
+                "windows": 713,
+                "mae": 0.3543901
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 314,
+                "mae": 0.3899369
+              },
+              {
+                "episodes": [
+                  34,
+                  35
+                ],
+                "windows": 783,
+                "mae": 0.3164192
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 471,
+                "mae": 0.3182601
+              }
+            ],
+            "mae": 0.3491596
+          }
+        },
+        "return_grip": {
+          "trainWindows": 578,
+          "trainGroups": 6,
+          "returns": {
+            "windows": 218,
+            "groups": 2,
+            "byRecording": [
+              {
+                "episodes": [
+                  16
+                ],
+                "windows": 105,
+                "mae": 0.2522126
+              },
+              {
+                "episodes": [
+                  35
+                ],
+                "windows": 113,
+                "mae": 0.1868096
+              }
+            ],
+            "mae": 0.2195111
+          },
+          "placements": {
+            "windows": 1024,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 211,
+                "mae": 0.2280629
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 180,
+                "mae": 0.2507002
+              },
+              {
+                "episodes": [
+                  15
+                ],
+                "windows": 174,
+                "mae": 0.2071363
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 103,
+                "mae": 0.2640703
+              },
+              {
+                "episodes": [
+                  34
+                ],
+                "windows": 188,
+                "mae": 0.2034858
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 168,
+                "mae": 0.2537604
+              }
+            ],
+            "mae": 0.234536
+          },
+          "full": {
+            "windows": 3308,
+            "groups": 6,
+            "byRecording": [
+              {
+                "episodes": [
+                  4
+                ],
+                "windows": 569,
+                "mae": 0.3948251
+              },
+              {
+                "episodes": [
+                  9
+                ],
+                "windows": 458,
+                "mae": 0.3497354
+              },
+              {
+                "episodes": [
+                  15,
+                  16
+                ],
+                "windows": 713,
+                "mae": 0.3665758
+              },
+              {
+                "episodes": [
+                  25
+                ],
+                "windows": 314,
+                "mae": 0.3957525
+              },
+              {
+                "episodes": [
+                  34,
+                  35
+                ],
+                "windows": 783,
+                "mae": 0.3192309
+              },
+              {
+                "episodes": [
+                  44
+                ],
+                "windows": 471,
+                "mae": 0.3926182
+              }
+            ],
+            "mae": 0.3697897
+          }
+        }
+      },
+      "folds": [
+        {
+          "excludedEpisodes": [
+            13,
+            14
+          ],
+          "returnEpisodes": [
+            14
+          ],
+          "windows": 81,
+          "models": {
+            "full": {
+              "trainWindows": 12046,
+              "trainGroups": 22,
+              "mae": 0.2484405
+            },
+            "grip": {
+              "trainWindows": 4876,
+              "trainGroups": 22,
+              "mae": 0.2221539
+            },
+            "whole_recovery": {
+              "trainWindows": 1951,
+              "trainGroups": 5,
+              "mae": 0.3258888
+            },
+            "place": {
+              "trainWindows": 4379,
+              "trainGroups": 22,
+              "mae": 0.2246188
+            },
+            "return_grip": {
+              "trainWindows": 497,
+              "trainGroups": 5,
+              "mae": 0.3181218
+            }
+          },
+          "scale": [
+            0.0586514,
+            0.1102863,
+            0.0553625
+          ]
+        },
+        {
+          "excludedEpisodes": [
+            17,
+            18
+          ],
+          "returnEpisodes": [
+            18
+          ],
+          "windows": 73,
+          "models": {
+            "full": {
+              "trainWindows": 11907,
+              "trainGroups": 22,
+              "mae": 0.1970508
+            },
+            "grip": {
+              "trainWindows": 4853,
+              "trainGroups": 22,
+              "mae": 0.173413
+            },
+            "whole_recovery": {
+              "trainWindows": 1900,
+              "trainGroups": 5,
+              "mae": 0.1995451
+            },
+            "place": {
+              "trainWindows": 4348,
+              "trainGroups": 22,
+              "mae": 0.1713001
+            },
+            "return_grip": {
+              "trainWindows": 505,
+              "trainGroups": 5,
+              "mae": 0.2508278
+            }
+          },
+          "scale": [
+            0.0589821,
+            0.1096032,
+            0.0552236
+          ]
+        },
+        {
+          "excludedEpisodes": [
+            27,
+            28
+          ],
+          "returnEpisodes": [
+            28
+          ],
+          "windows": 82,
+          "models": {
+            "full": {
+              "trainWindows": 11925,
+              "trainGroups": 22,
+              "mae": 0.1980886
+            },
+            "grip": {
+              "trainWindows": 4874,
+              "trainGroups": 22,
+              "mae": 0.1689293
+            },
+            "whole_recovery": {
+              "trainWindows": 1827,
+              "trainGroups": 5,
+              "mae": 0.1878264
+            },
+            "place": {
+              "trainWindows": 4378,
+              "trainGroups": 22,
+              "mae": 0.1699827
+            },
+            "return_grip": {
+              "trainWindows": 496,
+              "trainGroups": 5,
+              "mae": 0.2435484
+            }
+          },
+          "scale": [
+            0.0585328,
+            0.11083,
+            0.0550975
+          ]
+        },
+        {
+          "excludedEpisodes": [
+            32,
+            33
+          ],
+          "returnEpisodes": [
+            33
+          ],
+          "windows": 98,
+          "models": {
+            "full": {
+              "trainWindows": 11864,
+              "trainGroups": 22,
+              "mae": 0.1722518
+            },
+            "grip": {
+              "trainWindows": 4823,
+              "trainGroups": 22,
+              "mae": 0.1413026
+            },
+            "whole_recovery": {
+              "trainWindows": 1845,
+              "trainGroups": 5,
+              "mae": 0.1633998
+            },
+            "place": {
+              "trainWindows": 4343,
+              "trainGroups": 22,
+              "mae": 0.1446795
+            },
+            "return_grip": {
+              "trainWindows": 480,
+              "trainGroups": 5,
+              "mae": 0.2163095
+            }
+          },
+          "scale": [
+            0.0592086,
+            0.109181,
+            0.0548485
+          ]
+        },
+        {
+          "excludedEpisodes": [
+            40,
+            41
+          ],
+          "returnEpisodes": [
+            41
+          ],
+          "windows": 108,
+          "models": {
+            "full": {
+              "trainWindows": 11880,
+              "trainGroups": 22,
+              "mae": 0.1693616
+            },
+            "grip": {
+              "trainWindows": 4826,
+              "trainGroups": 22,
+              "mae": 0.1651365
+            },
+            "whole_recovery": {
+              "trainWindows": 1835,
+              "trainGroups": 5,
+              "mae": 0.1843077
+            },
+            "place": {
+              "trainWindows": 4356,
+              "trainGroups": 22,
+              "mae": 0.1652003
+            },
+            "return_grip": {
+              "trainWindows": 470,
+              "trainGroups": 5,
+              "mae": 0.1982295
+            }
+          },
+          "scale": [
+            0.0588392,
+            0.1108648,
+            0.055443
+          ]
+        },
+        {
+          "excludedEpisodes": [
+            45,
+            46
+          ],
+          "returnEpisodes": [
+            46
+          ],
+          "windows": 136,
+          "models": {
+            "full": {
+              "trainWindows": 11831,
+              "trainGroups": 22,
+              "mae": 0.2419934
+            },
+            "grip": {
+              "trainWindows": 4775,
+              "trainGroups": 22,
+              "mae": 0.2175993
+            },
+            "whole_recovery": {
+              "trainWindows": 2012,
+              "trainGroups": 5,
+              "mae": 0.3130242
+            },
+            "place": {
+              "trainWindows": 4333,
+              "trainGroups": 22,
+              "mae": 0.2227272
+            },
+            "return_grip": {
+              "trainWindows": 442,
+              "trainGroups": 5,
+              "mae": 0.2756548
+            }
+          },
+          "scale": [
+            0.0576091,
+            0.1077195,
+            0.055167
+          ]
+        }
+      ],
+      "sensitivity": {
+        "full": {
+          "mae": 0.2045311,
+          "improved": 0
+        },
+        "grip": {
+          "mae": 0.1814224,
+          "improved": 6
+        },
+        "whole_recovery": {
+          "mae": 0.2289987,
+          "improved": 2
+        },
+        "place": {
+          "mae": 0.1830848,
+          "improved": 6
+        },
+        "return_grip": {
+          "mae": 0.2504486,
+          "improved": 0
+        }
+      }
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import {test} from 'node:test'
+import {createHash} from 'node:crypto'
 import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'
 import {strFromU8,unzipSync} from 'fflate'
@@ -161,6 +162,7 @@ test('phone split previews missing phrases and exports configurable per-episode 
  const scope=page.locator('.split-grips')
  assert.match(await scope.innerText(),/64 intervals · 7,329 rows/)
  assert.match(await scope.innerText(),/916 of 2,997 rows/)
+ assert((await scope.innerText()).includes('forecast.py . --grip-study --allow-draft'))
  assert.match(await scope.innerText(),/6,369 complete 16-step chunks/)
  await details.filter({hasText:/NumPy/}).click()
  await page.getByLabel('State history').selectOption('4')
@@ -188,6 +190,7 @@ test('phone split previews missing phrases and exports configurable per-episode 
  assert(!('forecast.py' in csv))
  assert.deepEqual(csv['training/grips.jsonl'],zip['training/grips.jsonl'])
  assert(!(await scope.innerText()).includes('--grips'))
+ assert(!(await scope.innerText()).includes('--grip-study'))
  assert('training/train.csv' in csv&&'training/coverage.json' in csv&&!('training/train.npz' in csv))
  await page.getByLabel(/Use semantic training/).uncheck()
  assert.equal(await details.count(),0)
@@ -600,4 +603,57 @@ test('a single UR5 episode can supervise a placement and a return independently'
  assert.match(scope,/2 intervals · 179 rows/)
  assert.match(scope,/149 complete 16-step chunks/)
  assert.match(scope,/81 are returns/)
+ assert(!scope.includes('--grip-study'))
+})
+
+test('the selection study separates holdout from train folds and opens the second grip',async t=>{
+ const {page,base,click}=await temporaryStation(t,true)
+ await page.setViewportSize({width:390,height:844})
+ await page.goto(base)
+ await page.getByRole('link',{name:'Compare training selections'}).click()
+ const panel=page.locator('#grip-study')
+ const verdicts=panel.locator('.gs-metric strong')
+ assert.deepEqual(await verdicts.allTextContents(),['6.7% lower error','22.5% higher error','74.8% higher error'])
+ assert.match(await panel.locator('.gs-size').innerText(),/578 of 12,625/)
+ await panel.getByLabel('Train on').selectOption('grip')
+ assert.deepEqual(await verdicts.allTextContents(),['4.1% lower error','11.3% lower error','60.6% higher error'])
+ await panel.getByLabel('Predict ahead').selectOption('8')
+ assert(page.url().endsWith('?subset=grip&offset=8#grip-study'))
+ await page.reload()
+ await panel.getByText('6 of 6 recordings improved',{exact:false}).waitFor()
+ assert.equal(await panel.getByLabel('Predict ahead').inputValue(),'8')
+ assert.equal(await panel.getByLabel('Train on').inputValue(),'grip')
+ assert.match(await panel.innerText(),/5,484 of 12,849/)
+ const [file]=await Promise.all([page.waitForEvent('download'),click('Download selection study')])
+ assert.deepEqual(JSON.parse(readFileSync(await file.path(),'utf8')),JSON.parse(readFileSync('src/grip-study.json','utf8')))
+ await panel.locator('summary').click()
+ assert.equal(await panel.locator('.gs-records a').count(),8)
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ assert((await verdicts.first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize)))<=24)
+ await panel.getByRole('link',{name:/Ep 14 · F234/}).click()
+ await page.waitForFunction(()=>{
+  const v=document.querySelector<HTMLVideoElement>('.dk-film')
+  return v&&v.currentSrc.endsWith('/field-ur5-14-1.mp4')&&v.readyState>=2&&!v.seeking&&Math.floor(v.currentTime*30)===234
+ })
+ assert.equal(await page.getByLabel('Episode playhead').inputValue(),'234')
+ await click('Prepare split')
+ await page.getByLabel(/Include unreviewed/).check()
+ const [draft]=await Promise.all([page.waitForEvent('download'),click('Download draft ZIP')])
+ const files=unzipSync(readFileSync(await draft.path()))
+ const report=JSON.parse(readFileSync('src/grip-study.json','utf8'))
+ for(const [name,digest] of Object.entries(report.sha256)){
+  assert.equal(createHash('sha256').update(files[name]).digest('hex'),digest,name)
+ }
+})
+
+test('invalid grip links and an explicit forecast cannot override the normal player bounds',async t=>{
+ const {page,base}=await temporaryStation(t)
+ for(const bad of ['0','1e1','-1','100','2.1']){
+  await page.goto(base+'/?station&set=ur5&episode=14&labels&grip='+bad)
+  await page.locator('.ml-copy').waitFor()
+  assert.equal(await page.getByLabel('Episode playhead').inputValue(),'60')
+ }
+ await page.goto(base+'/?station&set=ur5&episode=25&labels&forecast=15&grip=1')
+ await page.getByLabel('Held-out motion forecast').waitFor()
+ assert.equal(await page.getByLabel('Episode playhead').inputValue(),'152')
 })
