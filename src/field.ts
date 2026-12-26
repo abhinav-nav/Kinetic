@@ -1,3 +1,4 @@
+import {validateSource,verifyLocalSource,type LocalSource} from './localSource.ts'
 import {robotChannels} from './recordingLayout.ts'
 import {auditTrajectory,motionThreshold,type TrajectoryEpisode as Episode,type TrajectoryReport as Report,type TrajectoryIssue as Issue} from './trajectoryAudit.ts'
 
@@ -9,12 +10,12 @@ export const collections={
 export type Key=keyof typeof collections
 export type Camera={file:string,first:number,original:string,sha256:string,repeats:number[]}
 export type Clip={id:number,frames:number,source:string|null,part:string|null,task:string,cameras:Camera[]}
-export type Pack={version:'kinetic.field.v1',name:string,repo:string,revision:string,license:string,robot:string,format:string,fps:number,frames:number,
+export type Pack={version:'kinetic.field.v1',local?:LocalSource,name:string,repo:string,revision:string,license:string,robot:string,format:string,fps:number,frames:number,
  actions:string[],states:string[],cameras:string[],episodes:Clip[],csv:string}
 type Inspection={summary:ReturnType<typeof import('./evidence.ts').planMining>['summary']}|{reason:string}
 export type Field={pack:Pack,documents?:File[],manifestHash?:string,inspection?:Inspection,annotations?:import('./semantic.ts').AnnotationSet,key?:Key,files?:Map<string,File>}
 export type FieldResult={report:Report,field:Field}
-export function sourceURL(p:Pack){return 'https://huggingface.co/datasets/'+p.repo+'/tree/'+p.revision}
+export function sourceURL(p:Pack){return p.local?'local:sha256:'+p.revision:'https://huggingface.co/datasets/'+p.repo+'/tree/'+p.revision}
 export function orientationChange(a:number[],b:number[]){
  function quaternion(v:number[]){
   const angle=Math.hypot(...v)
@@ -73,9 +74,9 @@ export function alignChannels(report:Report,layout:Channels){
 export function fieldData(p:Pack,key?:Key,files?:Map<string,File>):FieldResult{
  const reject=()=>{throw Error('The Kinetic field manifest and recordings do not match. Check the complete folder.')}
  if(p?.version!=='kinetic.field.v1'||typeof p.csv!=='string'||typeof p.name!=='string'||!p.name.trim()||
-    !/^[\w.-]+\/[\w.-]+$/.test(p.repo)||p.repo.split('/').some(k=>k==='.'||k==='..')||!/^[a-f0-9]{40}$/.test(p.revision)||
     typeof p.license!=='string'||typeof p.robot!=='string'||typeof p.format!=='string'||
     !Number.isFinite(p.fps)||p.fps<1||p.fps>120||!Array.isArray(p.episodes)||![p.actions,p.states,p.cameras].every(a=>Array.isArray(a)&&a.length&&a.length<=64&&a.every(s=>typeof s==='string'&&!!s.trim()&&s.length<=180)))reject()
+ validateSource(p)
  if(key&&(p.repo!==collections[key].id||p.revision!==collections[key].revision||p.license!=='CC-BY-4.0'))reject()
  const report=auditTrajectory(p.csv,{fps:p.fps})
  if(report.format!=='csv'||report.synthetic||!p.csv.startsWith('episode_index,frame_index,timestamp,task_index,')||
@@ -120,6 +121,7 @@ export async function importFolder(files:File[]){
  }
  const bytes=await manifests[0].arrayBuffer()
  const d=fieldData(JSON.parse(new TextDecoder().decode(bytes)),undefined,map)
+ await verifyLocalSource(d.field.pack)
  for(const clip of d.field.pack.episodes)for(const cam of clip.cameras){
   const f=map.get(cam.file)!
   if(f.size>64*1024*1024)throw Error('A camera clip exceeds 64 MiB.')

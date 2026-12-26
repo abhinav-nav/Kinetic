@@ -4,6 +4,7 @@ import {resolve} from 'node:path'
 import {Gateway,hash,type Model} from '../scripts/semantic/gateway.ts'
 import {pickJobs,seeImage,compareImages} from '../scripts/semantic/evidence.ts'
 import {annotate} from '../scripts/semantic/annotate.ts'
+import {verifyLocalSourceSync} from '../src/localSource.ts'
 import {fieldData} from '../src/field.ts'
 import {selection,labelFile} from '../src/miningInput.ts'
 import {importLabels} from '../src/sidecar.ts'
@@ -36,6 +37,7 @@ function validate(input:Input){
  const p=JSON.parse(input.manifest)
  if(!Array.isArray(p?.episodes)||p.episodes.length>maxJobEpisodes)throw new MiningError(422,'Prepare a smaller batch of episodes.')
  const data=fieldData(p)
+ verifyLocalSourceSync(p,hash)
  const plan=selection(data)
  const expected=plan.groups.flatMap(group=>group.frames)
  if(expected.length!==input.images.length||expected.some((frame,i)=>

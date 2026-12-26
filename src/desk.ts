@@ -154,6 +154,7 @@ export function pose(v:(number|null)[]|null){
  return {yaw,shoulder,elbow,tip}
 }
 
+export class PreparedReviewError extends Error{}
 export function restoreReview(data:Dataset,body:string):Dataset{
  const wrong=()=>{throw Error('Choose a Kinetic review exported from this exact dataset revision.')}
  const p=data.field?.pack
@@ -164,7 +165,7 @@ export function restoreReview(data:Dataset,body:string):Dataset{
  // One publisher revision can yield different camera subsets and telemetry exports.
  // Prepared folders must match the exact manifest whose clip digests were checked.
  if(data.field?.files&&(!data.field.manifestHash||json.fieldSha256!==data.field.manifestHash))
-  throw Error(json.fieldSha256===undefined?
+  throw new PreparedReviewError(json.fieldSha256===undefined?
    'This review has no prepared folder checksum. Re-export it from the saved project or review the recordings again.':
    'The review belongs to a different prepared folder. Use its original field manifest and camera files.')
  if(json.fieldSha256!==data.field?.manifestHash)return wrong()

@@ -36,8 +36,28 @@ export function reordered(key:Key,subset?:number[]){
  return {p,labels:filtered}
 }
 
-export function writeFixture(dir:string,key:Key,subset?:number[]){
+// Independent implementation of the compact wire format for cross-runtime tests.
+// Only the source file inventory is a test fixture. The prepared camera bytes,
+// numeric series, episode relationships and model predictions come from disk.
+export function asLocal(p:Pack){
+ const rate=Buffer.alloc(8)
+ rate.writeDoubleBE(p.fps)
+ const videos=new Set(p.episodes.flatMap(e=>e.cameras.map(c=>c.original)))
+ const inputs:NonNullable<Pack['local']>['inputs']=[['metadata',32,hash('info')],['metadata',48,hash('episodes')],['telemetry',64,hash('samples')]]
+ for(const name of videos)inputs.push(['video',128,hash(name)])
+ const layout=[p.format,p.robot,rate.toString('hex'),p.frames,p.actions,p.states,p.cameras,p.episodes.map(e=>
+  [e.id,e.frames,e.task,e.source,e.part,e.cameras.map(c=>[c.original,c.first])])]
+ const clips=p.episodes.flatMap(e=>e.cameras.map(c=>[c.file,c.sha256,c.repeats]))
+ p.local={version:'kinetic.local.v1',inputs,csvSha256:hash(p.csv),layoutSha256:hash(JSON.stringify(layout)),clipsSha256:hash(JSON.stringify(clips))}
+ p.repo='local'
+ p.license='NOASSERTION'
+ p.revision=hash(JSON.stringify([p.local.version,inputs,p.local.csvSha256,p.local.layoutSha256]))
+ return p
+}
+
+export function writeFixture(dir:string,key:Key,subset?:number[],origin?:'local'){
  const {p,labels}=reordered(key,subset)
+ if(origin==='local')asLocal(p)
  mkdirSync(dir,{recursive:true})
  for(const episode of p.episodes)for(const camera of episode.cameras){
   copyFileSync(join('public/assets',camera.file),join(dir,camera.file))

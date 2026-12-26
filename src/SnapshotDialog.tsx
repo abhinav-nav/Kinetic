@@ -34,7 +34,7 @@ function RawView({view}:{view:View}){
   url?<video aria-label={view.role+' source preview'} src={url} preload="auto" muted playsInline controls onError={()=>fail(true)}/>:<>Opening…</>}</div>
 }
 
-function Command({value,label}:{value:string,label:string}){
+export function Command({value,label}:{value:string,label:string}){
  const [notice,update]=useState('')
  return <div className="raw-command">
   <code>{value}</code>
@@ -47,9 +47,10 @@ function Command({value,label}:{value:string,label:string}){
 
 function Planner({source,open}:{source:Snapshot,open:()=>void}){
  const [chosen,select]=useState(()=>source.views.map(v=>v.role))
+ const [local,chooseLocal]=useState(true)
  const [repo,id]=useState(''),[revision,commit]=useState(''),[license,terms]=useState('')
  const {issue,calibrated,clips}=cameraPlan(source,chosen)
- const {input,inspect,prepare}=commands(source,chosen,repo,revision,license)
+ const {input,inspect,prepare}=commands(source,chosen,repo,revision,license,local)
  return <>
   <div className="raw-stats">{[
    [count(source.episodes),'Episodes'],[count(source.frames),'Rows'],[source.fps+' Hz','Sample rate'],
@@ -80,14 +81,21 @@ function Planner({source,open}:{source:Snapshot,open:()=>void}){
   <Command key={inspect} value={inspect} label="inspection command"/>
   {!issue&&<details>
    <summary>Build conversion command <ArrowRight size={16}/></summary>
-   <p>Enter the original Hugging Face source. This information stays here and travels with your export. Run the command after inspection passes. Video conversion also needs FFmpeg with libx264 and ffprobe.</p>
+   <fieldset className="raw-choices">
+    <legend>Recording source</legend>
+    <label><input type="radio" name="origin" checked={local} onChange={()=>chooseLocal(true)}/> Private recording</label>
+    <label><input type="radio" name="origin" checked={!local} onChange={()=>chooseLocal(false)}/> Hugging Face</label>
+   </fieldset>
+   {local?<p>The converter fingerprints the index, samples and selected footage. No repository or account is needed. Keep any existing license and attribution with your data.</p>:<>
+   <p>Enter the original dataset, commit and license. Kinetic includes this information with your export.</p>
    <div className="raw-fields">
     <label>Dataset ID<input autoComplete="off" spellCheck={false} placeholder="owner/dataset" value={repo} onChange={e=>id(e.target.value.trim())}/></label>
     <label>Commit revision<input autoComplete="off" spellCheck={false} placeholder="40 hexadecimal characters" value={revision} onChange={e=>commit(e.target.value.trim().toLowerCase())}/></label>
     <label>License ID<input autoComplete="off" spellCheck={false} placeholder="CC-BY-4.0" value={license} onChange={e=>terms(e.target.value.trim())}/></label>
    </div>
+   </>}
    {prepare?<><Command key={prepare} value={prepare} label="conversion command"/>
-    <p>Use a new output folder. {input.slice(2)!==source.folder&&'Replace ./snapshot with the quoted folder path. '}The converter verifies the videos and writes the manifest and clips to ./prepared.</p></>:
+    <p>Run after inspection passes with FFmpeg, libx264 and ffprobe. Use a new output folder. {input.slice(2)!==source.folder&&'Replace ./snapshot with the quoted folder path. '}The converter verifies the videos and writes the manifest and clips to ./prepared.</p></>:
     <p role="status">Use owner/dataset, a 40-character hexadecimal commit and a license ID without spaces.</p>}
   </details>}
   <div className="raw-foot"><span>Already converted?</span><button onClick={open}><FolderOpen/> Open prepared folder</button></div>

@@ -10,7 +10,7 @@ test('local evidence jobs respect the origin and consent gates, survive closing 
  const post=(action:string,body:unknown,origin=base)=>fetch(base+'/api/mining/'+action,{method:'POST',headers:{'content-type':'application/json',origin},body:JSON.stringify(body)})
  assert.equal((await post('terms',{},'http://localhost:1')).status,403)
  assert.equal((await post('submit',{mode:'live'})).status,400)
- const folder=join(root,'input'),{attach}=writeFixture(folder,'ur5',[15,16])
+ const folder=join(root,'input'),{attach}=writeFixture(folder,'ur5',[15,16],'local')
  const sent:string[]=[]
  let request:any
  page.on('request',r=>{
@@ -28,6 +28,8 @@ test('local evidence jobs respect the origin and consent gates, survive closing 
  await click('Use station cache only')
  await page.getByText(/No saved response for this evidence/).waitFor()
  assert.equal(request.mode,'cached')
+ assert.equal(JSON.parse(request.manifest).local.version,'kinetic.local.v1')
+ assert.equal(await page.getByRole('button',{name:'Use saved Sarvam predictions'}).count(),0)
  assert.equal(request.images.length,5)
  assert.equal(request.images[2].at.episode,sparseId(16))
  assert.equal(request.images[2].at.frame,155)

@@ -114,7 +114,7 @@ function snapshot(data:Dataset,labels:boolean,identity:Identity):Snapshot{
 function summarize(data:Dataset,identity:Identity):ProjectCard{
  const labels=!!data.field?.annotations
  const work=counts(reviewWork(data,labels))
- return {...identity,updated:Date.now(),source:data.field?.pack.repo??data.name,bytes:projectBytes(data),
+ return {...identity,updated:Date.now(),source:data.field?.pack.local?'Local · '+data.field.pack.revision.slice(0,12):data.field?.pack.repo??data.name,bytes:projectBytes(data),
   episodes:data.report.episodeCount,frames:data.report.frameCount,labels,
   pending:queue(data,'pending',labels).length,flagged:queue(data,'flagged',labels).length,
   hold:queue(data,'hold',labels).length,confirmed:labels?work.kept:0,work}

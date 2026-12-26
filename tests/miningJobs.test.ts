@@ -11,7 +11,7 @@ import {selection,referenceFile} from '../src/miningInput.ts'
 import {fieldData,type Key,type Pack} from '../src/field.ts'
 import {importLabels} from '../src/sidecar.ts'
 import {attach} from '../src/mining.ts'
-import {reordered,sparseId} from './robotics/relayout.ts'
+import {asLocal,reordered,sparseId} from './robotics/relayout.ts'
 import type {JobInput,MiningStatus} from '../src/miningProtocol.ts'
 
 function scratch(t:TestContext){
@@ -145,4 +145,24 @@ test('cancelling an in-flight request stops subsequent stages and discards every
  assert.equal(result.sidecar,undefined)
  assert.equal(called,1)
  assert(!existsSync(join(dir,'job.lock')))
+})
+
+test('the private station checks local recording identity before starting a provider job',async t=>{
+ const dir=scratch(t),{payload,p}=input()
+ let started=0
+ const jobs=new MiningJobs(()=>{started++;throw Error('test stop')},dir,false)
+ const local=asLocal(p)
+ const submit=(pack:Pack)=>{
+  const manifest=JSON.stringify(pack)
+  return jobs.request('submit',{...payload,manifest,source:hash(manifest)})
+ }
+ const bad=structuredClone(local)
+ bad.local!.inputs[0][1]++
+ assert.throws(()=>submit(bad),/verify the recording/)
+ assert.throws(()=>submit({...local,fps:29}),/verify the recording/)
+ assert.throws(()=>submit({...local,revision:'0'.repeat(64)}),/verify the recording/)
+ assert.equal(started,0)
+ assert.throws(()=>submit(local))
+ assert.equal(started,1)
+ await assert.rejects(referenceFile(uploaded(local),await reference('ur5')),/differs/)
 })

@@ -2,6 +2,8 @@
 from pathlib import Path
 from itertools import zip_longest, chain
 from zipfile import ZipFile
+from hashlib import sha256
+import struct
 import argparse
 import csv
 import json
@@ -149,6 +151,97 @@ def examples(folder, split='train', allow_draft=False):
     yield from _examples(folder, split, allow_draft, None)
 
 
+def _check_local_record(m, review):
+    """Validate the compact source record without assuming access to the original files."""
+    record = m['local']
+    def sha(value):
+        return isinstance(value,str) and re.fullmatch(r'[a-f0-9]{64}', value)
+    def digest(value):
+        return sha256(json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
+    if (not isinstance(record,dict) or set(record)!={'version','inputs','csvSha256','layoutSha256','clipsSha256'} or
+            record['version']!='kinetic.local.v1' or m['repo']!='local' or m['license']!='NOASSERTION' or
+            m['source']!='local:sha256:'+m['revision'] or not sha(m.get('fieldSha256')) or
+            review.get('fieldSha256')!=m['fieldSha256'] or review['version']!='kinetic.decisions.v1' or
+            review['source']!={'repo':'local','revision':m['revision'],'license':'NOASSERTION'} or
+            not sha(record['csvSha256'])):
+        raise ValueError('Local source and review do not match.')
+    inputs = record['inputs']
+    if (not isinstance(inputs,list) or not 4<=len(inputs)<=4096 or
+            any(not isinstance(row,list) or len(row)!=3 or row[0] not in ('metadata','telemetry','video')
+                or type(row[1]) is not int or not 0<row[1]<2**53 or not sha(row[2]) for row in inputs) or
+            not re.fullmatch('m{2,}t+v+', ''.join(row[0][0] for row in inputs)) or
+            digest([record['version'],inputs,record['csvSha256'],record['layoutSha256']])!=m['revision']):
+        raise ValueError('Local input hashes do not match their source ID.')
+    layout, clips, videos = [], [], set()
+    for item,r in zip(m['items'],review['episodes'],strict=True):
+        group = item['group']
+        tag = group[7:] if group.startswith('source:') else None
+        if (tag is None and group!='episode:'+str(item['episode']) or r['episode']!=item['episode'] or
+                item['decision']!=r['decision'] or item['status']!=r['status'] or
+                len(item['cameras'])!=len(m['cameras'])):
+            raise ValueError('Local recording groups or review decisions do not match.')
+        layout.append([r['episode'],r['frames'],item['task'],tag,item.get('part'),
+                       [[c['original'],c['first']] for c in item['cameras']]])
+        for c in item['cameras']:
+            videos.add(c['original'])
+            clips.append([c['file'],c['sha256'],c['repeats']])
+    frames = sum(r['frames'] for r in review['episodes'])
+    if (len(videos)!=sum(row[0]=='video' for row in inputs) or digest(clips)!=record['clipsSha256'] or
+            digest([m['format'],m['robot'],struct.pack('>d',m['fps']).hex(),frames,
+                    m['actions'],m['states'],m['cameras'],layout])!=record['layoutSha256']):
+        raise ValueError('Local camera, task or recording layout has changed.')
+
+
+def verify_source(folder, prepared):
+    """Compare retained rows and camera references to the exact prepared field folder."""
+    root, original = Path(folder), Path(prepared)
+    m = json.loads((root/'manifest.json').read_text(encoding='utf8'))
+    review = json.loads((root/'review.json').read_text(encoding='utf8'))
+    if m['version']!='kinetic.split.v1' or not m.get('local'):
+        raise ValueError('Expected a split exported from a private local recording.')
+    _check_local_record(m, review)
+    files = list(original.glob('field-*.json'))
+    if len(files)!=1 or files[0].is_symlink() or not files[0].is_file() or files[0].stat().st_size>15*1024**2:
+        raise ValueError('Expected one local field manifest in the prepared folder.')
+    raw = files[0].read_bytes()
+    if sha256(raw).hexdigest()!=m['fieldSha256']:
+        raise ValueError('Choose the exact prepared field folder used for review.')
+    p = json.loads(raw)
+    if (p.get('local')!=m['local'] or p['revision']!=m['revision'] or p['repo']!='local' or
+            sha256(p['csv'].encode()).hexdigest()!=m['local']['csvSha256'] or
+            any(p[k]!=m[k] for k in ('format','robot','fps','actions','states','cameras'))):
+        raise ValueError('Prepared samples or source ID differ from the local record.')
+    header, *rows = p['csv'].splitlines()
+    parts = {'train':[header], 'validation':[header]}
+    cursor = clips = 0
+    for ep,item,r in zip(p['episodes'],m['items'],review['episodes'],strict=True):
+        a,b,count = item['first'], item['endExclusive'], ep['frames']
+        source = 'source:'+ep['source'] if ep['source'] else 'episode:'+str(ep['id'])
+        if (item['episode']!=ep['id'] or item['task']!=ep['task'] or item['group']!=source or
+                r['frames']!=count or ep['cameras']!=item['cameras'] or
+                type(a) is not int or type(b) is not int or not 0<=a<b<=count):
+            raise ValueError('Split metadata differs from the prepared episode.')
+        split = item['split']
+        if split in parts:
+            if item['rows']!=b-a or item['decision'] in ('flag','exclude') or item['status']=='hold':
+                raise ValueError('Invalid included episode.')
+            parts[split].extend(rows[cursor+a:cursor+b])
+            for c in ep['cameras']:
+                if not re.fullmatch(r'field-[a-z0-9-]+-\d+-\d+\.mp4',c['file']):
+                    raise ValueError('Invalid prepared camera name.')
+                _camera_bytes(original, None, c)
+                clips += 1
+        elif split!='omit' or item['rows']!=0:
+            raise ValueError('Invalid split assignment.')
+        cursor += count
+    if cursor!=len(rows) or sum(len(lines)-1 for lines in parts.values())!=m['rows']:
+        raise ValueError('Source row counts differ.')
+    for split,lines in parts.items():
+        if (root/(split+'.csv')).read_bytes()!=('\n'.join(lines)+'\n').encode():
+            raise ValueError('Retained samples differ from the prepared recording in '+split+'.')
+    return {'rows':m['rows'],'clips':clips,'revision':m['revision']}
+
+
 def _examples(folder, split, allow_draft, grips, meta=None):
     root = Path(folder)
     m = json.loads((root / 'manifest.json').read_text(encoding='utf8'))
@@ -167,6 +260,8 @@ def _examples(folder, split, allow_draft, grips, meta=None):
     tasks = records('tasks.jsonl', 'task_index')
     labels = records('annotations.jsonl', 'episode_index')
     review = json.loads((root / 'review.json').read_text(encoding='utf8'))
+    if m.get('local') is not None or m.get('repo')=='local' or review['source']['repo']=='local':
+        _check_local_record(m, review)
     decisions = {r['episode']: r for r in review['episodes']}
     if (review['version'] != 'kinetic.decisions.v1' or review['synthetic'] or
             review['semanticRun'] != m['semantics']['run'] or
@@ -572,7 +667,14 @@ if __name__ == '__main__':
     parser.add_argument('--grips', action='store_true', help='Verify arrays and show per-grip action coverage')
     parser.add_argument('--rgb', type=Path, metavar='MEDIA',
                         help='Check camera files and sample RGB histories from a prepared folder or reviewer ZIP')
+    parser.add_argument('--verify-source', type=Path, metavar='PREPARED',
+                        help='Check a local split against its prepared folder, including retained samples and camera files')
     args = parser.parse_args()
+    if args.verify_source:
+        checked = verify_source(args.folder, args.verify_source)
+        print('Matched {rows:,} rows and {clips} prepared clips to local source {revision}'.format(**checked))
+        if not (args.arrays or args.grips or args.rgb):
+            raise SystemExit(0)
     for part in ('train', 'validation'):
         if args.rgb:
             dataset = CameraDataset(args.folder, args.rgb, part, allow_draft=args.allow_draft)

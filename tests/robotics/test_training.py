@@ -12,7 +12,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/semantic'))
-from read_training import load_windows, load_grips, examples, CameraDataset  # noqa: E402
+from read_training import verify_source, load_windows, load_grips, examples, CameraDataset  # noqa: E402
 from forecast import report, matches, evaluate, samples, fit, predict, ALPHA, grip_study, selections, study_step, columns  # noqa: E402
 
 
@@ -25,7 +25,7 @@ class TrainingInterop(unittest.TestCase):
         for script in ('scripts/semantic/export.ts', 'tests/robotics/training-fixtures.ts'):
             subprocess.run(['node', '--import', 'tsx', script, str(cls.folder)], cwd=ROOT,
                            check=True, stdout=subprocess.DEVNULL)
-        for name in ['Kinetic-training-drafts', 'so101-fixture', 'ur5-fixture', 'prior-fixture']:
+        for name in ['Kinetic-training-drafts', 'so101-fixture', 'ur5-fixture', 'prior-fixture', 'local-fixture']:
             with ZipFile(cls.folder / (name + '.zip')) as archive:
                 archive.extractall(cls.folder if name.startswith('Kinetic') else cls.folder / name)
 
@@ -34,6 +34,56 @@ class TrainingInterop(unittest.TestCase):
         shutil.copytree(self.folder / key, path)
         return path
 
+
+    def test_local_receipt_checks_selected_rows_and_original_clips(self):
+        path = self.copy('local-fixture')
+        result = verify_source(path,self.folder/'prepared')
+        self.assertEqual(result['rows'],745)
+        self.assertEqual(result['clips'],4)
+        self.assertEqual(len(list(examples(path,'train',allow_draft=True))),745)
+        csv = path/'train.csv'
+        lines = csv.read_text().splitlines()
+        row = lines[1].split(',')
+        row[4] = str(float(row[4])+.0001)
+        lines[1] = ','.join(row)
+        csv.write_text('\n'.join(lines)+'\n')
+        with self.assertRaisesRegex(ValueError,'Retained samples'):
+            verify_source(path,self.folder/'prepared')
+
+    def test_local_source_record_checks_layout_group_and_input_identity(self):
+        path = self.copy('local-fixture')
+        file = path/'manifest.json'
+        source = file.read_text()
+        for change in ('file','group','offset','clip','field','repo'):
+            m = json.loads(source)
+            if change=='file':
+                m['local']['inputs'][0][1] += 1
+            if change=='group':
+                m['items'][0]['group'] = 'source:unrelated'
+            if change=='offset':
+                m['items'][0]['cameras'][0]['first'] += 1
+            if change=='clip':
+                m['items'][0]['cameras'][0]['sha256'] = '0'*64
+            if change=='field':
+                m['fieldSha256'] = '0'*64
+            if change=='repo':
+                m['repo'] = 'sample/repo'
+            file.write_text(json.dumps(m))
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError,'Local'):
+                list(examples(path,'train',allow_draft=True))
+
+    def test_local_verification_rejects_replaced_prepared_inputs(self):
+        path = self.folder/'local-fixture'
+        prepared = self.copy('prepared')
+        manifest = prepared/'field-reindexed.json'
+        before = manifest.read_bytes()
+        manifest.write_bytes(before+b' ')
+        with self.assertRaisesRegex(ValueError,'exact prepared field'):
+            verify_source(path,prepared)
+        manifest.write_bytes(before)
+        next(prepared.glob('*.mp4')).write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError,'Camera SHA-256'):
+            verify_source(path,prepared)
 
     def test_rgb_confirmed_history_and_same_grip_targets(self):
         folder = self.folder / 'ur5-fixture'

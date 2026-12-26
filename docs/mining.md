@@ -208,6 +208,20 @@ Choose **Inspect evidence**. Check the image taken during each grip. Step throug
 - **Attach label file** validates an existing `kinetic-labels.json` against this exact manifest, recording layout, grip intervals, camera comparison frames and review rules. It cannot verify who generated a third-party file. Only load data you trust.
 - **Download labels** saves the resulting file beside your downloads. Place it beside the field manifest for future imports. Notes and motion decisions carry over, and each proposed instruction still needs review. Choose **Save project** to keep a labelled copy. A previously saved motion-only project remains separate.
 
+### Checking a local source
+
+With [a private recording](field.md#private-recording), the project, review and exported manifest identify the source by SHA-256. They make no public repository claim. Kinetic offers the bundled prediction shortcut only for a matching reference revision. For unpublished data, inspect the evidence and use the station cache, a matching sidecar or an explicitly authorized inference job.
+
+Extract the split and run from that directory. The prepared folder in this example sits beside the extracted directory.
+
+```sh
+python3 read_training.py . --verify-source ../prepared
+```
+
+The reader compares the prepared manifest checksum with the split and its review, checks the source record, camera files of retained episodes and the original numeric rows in both root CSVs. This check also works on a motion split. For semantic training, run the normal reader checks for labels, masks and arrays separately. For example, use `python3 read_training.py . --grips` if the export contains NumPy arrays. Add `--allow-draft` only to inspect unconfirmed examples. The local source check does not confer review approval.
+
+To compare the prepared folder to the raw snapshot, run the converter with `--verify` as described in the field guide. A successful consistency check does not authenticate authorship or prove that the robot completed the task.
+
 ### Private station jobs
 
 Only the full source station can process selected crops directly. The public website and portable reviewer have no mining service. The station runs on loopback. Use it only on a trusted computer. Anyone with access to that station can use its configured account.

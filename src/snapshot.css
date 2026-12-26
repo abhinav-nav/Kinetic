@@ -55,3 +55,20 @@ body:has(.raw-plan[open]){overflow:hidden}
  .raw-command button{align-self:flex-end}
  .raw-foot{gap:6px}
 }
+
+.raw-choices{display:flex;flex-wrap:wrap;gap:12px 22px;border:0;padding:0;margin:9px 0}
+.raw-choices legend{color:#414b59;font-size:13px;padding:0;margin-bottom:5px}
+.raw-choices label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.raw-choices input{margin:0;accent-color:#174e8f;width:17px;height:17px}
+.dk .dk-bread:has(.ko-source){flex-wrap:wrap}
+.dk .ko-source{font-size:13px;gap:3px;color:#164783;min-height:26px;padding-inline:4px}
+.raw-plan.ko-dialog{width:min(635px,94vw)}
+.ko-check{display:flex;align-items:center;gap:12px;background:#eef7f0;color:#1a5337;padding:14px;border-radius:8px;margin:18px 0 12px}
+.ko-check svg{flex-shrink:0}
+.ko-check span{display:block;font-size:14px}
+.ko-dialog table{width:100%;border-collapse:collapse;font-size:14px;text-align:left}
+.ko-dialog :is(th,td){padding:8px 0;border-bottom:1px solid #e7e9ec;font-variant-numeric:tabular-nums}
+.ko-dialog :is(th,td):nth-child(n+2){text-align:right;white-space:nowrap;padding-left:12px}
+.ko-dialog th{background:white;font-weight:450;font-size:13px;color:#49525d}
+.ko-dialog .raw-foot span{font-size:13px}
+.split-dialog code.ko-command{display:block;font:12px/1.45 var(--code);padding-top:6px;user-select:all}

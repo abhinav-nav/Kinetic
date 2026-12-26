@@ -53,7 +53,28 @@ All declared views are required by default. To omit a view, pass one `--camera` 
 
 ### Convert the selected views
 
-Use **Build conversion command** in the inspection panel or run the following from the source tree. Supply the actual Hugging Face dataset, revision and license. Kinetic records what you provide and does not contact the registry to verify it. Choose a new destination outside the snapshot. Use the same camera switches you inspected.
+Use **Build conversion command** in the inspection panel. Select **Private recording** for an unpublished collection or **Hugging Face** for a pinned dataset. Choose a new destination outside the snapshot. Use the same camera switches you inspected.
+
+#### Private recording
+
+```sh
+python3 scripts/robotics/field.py ./snapshot ./prepared --local
+python3 scripts/robotics/field.py ./snapshot --verify ./prepared
+```
+
+You can add `--name "Assembly shift 2"` and `--slug arm` to the first command. Without a name, the folder opens as **Local recordings**. No account or remote repository is needed. Add `--local` to `--inspect` to calculate the source ID before encoding. Use `--json` with inspection or verification to read the result from another tool.
+
+Open the prepared folder. **Local source** beside the episode count shows what the converter read and what Kinetic checked on import. **Download receipt** saves file categories, sizes, SHA-256 values and counts, without images, samples, task text or folder paths. Treat receipts as private because they can identify a recording. The full prepared folder and training splits include task text, source recording IDs and relative camera paths.
+
+- The local ID covers file hashes for the metadata actually read, telemetry Parquet files and selected original videos, plus the exported CSV and episode layout. The layout includes timing, tasks, source groups, camera roles and offsets. Each shared video file is counted once. Renaming the snapshot root or changing the display name preserves the ID. Adding files to an excluded camera view leaves it unchanged. Editing the index changes the ID.
+- Import checks the source record internally, recomputes the prepared CSV, layout and clip list hashes, and reads each MP4 to check its digest. The separate manifest checksum binds decisions to that exact preparation. Reopen the original project or use the original manifest when resuming.
+- Use `--verify` to compare the prepared folder to the original files on disk. Keep the original layout. The check repeats the source hashes, rebuilds the sample and episode index and checks the prepared clip hashes. It reads the camera selection from the manifest. It does not repeat video encoding, prove the identity of the publisher or measure physical capture latency. Keep a trusted copy of the ID and receipt for comparison.
+
+**Prepare split** carries the local record into the ZIP. After extraction run `python3 read_training.py . --verify-source ../prepared` to match both retained CSVs and the included episodes’ camera references against the original prepared folder. This works for motion and semantic splits. Checking a draft does not approve it. See [training verification](mining.md#checking-a-local-source). Local mode marks the license as `NOASSERTION`. Keep actual terms and attribution with the recordings. Use the published path when distributing a licensed reference dataset.
+
+#### Published recording
+
+Supply the actual Hugging Face dataset, revision and license. Kinetic records what you provide and does not contact the registry to verify it.
 
 ```sh
 python3 scripts/robotics/field.py /path/to/snapshot /path/to/new-folder \

@@ -1,6 +1,7 @@
-import {readFileSync,writeFileSync} from 'node:fs'
+import {readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {fieldData} from '../../src/field.ts'
+import {writeFixture} from './relayout.ts'
+import {fieldData,importFolder} from '../../src/field.ts'
 import {attach} from '../../src/mining.ts'
 import {fromField,decide} from '../../src/desk.ts'
 import {makeFlag} from '../../src/labelFlags.ts'
@@ -20,3 +21,10 @@ for(const [key,episode] of [['so101',27],['ur5',16]] as const){
   writeFileSync(join(process.argv[2],'prior-fixture.zip'),exportSplit(changed,{pending:false,trim:false,semantic:true,windows:{history:2,horizon:16}}))
  }
 }
+
+const folder=join(process.argv[2],'prepared')
+writeFixture(folder,'ur5',[15,16],'local').attach()
+const files=readdirSync(folder).map(name=>new File([new Uint8Array(readFileSync(join(folder,name)))],name))
+const data=fromField(await importFolder(files))
+const local=exportSplit(data,{pending:true,trim:false,semantic:true,windows:{history:2,horizon:8}})
+writeFileSync(join(process.argv[2],'local-fixture.zip'),local)

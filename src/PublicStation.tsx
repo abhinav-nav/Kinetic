@@ -121,10 +121,11 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
   </details>
   <details>
    <summary>Prepare a LeRobot folder</summary>
-   <p>For a LeRobot v2.1 or v3.0 snapshot, run this converter locally with Python 3.12, PyArrow 20, NumPy, FFmpeg and ffprobe. Use your dataset ID, full 40-character revision, and license. Choose the new folder above.</p>
+   <p>For a LeRobot v2.1 or v3.0 snapshot, run this converter locally with Python 3.12, PyArrow 20, NumPy, FFmpeg and ffprobe. For private recordings, select Private recording. For published data, supply the dataset ID, full 40-character revision and license. Choose the new folder above.</p>
    <button onClick={downloadConverter}><Download/> Download field.py</button>
    <p>Choose your raw folder above to preview cameras and build a command. Use a new output path outside the snapshot. The converter requires all views unless you select cameras explicitly, for example <code>--camera wrist</code>.</p>
    <pre>python3 field.py ./snapshot --inspect</pre>
+   <pre>python3 field.py ./snapshot ./prepared --local</pre>
    <pre>python3 field.py ./snapshot ./prepared --repo OWNER/DATASET --revision FULL_COMMIT_SHA --slug arm --name "Arm recordings" --license LICENSE</pre>
   </details>
   <details ref={help} id="labeler">

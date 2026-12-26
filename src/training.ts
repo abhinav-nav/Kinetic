@@ -153,6 +153,8 @@ function packageSplit(data:Dataset,options:Options,reader?:string,forecast?:stri
  }
  if(offset!==lines.length||train.length+validation.length-2!==report.rows)throw Error('Unexpected row count.')
  const semanticFiles:Record<string,Uint8Array>={}
+ if(p.local&&!data.field.manifestHash)throw Error('Reopen the verified local folder before exporting.')
+ if(p.local&&reader)semanticFiles['read_training.py']=strToU8(reader)
  const batch=data.field.annotations
  if(options.semantic){
   if(!batch)throw Error('Missing semantic inference results.')
@@ -194,6 +196,7 @@ function packageSplit(data:Dataset,options:Options,reader?:string,forecast?:stri
  const manifest={
   version:'kinetic.split.v1',semantics:options.semantic&&batch?{run:batch.run,models:batch.models,returnRule:'kinetic.return.v1',
    mapping:'training/*.csv uses task_index from training/tasks.jsonl. Root CSVs retain the source task indices. No validation of physical success.'}:undefined,source:sourceURL(p),repo:p.repo,revision:p.revision,license:p.license,
+  local:p.local,fieldSha256:p.local?data.field.manifestHash:undefined,
   licenseURL:p.license==='CC-BY-4.0'?'https://creativecommons.org/licenses/by/4.0/':undefined,
   transformations:'Flattened Parquet action/state arrays. Original episode, frame, task and timestamps retained. '+(media?'Complete viewing clips included for selected episodes.':'Video references only.')+' Camera SHA-256 values identify the Kinetic viewing proxies.',
   media:media?{directory:'cameras',files:Object.keys(media).length,trimmed:false}:undefined,

@@ -1,10 +1,10 @@
 """Make an offline Kinetic dataset from a local LeRobot v2.1 or v3.0 snapshot.
-Requires PyArrow, NumPy, ffmpeg and ffprobe. No remote or repository code is run.
+Requires PyArrow and NumPy. Conversion also uses ffmpeg and ffprobe. No remote or repository code is run.
 """
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from collections import Counter
-import argparse, csv, hashlib, io, json, math, re, subprocess, sys, tempfile
+import argparse, csv, hashlib, io, json, math, re, struct, subprocess, sys, tempfile
 try:
     import numpy as np
     import pyarrow.parquet as pq
@@ -111,15 +111,17 @@ def video_source(info, e, key, fps):
 
 
 def validate_export(args, root):
-    if not args.output or not all(value and value.strip() for value in
-                                  (args.slug, args.repo, args.revision, args.name, args.license)):
-        raise ValueError('Supply a new output folder, --slug, --repo, --revision, --name and --license, or use --inspect.')
+    if not args.output or not args.slug or not args.name or not args.name.strip():
+        raise ValueError('Supply a new output folder, --slug and --name or choose --local or --inspect.')
     if not re.fullmatch(r'[a-z0-9-]{1,30}', args.slug):
         raise ValueError('Use a short lowercase slug')
-    if not re.fullmatch(r'[\w.-]+/[\w.-]+', args.repo, re.ASCII) or set(args.repo.split('/')) & {'.', '..'}:
-        raise ValueError('Supply --repo OWNER/DATASET')
-    if not re.fullmatch(r'[a-f0-9]{40}', args.revision):
-        raise ValueError('Supply the complete lowercase 40-character commit hash for --revision')
+    if not args.local:
+        if not args.license or not args.license.strip():
+            raise ValueError('Supply the dataset --license, or choose --local for unpublished recordings.')
+        if not re.fullmatch(r'[\w.-]+/[\w.-]+', args.repo or '', re.ASCII) or set(args.repo.split('/')) & {'.', '..'}:
+            raise ValueError('Supply --repo OWNER/DATASET')
+        if not re.fullmatch(r'[a-f0-9]{40}', args.revision or ''):
+            raise ValueError('Supply the complete lowercase 40-character commit hash for --revision')
     if args.output.exists() or args.output.is_symlink() or args.output.resolve().is_relative_to(root):
         raise ValueError('Choose a new output folder outside the snapshot. Existing files will not be replaced.')
 
@@ -248,6 +250,103 @@ def plan(args):
     return report, body, jobs
 
 
+def compact(value):
+    return json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+
+
+def fingerprint(text):
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def file_digest(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def layout(body):
+    # Positional schema shared with localSource.ts. Preserve the precise binary64 frame rate.
+    return [body['format'], body['robot'], struct.pack('>d', body['fps']).hex(), body['frames'],
+            body['actions'], body['states'], body['cameras'],
+            [[e['id'], e['frames'], e['task'], e['source'], e['part'],
+              [[c['original'], c['first']] for c in e['cameras']]] for e in body['episodes']]]
+
+
+def prepared_clips(body):
+    return fingerprint(compact([[c['file'], c['sha256'], c['repeats']]
+                                for e in body['episodes'] for c in e['cameras']]))
+
+
+def receipt(root, body, jobs):
+    """Commit to the consumed files without copying directory names or arbitrary paths."""
+    root = root.resolve(strict=True)
+    meta = [root/'meta/info.json']
+    if body['format'] == 'v2.1':
+        meta.append(root/'meta/episodes.jsonl')
+    else:
+        meta.extend(sorted(root.glob('meta/episodes/*/*.parquet')))
+    if (root/'meta/segment_tags.json').is_file():
+        meta.append(root/'meta/segment_tags.json')
+    sources = [('metadata', meta), ('telemetry', sorted(root.glob('data/*/*.parquet'))),
+               ('video', list(dict.fromkeys(j[0] for j in jobs)))]
+    files = []
+    for kind, paths in sources:
+        if not paths or len(paths) + len(files) > 4096:
+            raise ValueError('Expected at most 4096 source files including metadata')
+        for path in paths:
+            if not local(root, path).is_file():
+                raise ValueError(f'Missing {kind} input')
+            size = integer(path.stat().st_size, 'input bytes', 1, 2**53-1)
+            files.append([kind, size, file_digest(path)])
+    record = dict(version='kinetic.local.v1', inputs=files, csvSha256=fingerprint(body['csv']),
+                  layoutSha256=fingerprint(compact(layout(body))))
+    identity = fingerprint(compact([record['version'], files, record['csvSha256'], record['layoutSha256']]))
+    return record, identity
+
+
+def verify_local(args):
+    folder = args.verify.resolve(strict=True)
+    manifests = list(folder.glob('field-*.json'))
+    if len(manifests)!=1 or manifests[0].is_symlink() or not manifests[0].is_file() or manifests[0].stat().st_size>15*1024**2:
+        raise ValueError('Select one prepared folder with a field manifest up to 15 MiB')
+    manifest = manifests[0]
+    match = re.fullmatch(r'field-([a-z0-9-]{1,30})\.json', manifest.name)
+    raw = manifest.read_bytes()
+    saved = json.loads(raw)
+    if (not match or saved.get('repo')!='local' or saved.get('license')!='NOASSERTION' or
+            saved.get('version')!='kinetic.field.v1' or not isinstance(saved.get('local'), dict) or
+            not isinstance(saved.get('cameras'), list) or not saved['cameras']):
+        raise ValueError('Expected a prepared local snapshot. Use --local during conversion.')
+    args.slug, args.camera = match[1], saved['cameras']
+    args.inspect, args.local = True, True
+    report, fresh, jobs = plan(args)
+    if not report['ready']:
+        raise ValueError(describe(report))
+    record, identity = receipt(args.snapshot.resolve(), fresh, jobs)
+    if (identity!=saved['revision'] or record!={k:v for k,v in saved['local'].items() if k!='clipsSha256'}
+            or fresh['csv']!=saved['csv'] or layout(fresh)!=layout(saved)):
+        raise ValueError('Original inputs, selected views or prepared sample data differ from this local snapshot.')
+    if prepared_clips(saved)!=saved['local'].get('clipsSha256'):
+        raise ValueError('Prepared clip records changed.')
+    # Derive names from the validated source index and slug, never from embedded paths.
+    clips = [c for e in saved['episodes'] for c in e['cameras']]
+    for clip, job in zip(clips, jobs, strict=True):
+        name = job[3]['file']
+        path = folder/name
+        if (clip['file']!=name or path.is_symlink() or not path.is_file() or path.stat().st_size>64*1024**2
+                or file_digest(path)!=clip['sha256']):
+            raise ValueError('Missing or changed prepared clip: ' + name)
+    result = dict(version='kinetic.local-check.v1', verified=True, revision=identity,
+                  fieldSha256=hashlib.sha256(raw).hexdigest(), inputs=len(record['inputs']),
+                  clips=len(clips), frames=fresh['frames'])
+    if args.json:
+        print(json.dumps(result))
+    else:
+        print('Verified {inputs} original files, {frames:,} samples and {clips} prepared clips.'.format(**result))
+        print('Local source SHA-256', identity)
+        print('Field manifest SHA-256', result['fieldSha256'])
+    return 0
+
+
 def describe(report):
     lines = ["{robot} · LeRobot {format} · {fps:g} Hz · {episodes} episodes · {frames:,} rows".format(**report),
              "{actions} actions · {states} states · {sourceGroups} source groups ({linkedGroups} linked)".format(**report)]
@@ -257,6 +356,8 @@ def describe(report):
         lines.append(f"  {c['role']} ({mark}) · {count}/{c['files']} files · {c['bytes']/1024**2:.1f} MiB")
         if c['missing']:
             lines.append(f"    {c['missingEpisodes']} episodes missing footage. First missing or empty file: {c['missing'][0]}")
+    if 'revision' in report:
+        lines.append(f"Local source SHA-256 {report['revision']} · {report['inputFiles']} files")
     if report['ready']:
         lines.append(f"Planned {report['previews']} clips. Decoding and video timing checks run during conversion.")
     else:
@@ -286,7 +387,13 @@ def encode(folder, body, jobs):
 
 
 def run(args):
+    if args.verify:
+        return verify_local(args)
     report, body, jobs = plan(args)
+    if args.local and report['ready']:
+        record, identity = receipt(args.snapshot.resolve(), body, jobs)
+        body.update(repo='local', license='NOASSERTION', revision=identity, local=record)
+        report.update(revision=identity, inputFiles=len(record['inputs']))
     if args.inspect:
         print(json.dumps(report) if args.json else describe(report))
         return 0 if report['ready'] else 2
@@ -299,6 +406,12 @@ def run(args):
     with tempfile.TemporaryDirectory(dir=args.output.parent, prefix='.kinetic-') as temp:
         folder = Path(temp)
         encode(folder, body, jobs)
+        if args.local:
+            # Re-read the index, samples and source hashes before committing the result.
+            _, fresh, current = plan(args)
+            if receipt(args.snapshot.resolve(), fresh, current)!=(record, identity):
+                raise ValueError('The original snapshot changed during conversion. Use a stable copy.')
+            record['clipsSha256'] = prepared_clips(body)
         text = json.dumps(body, separators=(',',':'), allow_nan=False)
         if len(text) > 15 * 1024**2:
             raise ValueError('Field manifest exceeds 15 MiB.')
@@ -322,13 +435,24 @@ def arguments(argv=None):
     parser.add_argument('snapshot', type=Path)
     parser.add_argument('output', type=Path, nargs='?', help='New folder outside the snapshot')
     parser.add_argument('--inspect', action='store_true', help='Check rows, camera paths and spans without encoding or writing files')
-    parser.add_argument('--json', action='store_true', help='Emit the inspection as JSON')
+    parser.add_argument('--local', action='store_true', help='Fingerprint an unpublished recording. No account or repository needed.')
+    parser.add_argument('--verify', type=Path, metavar='PREPARED', help='Check a local folder against the original snapshot without encoding')
+    parser.add_argument('--json', action='store_true', help='Emit the inspection or verification as JSON')
     parser.add_argument('--camera', action='append', metavar='ROLE', help='Include this view. Repeat for more. Default: require every view.')
     for arg in ('slug','name','repo','revision','license'):
         parser.add_argument('--'+arg)
     args = parser.parse_args(argv)
-    if args.json and not args.inspect:
-        parser.error('--json requires --inspect')
+    if args.verify and any(getattr(args, k) is not None for k in ('output','slug','camera','repo','revision','name','license')):
+        parser.error('Use field.py SNAPSHOT --verify PREPARED [--json]')
+    if args.verify and (args.inspect or args.local):
+        parser.error('Use --verify separately from conversion and inspection')
+    if args.local:
+        if any(getattr(args, k) is not None for k in ('repo','revision','license')):
+            parser.error('Choose either --local or a dataset repository, revision and license.')
+        args.slug = args.slug or 'arm'
+        args.name = args.name or 'Local recordings'
+    if args.json and not (args.inspect or args.verify):
+        parser.error('--json requires --inspect or --verify')
     if args.inspect and args.output:
         parser.error('Omit the output path with --inspect')
     return args
@@ -343,7 +467,8 @@ if __name__ == '__main__':
         if isinstance(exc, subprocess.CalledProcessError):
             message = 'Could not decode or encode video. Check the MP4 files, ffprobe and FFmpeg with libx264.'
         if args.json:
-            print(json.dumps(dict(version='kinetic.snapshot.v1', ready=False, error=message)))
+            result = dict(version='kinetic.local-check.v1', verified=False) if args.verify else dict(version='kinetic.snapshot.v1', ready=False)
+            print(json.dumps({**result, 'error':message}))
         else:
             print(message, file=sys.stderr)
         raise SystemExit(2)

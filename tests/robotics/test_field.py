@@ -164,6 +164,74 @@ class Snapshot(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'camera channels'):
             field.plan(self.inspect())
 
+    def private(self, *options):
+        return field.arguments([str(self.root),str(self.out),'--local','--camera','wrist',*options])
+
+    def test_local_requires_no_registry_and_never_embeds_input_paths(self):
+        args = self.private()
+        report, body, jobs = field.plan(args)
+        self.assertTrue(report['ready'])
+        record, identity = field.receipt(self.root,body,jobs)
+        self.assertEqual(len(identity),64)
+        self.assertNotIn('snapshot',json.dumps(record))
+        self.assertNotIn(str(self.base),json.dumps(record))
+        self.assertEqual(sum(k=='video' for k,_,_ in record['inputs']),1)
+        self.files['front'].write_bytes(b'not selected')
+        _, renamed, next_jobs = field.plan(self.private('--slug','different','--name','Other'))
+        self.assertEqual(field.receipt(self.root,renamed,next_jobs),(record,identity))
+        self.files['wrist'].write_bytes(b'new source')
+        self.assertNotEqual(field.receipt(self.root,body,jobs)[1],identity)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.private('--repo','example/lab')
+
+    def test_local_rejects_changed_input_during_conversion(self):
+        def mutate(*args):
+            self.files['wrist'].write_bytes(b'changed')
+        with patch.object(field,'encode',side_effect=mutate), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(ValueError,'changed during conversion'):
+                field.run(self.private())
+        self.assertFalse(self.out.exists())
+
+    def test_local_inspection_and_moved_source(self):
+        report = io.StringIO()
+        with contextlib.redirect_stdout(report):
+            self.assertEqual(field.run(self.inspect('--camera=wrist','--json','--local')),0)
+        expected = json.loads(report.getvalue())
+        copy = self.base/'moved'
+        shutil.copytree(self.root,copy)
+        args = self.private()
+        args.snapshot = copy
+        _, body, jobs = field.plan(args)
+        self.assertEqual(field.receipt(copy,body,jobs)[1],expected['revision'])
+        self.tags[0]['source'] = 'different'
+        self.write()
+        _, body, jobs = field.plan(self.private())
+        self.assertNotEqual(field.receipt(self.root,body,jobs)[1],expected['revision'])
+
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'FFmpeg needed')
+    def test_verify_original_recordings_and_detect_changed_source_or_proxy(self):
+        shutil.copyfile(ROOT/'public/assets/field-ur5-16-1.mp4',self.files['wrist'])
+        def verify():
+            result = io.StringIO()
+            with contextlib.redirect_stdout(result):
+                field.run(field.arguments([str(self.root),'--verify',str(self.out),'--json']))
+            return json.loads(result.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(field.run(self.private()),0)
+        digest = hashlib.sha256((self.out/'field-arm.json').read_bytes()).hexdigest()
+        with patch.object(field,'encode',side_effect=AssertionError):
+            self.assertEqual(verify()['fieldSha256'],digest)
+        self.files['front'].write_bytes(b'not selected')
+        self.assertTrue(verify()['verified'])
+        original = self.files['wrist'].read_bytes()
+        self.files['wrist'].write_bytes(original[:-10])
+        with self.assertRaisesRegex(ValueError,'Original inputs'):
+            verify()
+        self.files['wrist'].write_bytes(original)
+        next(self.out.glob('*.mp4')).write_bytes(b'broken')
+        with self.assertRaisesRegex(ValueError,'changed prepared clip'):
+            verify()
+
     def test_protect_output_and_source(self):
         self.out.mkdir()
         old = self.out/'field-arm.json'

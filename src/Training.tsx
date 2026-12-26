@@ -88,6 +88,7 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
   <dialog className="split-dialog" onClose={()=>{controller.current?.abort();controller.current=null;update('')}} onChange={()=>fail('')} ref={dialog} aria-label="Prepare split">
    <div className="dk-line"><h2>Prepare split</h2><button onClick={()=>dialog.current?.close()} aria-label="Close split"><X/></button></div>
    <p>{p.name} · {p.frames.toLocaleString('en-US')} rows · {p.episodes.length} episodes</p>
+   {p.local&&<p><strong>Local source · {p.revision.slice(0,12)}</strong><br/>Check exported rows and clips against the prepared folder after extraction.<code className="ko-command">python3 read_training.py . --verify-source ../prepared</code></p>}
    {filtered&&<p><strong>Entire dataset</strong> · The episode filter only affects the review queue. This split includes eligible decisions from all episodes.</p>}
    {stats.groups?<><h3>{stats.groups} original recordings</h3>
     <p>Splitting every fifth episode into validation would put {result.overlap} source recordings in both sets. Grouping by recording keeps all {stats.pairs} related groups together.</p></>:

@@ -93,7 +93,7 @@ export function cameraPlan(source:Snapshot,chosen:string[]){
 }
 
 // Only allow plain tokens. Filenames, tasks and arbitrary metadata never become shell fragments.
-export function commands(source:Snapshot,chosen:string[],repo:string,revision:string,license:string){
+export function commands(source:Snapshot,chosen:string[],repo:string,revision:string,license:string,local=false){
  const {views,issue}=cameraPlan(source,chosen)
  const input=/^[a-zA-Z0-9_-][\w.-]{0,179}$/.test(source.folder)?'./'+source.folder:'./snapshot'
  const flags=views.map(v=>{
@@ -103,7 +103,7 @@ export function commands(source:Snapshot,chosen:string[],repo:string,revision:st
  const inspect='python3 field.py '+input+' --inspect'+flags
  const valid=/^[\w.-]+\/[\w.-]+$/.test(repo)&&repo.split('/').every(p=>p!=='.'&&p!=='..')&&
   /^[a-f0-9]{40}$/.test(revision)&&/^[\w][\w.+-]{0,99}$/.test(license)
- const prepare=valid&&!issue?'python3 field.py '+input+' ./prepared'+flags+' --repo='+repo+' --revision='+revision+
+ const prepare=local&&!issue?'python3 field.py '+input+' ./prepared --local'+flags:valid&&!issue?'python3 field.py '+input+' ./prepared'+flags+' --repo='+repo+' --revision='+revision+
   ' --license='+license+' --slug arm --name='+repo.split('/')[1]:''
  return {inspect,prepare,input}
 }

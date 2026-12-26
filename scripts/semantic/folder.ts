@@ -1,5 +1,6 @@
 import {readdirSync,readFileSync,writeFileSync,lstatSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
+import {verifyLocalSourceSync} from '../../src/localSource.ts'
 import {fieldData} from '../../src/field.ts'
 import {planMining} from '../../src/evidence.ts'
 import {importLabels} from '../../src/sidecar.ts'
@@ -19,6 +20,7 @@ export function prepareFolder(dir:string){
  if(manifests.length!==1)throw Error('Choose the folder with one field manifest and its camera views.')
  const bytes=read(dir,manifests[0],15)
  const data=fieldData(JSON.parse(bytes.toString('utf8')))
+ verifyLocalSourceSync(data.field.pack,hash)
  const {layout,pairs,summary}=planMining(data)
  const {p,ur,events,wrist}=layout
  const jobs=pickJobs(p,events,wrist,ur?'ur5':'so101')
