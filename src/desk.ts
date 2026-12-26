@@ -1,4 +1,5 @@
 import {digest} from './fileDigest.ts'
+import {isWorkFilter,workQueue} from './reviewQueue.ts'
 import {auditTrajectory,trajectoryDemo,type TrajectoryEpisode as Episode,type TrajectoryIssue as Issue,type TrajectoryReport as Report} from './trajectoryAudit.ts'
 
 import {checkedFlag,linkedHold,priorChallenge,type LabelFlag} from './labelFlags.ts'
@@ -39,6 +40,7 @@ export function reviewed(check:Review|undefined,semantic:boolean){
  return !!check?.decision&&(!semantic||check.decision==='exclude'||check.decision==='flag'||!!check.accepted)
 }
 export function queue(data:Dataset,filter:string,semantic:boolean){
+ if(isWorkFilter(filter))return workQueue(data,filter,semantic)
  const {field,checks,report}=data
  return report.episodes.map((v,n)=>({v,n})).filter(({v,n})=>{
   const label=field?.annotations?.labels[n],clip=field?.pack.episodes[n]
@@ -73,6 +75,14 @@ export function decide(data:Dataset,decision:Decision|undefined,accept=false,fil
  else delete review.flag
  const checks={...data.checks,[id]:review}
  const visible=queue({...data,checks},filter,semantic)
+ if(isWorkFilter(filter)){
+  // Preserve the visible order, including return-first ordering, when a decision
+  // removes the current episode or releases another episode from a linked hold.
+  const before=queue(data,filter,semantic),at=before.findIndex(x=>x.n===data.episode)
+  const ids=new Set(visible.map(x=>x.n))
+  const next=before.slice(at+1).concat(before.slice(0,at)).find(x=>ids.has(x.n))
+  return {...data,checks,episode:!decision||ids.has(data.episode)?data.episode:next?.n??visible[0]?.n??data.episode}
+ }
  const pending=visible.filter(({v})=>!reviewed(checks[v.episodeIndex],semantic))
  const after=(list:typeof visible)=>(list.find(x=>x.n>data.episode)??list[0])?.n
  const stay=visible.some(x=>x.n===data.episode)

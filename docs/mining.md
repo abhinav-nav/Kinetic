@@ -48,6 +48,10 @@ A regression check using the eight eligible recoveries challenged one earlier wr
 
 ## Review a subset
 
+Use [Review queue](field.md#review-queue) to separate actionable labels from open investigations. For example, the initial UR5 Ready queue has 40 episodes and 16,573 rows. Its first eight entries have a return supported by the automatic checks. Episode 14's preview opens at F234, on the second grip, because that is the proposed return. Another 13 episodes need attention. An eligible proposal still requires a person to review it.
+
+In **Projects**, active confirmation and row counts exclude paused recoveries. Select a linked hold to inspect its source flag. For an older saved project, opening it recalculates these counts without replacing decisions or changing its save date.
+
 **Fewer targets** filters to 19 UR5 proposals that omit a color named in the full task. The evidence dialog highlights the omitted object. This is a prompt for inspection, since the uncut task spans multiple segments. **Eligible** and **Withheld** show the automated checks. Decisions advance to the next pending item in the selected queue, wrapping once. Undo returns to that item. A filter changes what you review. The split is always calculated across the dataset.
 
 Turn on **Save review in this tab** to retain decisions and notes across reloads for an installed dataset. Reopening the same dataset checks the exact source and model run before restoring confirmations. Uncheck it to remove the tab copy for that dataset. Imported customer folders and raw logs never use this feature. Export the review JSON for a durable copy.

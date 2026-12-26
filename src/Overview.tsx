@@ -17,6 +17,8 @@ import {MiningPanel} from './MiningPanel.tsx'
 import {ProjectSave} from './ProjectSave.tsx'
 import {loadProject,projectError,projectLink} from './projects.ts'
 import {Training} from './Training.tsx'
+import {EpisodeFinder} from './EpisodeFinder.tsx'
+import {counts,isWorkFilter,labelPin,reviewWork,stageFilter} from './reviewQueue.ts'
 import {download} from './archive.ts'
 import './desk.css'
 
@@ -88,14 +90,15 @@ function FolderCheck({result}:{result:NonNullable<Field['inspection']>}){
 }
 
 type Pin={frame:number,camera:number}
-function EpisodePlayer({ep,label,forecast,initialPin,blocker,dependent,related,accepted,flag,example,field,clip,sibling,onSibling,reportDecision,reviewed,note,annotate,undo,canUndo}:{
- ep:Episode,label?:Label,forecast?:ForecastCase,initialPin?:Pin,blocker?:LabelFlag,dependent?:RecoveryLink,related:(n:number,pin?:Pin)=>void,accepted?:string,example:boolean,field?:Field,clip?:Clip,sibling?:Clip,onSibling:()=>void,reportDecision:(d:Decision|undefined,accept?:boolean,flag?:LabelFlag)=>void,flag?:LabelFlag,reviewed?:Decision,note:string,
+function EpisodePlayer({ep,label,queueOpen,forecast,initialPin,blocker,dependent,related,accepted,flag,example,field,clip,sibling,onSibling,reportDecision,reviewed,note,annotate,undo,canUndo}:{
+ ep:Episode,label?:Label,queueOpen:boolean,forecast?:ForecastCase,initialPin?:Pin,blocker?:LabelFlag,dependent?:RecoveryLink,related:(n:number,pin?:Pin)=>void,accepted?:string,example:boolean,field?:Field,clip?:Clip,sibling?:Clip,onSibling:()=>void,reportDecision:(d:Decision|undefined,accept?:boolean,flag?:LabelFlag)=>void,flag?:LabelFlag,reviewed?:Decision,note:string,
  annotate:(text:string)=>void,undo:()=>void,canUndo:boolean
 }){
  const [issueIndex,inspect]=useState(0),issue=ep.issues[issueIndex]
  const [row,setRow]=useState(()=>initialPin?.frame??forecast?.anchor??(label&&flag?.frame)??label?.events[0]?.frame??issueRow(ep,issue)),[playing,setPlaying]=useState(false)
  const [excerpt,limit]=useState<Excerpt>()
  const play=useCallback((next:boolean)=>{limit(undefined);setPlaying(next)},[])
+ useEffect(()=>{if(queueOpen)play(false)},[queueOpen,play])
  const views=label&&field?cameraRoles(field.pack):undefined
  function preview(i:number){
   const ev=label?.events[i]
@@ -275,7 +278,7 @@ export function Overview(props:Props){
   if(params.get('station')!=='project'&&params.get('practice')==='1'){setInitial(dataset());return}
   let active=true
   if(params.get('station')==='project'){
-   loadProject(params.get('id')??'',params.get('queue')).then(d=>{if(active)setInitial(d)})
+   loadProject(params.get('id')??'',params.get('queue'),{motion:params.get('view')==='motion',resume:params.get('resume')==='1'}).then(d=>{if(active)setInitial(d)})
     .catch(e=>{if(active)fail(projectError(e))})
    return ()=>{active=false}
   }
@@ -293,13 +296,13 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  const field=data.field,pack=field?.pack,clip=pack?.episodes[data.episode]
  const [viewLabels,setView]=useState(()=>{
   const params=new URLSearchParams(location.search)
-  if(initial.project)return params.has('queue')?!!field?.annotations:initial.project.labels
+  if(initial.project)return params.has('queue')?params.get('view')!=='motion'&&!!field?.annotations:initial.project.labels
   return params.has('labels')||!!(browserOnly&&field?.files&&field.annotations)
  })
  const batch=field?.annotations,labels=!!batch&&viewLabels
  const [filter,choose]=useState(()=>{
   const name=new URLSearchParams(location.search).get('queue')??'all'
-  if((!field?.key&&!initial.project)||!['flagged','linked','subset','returns','recovery','eligible','unresolved','pending','hold','inspect','clean','wrap','idle','paired'].includes(name))return 'all'
+  if((!field?.key&&!initial.project)||!isWorkFilter(name)&&!['flagged','linked','subset','returns','recovery','eligible','unresolved','pending','hold','inspect','clean','wrap','idle','paired'].includes(name))return 'all'
   return queue(initial,name,labels).some(item=>item.n===initial.episode)?name:'all'
  })
  // Each episode mounts a fresh player. Consume an explicit camera jump only on arrival.
@@ -320,7 +323,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   cache.current=data
   const route=new URLSearchParams(location.search).get('station')
   if(data.project){
-   history.replaceState(null,'',projectLink(data.project.id)+(filter==='all'?'':'&queue='+filter))
+   history.replaceState(null,'',projectLink(data.project.id)+(filter==='all'?'':'&queue='+filter+'&resume=1'+(!labels?'&view=motion':'')))
    return
   }
   if(route!==''&&route!=='project')return
@@ -331,7 +334,9 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  const [replace,ask]=useState<Dataset>()
  const [incoming,preview]=useState<ReturnType<typeof previewFlags>>()
  const [revision,bump]=useState(0)
- const [undo,remember]=useState<{index:number,prior?:Decision,accepted?:string,flag?:LabelFlag}>()
+ const [queueOpen,toggleQueue]=useState(false)
+ const [jump,restart]=useState(0)
+ const [undo,remember]=useState<{index:number,scope?:string,prior?:Decision,accepted?:string,flag?:LabelFlag}>()
  const [error,fail]=useState(''),[drag,hover]=useState(false),[busy,loading]=useState(false)
  const [status,say]=useState(initial.tabSave==='on'?'Restored this tab’s review':'')
  const input=useRef<HTMLInputElement>(null),token=useRef(0),list=useRef<HTMLDivElement>(null)
@@ -344,13 +349,15 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  const linked=labels?queue(data,'linked',true):[]
  const dependent=labels&&sibling?recoveryLink(data,pack!.episodes.indexOf(sibling)):undefined
  const total=filter==='pending'?report.episodeCount:visible.length
- const done=filter==='pending'?total-visible.length:visible.filter(({v})=>isReviewed(checks[v.episodeIndex],labels)).length
+ const work=useMemo(()=>counts(reviewWork(data,labels)),[data,labels])
+ const done=filter==='all'?work.finished:filter==='pending'?total-visible.length:visible.filter(({v})=>isReviewed(checks[v.episodeIndex],labels)).length
  const hasSubset=batch?.labels.some((l,n)=>omittedTargets(pack!.episodes[n].task,l).length)
  function filterBy(value:string,semantic=labels,first=false){
   const subset=queue(data,value,semantic)
   choose(value)
-  if(subset.length&&(first||!subset.some(x=>x.n===episode))){
-   const target=subset.find(({v})=>!isReviewed(checks[v.episodeIndex],semantic))??subset[0]
+  if(isWorkFilter(value)){resetStudy(undefined);restart(i=>i+1)}
+  if(subset.length&&(first||stageFilter(value)||!subset.some(x=>x.n===episode))){
+   const target=stageFilter(value)?subset[0]:subset.find(({v})=>!isReviewed(checks[v.episodeIndex],semantic))??subset[0]
    change(target.n)
   }
  }
@@ -379,17 +386,20 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  function change(index:number){update({...data,episode:index})}
  function decision(d:Decision|undefined,accept=false,flag?:LabelFlag){
   const changed=decide(data,d,accept,filter,labels,flag)
-  remember({index:episode,prior:review?.decision,accepted:review?.accepted,flag:review?.flag})
+  remember({index:episode,scope:isWorkFilter(filter)?filter:undefined,prior:review?.decision,accepted:review?.accepted,flag:review?.flag})
   update(changed)
-  if(!queue(changed,filter,labels).length)choose('all')
-  say('Episode '+id(idx)+(d==='flag'?' flagged':d==='exclude'?' excluded':d==='keep'?accept?' label confirmed':' kept':' reopened'))
+  const remaining=queue(changed,filter,labels)
+  if(!remaining.some(({n})=>n===changed.episode))choose('all')
+  const message='Episode '+id(idx)+(d==='flag'?' flagged':d==='exclude'?' excluded':d==='keep'?accept?' label confirmed':' kept':' reopened')
+  say(message+(filter==='ready'&&!remaining.length?' · Ready queue cleared':''))
  }
  function revert(){
   if(!undo)return
   const n=report.episodes[undo.index].episodeIndex
   const restored={...data,episode:undo.index,checks:{...checks,[n]:{...checks[n],decision:undo.prior,accepted:undo.accepted,flag:undo.flag}}}
   update(restored)
-  if(!queue(restored,filter,labels).some(v=>v.n===undo.index))choose('all')
+  const scope=undo.scope??filter
+  choose(queue(restored,scope,labels).some(v=>v.n===undo.index)?scope:'all')
   remember(undefined);say('Decision undone')
  }
  useEffect(()=>{
@@ -420,7 +430,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   }finally{if(ticket===token.current)loading(false)}
  }
  async function inspect(files:FileList|null){
-  if(!files?.length||busy||replace||incoming)return
+  if(!files?.length||busy||replace||incoming||queueOpen)return
   fail('');say('')
   if(files.length!==1){fail(browserOnly?'Choose one CSV or JSONL log, or open a prepared folder.':'Choose one file. Use Capture → Batch videos for multiple recordings.');return}
   const file=files[0]
@@ -523,9 +533,14 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   </div>}
   <div className="dk-layout" inert={!!replace||busy}>
    <div className="dk-episodes">
-    <div className="dk-line dk-ep-head"><h3>Episodes <span>{visible.length}</span></h3>
+    <div className="dk-line dk-ep-head">
+     <EpisodeFinder key={revision+':'+labels} data={data} semantic={labels} filter={filter} count={visible.length} onToggle={toggleQueue}
+      open={(n,scope,pin)=>{
+       choose(scope);change(n);arrive(pin);resetStudy(undefined);restart(i=>i+1)
+      }}/>
      <label><select aria-label="Filter episodes" value={filter} onChange={e=>filterBy(e.target.value)}>
-      <option value="all">All</option>{labels&&<>{batch?.labels.some(l=>l.proposed.kind==='recovery')&&<option value="recovery">Recovery</option>}{batch?.labels.some(returnConflict)&&<option value="returns">Return conflicts</option>}{hasSubset&&<option value="subset">Fewer targets</option>}<option value="eligible">Eligible</option><option value="flagged">Flagged</option>{!!linked.length&&<option value="linked">Linked holds</option>}<option value="unresolved">Withheld</option></>}{field?.key==='ur5'&&<><option value="paired">Paired</option><option value="wrap">Wraps</option></>}{field?.key==='so101'&&<option value="idle">Dwell</option>}<option value="pending">Pending</option><option value="hold">Hold</option><option value="inspect">Inspect</option><option value="clean">Clean</option>
+      <option value="all">All</option><option value="ready">Ready</option><option value="attention">Needs attention</option>
+      <option value="finished">Reviewed</option>{filter==='integrity'&&<option value="integrity">Data holds</option>}{labels&&<>{batch?.labels.some(l=>l.proposed.kind==='recovery')&&<option value="recovery">Recovery</option>}{batch?.labels.some(returnConflict)&&<option value="returns">Return conflicts</option>}{hasSubset&&<option value="subset">Fewer targets</option>}<option value="eligible">Eligible</option><option value="flagged">Flagged</option>{!!linked.length&&<option value="linked">Linked holds</option>}<option value="unresolved">Withheld</option>{filter==='withheld'&&<option value="withheld">Still withheld</option>}</>}{field?.key==='ur5'&&<><option value="paired">Paired</option><option value="wrap">Wraps</option></>}{field?.key==='so101'&&<option value="idle">Dwell</option>}<option value="pending">Pending</option><option value="hold">Hold</option><option value="inspect">Inspect</option><option value="clean">Clean</option>
      </select><ChevronsUpDown/></label>
     </div>
     <div className="dk-choices" ref={list}>
@@ -539,9 +554,10 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
      })}
      {!visible.length&&<button className="dk-no-match" onClick={()=>choose('all')}>No matches · Show all episodes</button>}
     </div>
-    {filter==='linked'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>Resolve the earlier grip</div>:filter==='flagged'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>{total===1?'One flag to resolve':total+' flags to resolve'}</div>:!!total&&<div className="dk-meter"><progress aria-label="Reviewed episodes" value={done} max={total}/>{done===total?filter==='all'?'Review complete':'Selection reviewed':done+' / '+total+' reviewed'}</div>}
+    {stageFilter(filter)&&!!total?<div className="dk-meter">{filter==='ready'?'Ready for review':filter==='attention'?'Needs attention':'Reviewed'} · {total} {total===1?'episode':'episodes'} · {visible.reduce((sum,row)=>sum+row.v.frameCount,0).toLocaleString('en-US')} rows</div>:filter==='linked'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>Resolve the earlier grip</div>:filter==='flagged'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>{total===1?'One flag to resolve':total+' flags to resolve'}</div>:!!total&&<div className="dk-meter"><progress aria-label="Reviewed episodes" value={done} max={total}/><span>{done===total?filter==='all'?'Review complete':'Selection reviewed':done+' / '+total+' reviewed'}</span>
+     {filter==='all'&&work.attention>0&&<button className="eq-needs" onClick={()=>filterBy('attention',labels,true)}>{work.attention} to check <ArrowUpRight/></button>}</div>}
    </div>
-   {!!visible.length&&<EpisodePlayer initialPin={arrival} forecast={forecast} blocker={labels?linkedHold(data,episode):undefined} dependent={dependent?.prior===idx?dependent:undefined} key={revision+':'+idx+':'+labels} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} flag={review?.flag} related={(n,pin)=>{arrive(pin);follow(pack!.episodes.findIndex(c=>c.id===n))}} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
+   {!!visible.length&&<EpisodePlayer queueOpen={queueOpen} initialPin={arrival??(labels&&isWorkFilter(filter)?labelPin(data,episode):undefined)} forecast={forecast} blocker={labels?linkedHold(data,episode):undefined} dependent={dependent?.prior===idx?dependent:undefined} key={revision+':'+idx+':'+labels+':'+jump} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} flag={review?.flag} related={(n,pin)=>{arrive(pin);follow(pack!.episodes.findIndex(c=>c.id===n))}} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
     note={review?.note??''} annotate={note=>update({...data,checks:{...checks,[idx]:{...review,note}}})}/>}
    {!visible.length&&<div className="dk-review ml-empty"><h3>No episodes match this filter</h3><p>Choose another filter to continue reviewing.</p></div>}
   </div>

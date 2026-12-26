@@ -3,7 +3,7 @@ import type {EvidenceFrame} from './miningInput.ts'
 import {digest} from './fileDigest.ts'
 
 export type Crop={at:EvidenceFrame,jpeg:string}
-function waitForVideo(video:HTMLVideoElement,signal:AbortSignal,frame:number,fps:number){
+export function waitForVideo(video:HTMLVideoElement,signal:AbortSignal,frame:number,fps:number){
  return new Promise<void>((resolve,reject)=>{
   const timeout=setTimeout(()=>fail(),12000)
   let request:number|undefined

@@ -9,6 +9,18 @@ Open **Try product**. The dataset title switches between three pinned LeRobot da
 3. **SO-101 → Episode 27.** Inspect the opening dwell and the ending from frame 349 to 421. Both the six commands and six observed channels stay constant in each interval. Optional trimming keeps six samples of context plus the boundary pose. Across this dataset, 74 intervals in 48 episodes yield 1,964 candidate rows out of 19,178. Keep pauses needed by the task. The publisher describes these demonstrations as successful.
 4. **Repeated frames** cycles through consecutive identical decoded images in the source wrist stream. Of 703 such pairs, 695 have unchanged logged state. These are observations, with no automatic exclusion. Re-encoded viewing copies can have slightly different pixels.
 
+## Review queue
+
+Select **Review queue** above the episodes. The queue follows the active view. **Motion audit** concerns the recorded motion. **Training labels** concerns the proposed instruction. The numbers in the queue count original rows before trimming. Opening a queue never approves anything.
+
+- **Ready** shows episodes you can act on now. Training labels puts eligible recoveries first. A motion you already kept may still need a label. Inspect the wrist frame, command and measured state before confirming.
+- **Needs attention** lists flags that block another episode first, followed by other flags, linked recoveries, data holds and withheld labels. A disputed earlier pick pauses its dependent label even if someone confirmed it. Open the earlier flag to investigate. Reopening that flag restores a paused confirmation if no other holds apply.
+- **Reviewed** shows completed keeps and exclusions. Reopen an episode to change its decision. In the training view a keep needs a matching confirmed instruction to count here.
+
+Search the queue by episode number, note, issue, flag, recording ID or task. A number such as `#14` matches an exact episode. Use the arrow keys to change the highlighted result and Enter in the search field to open it. On a phone tap an episode to preview it, then open it or go back to **Results**. The preview checks the camera file and presentation time for the selected image. The graph displays the logged signals at that sample. For logs without cameras, only the trace is shown.
+
+Opening a result takes you to the full corresponding queue. Decisions advance through that queue. Search text is temporary and never enters the URL or an export. **Pending** in the filter still includes undecided items that have a hold. For work you can confirm now choose **Ready**. The split always considers the entire dataset and applies its own eligibility checks.
+
 ## Export and resume
 
 Keep, exclude, add notes or undo. Export review downloads local decisions. Import that JSON on the matching dataset to resume. Use **Save review in this tab** on an installed dataset for reload recovery, or export before refreshing. Select **Save project** to keep a local project with its imported files, decisions and notes. Wait until the station says **Saved**. Other people using the same browser profile can access those files. Unsaved imports stay in memory. Export important decisions before replacing the dataset or closing the tab. Notes can contain sensitive information. The review and draft ZIP stay on your device unless you share them.

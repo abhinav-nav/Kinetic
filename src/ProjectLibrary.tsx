@@ -29,7 +29,7 @@ function Reference({dataset}:{dataset:Key}){
 }
 
 function ProjectRow({card,remove}:{card:ProjectCard,remove:()=>void}){
- const href=projectLink(card.id),done=card.episodes-card.pending
+ const href=projectLink(card.id),work=card.work,done=work?.finished??card.episodes-card.pending
  const last=new Date(card.updated)
  return <article className="kp-project">
   <div>
@@ -40,13 +40,19 @@ function ProjectRow({card,remove}:{card:ProjectCard,remove:()=>void}){
   <div className="kp-progress">
    <p>{done} of {card.episodes} reviewed</p>
    <progress max={card.episodes} value={done} aria-label="Episodes reviewed"/>
-   {card.labels&&<span>{card.confirmed} {card.confirmed===1?'label':'labels'} confirmed</span>}
+   {card.labels&&<span>{card.confirmed} {card.confirmed===1?'label':'labels'} {work?'confirmed':'saved'}{work?.paused?' · '+work.paused+' paused':''}</span>}
+   {work&&work.kept>0&&card.labels&&<span>{work.keptRows.toLocaleString('en-US')} confirmed rows</span>}
   </div>
   <div className="kp-tasks">
-   {card.pending>0&&<a href={href+'&queue=pending'}>{card.pending} pending <ArrowUpRight/></a>}
+   {work&&work.attention>0?<>
+    {work.ready>0&&<a href={href+'&queue=ready'}>{work.ready} ready <ArrowUpRight/></a>}
+    {work.linked>0&&<a href={href+'&queue=linked'}>{work.linked} linked {work.linked===1?'hold':'holds'} <ArrowUpRight/></a>}
+    {work.withheld>0&&<a href={href+'&queue=withheld'}>{work.withheld} withheld <ArrowUpRight/></a>}
+    {work.integrity>0&&<a href={href+'&queue=integrity'}>{work.integrity} on hold <ArrowUpRight/></a>}
+   </>:card.pending>0&&<a href={href+'&queue=pending'}>{card.pending} pending <ArrowUpRight/></a>}
    {card.flagged>0&&<a href={href+'&queue=flagged'}>{card.flagged} flagged <ArrowUpRight/></a>}
-   {card.hold>0&&<a href={href+'&queue=hold'}>{card.hold} on hold <ArrowUpRight/></a>}
-   {!card.pending&&!card.flagged&&!card.hold&&<span>Review complete</span>}
+   {!work&&card.hold>0&&<a href={href+'&queue=hold'}>{card.hold} on hold <ArrowUpRight/></a>}
+   {(work?work.finished===card.episodes:!card.pending&&!card.flagged&&!card.hold)&&<span>Review complete</span>}
   </div>
   <div className="kp-links">
    <a href={href}>Resume <ArrowRight/></a>

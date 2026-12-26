@@ -1,12 +1,15 @@
 import {fromField,localLog,queue,restoreReview,reviewFile,type Dataset} from './desk.ts'
 import {collections,importFolder,loadField,type Key} from './field.ts'
 import {digest} from './fileDigest.ts'
+import {counts,isWorkFilter,reviewWork} from './reviewQueue.ts'
 
 type Identity={id:string,name:string,version:number}
 export type ProjectHandle=Identity&{saved:Dataset['checks'],episode:number,labels:boolean}
 export type ProjectCard=Identity&{
  source:string,updated:number,episodes:number,frames:number,bytes:number,
  pending:number,flagged:number,hold:number,confirmed:number,labels:boolean
+ // Optional for v1 cards written before work queues. A fresh save recomputes it.
+ work?:ReturnType<typeof counts>
 }
 type Piece={name:string,bytes:Blob}
 type Input={kind:'reference',key:Key}|{kind:'log'|'folder',files:Piece[]}
@@ -110,10 +113,11 @@ function snapshot(data:Dataset,labels:boolean,identity:Identity):Snapshot{
 }
 function summarize(data:Dataset,identity:Identity):ProjectCard{
  const labels=!!data.field?.annotations
+ const work=counts(reviewWork(data,labels))
  return {...identity,updated:Date.now(),source:data.field?.pack.repo??data.name,bytes:projectBytes(data),
   episodes:data.report.episodeCount,frames:data.report.frameCount,labels,
   pending:queue(data,'pending',labels).length,flagged:queue(data,'flagged',labels).length,
-  hold:queue(data,'hold',labels).length,confirmed:Object.values(data.checks).filter(c=>c.accepted).length}
+  hold:queue(data,'hold',labels).length,confirmed:labels?work.kept:0,work}
 }
 // A name always creates a fresh project, including explicit conflict resolution.
 // Updates compare the version and source in the same transaction as the write.
@@ -138,7 +142,20 @@ export async function saveProject(data:Dataset,labels:boolean,name?:string):Prom
  })
  return {...identity,saved:data.checks,episode:data.episode,labels}
 }
-export async function loadProject(id:string,filter?:string|null):Promise<Dataset>{
+// Rebuild derived counts after opening a verified legacy project. A simultaneous
+// save or delete always wins. Review data and project timestamps stay untouched.
+async function refreshCounts(card:ProjectCard,data:Dataset){
+ const current=summarize(data,{name:card.name,id:card.id,version:card.version})
+ await transact<void>(['cards'],'readwrite',(tx,done)=>{
+  const store=tx.objectStore('cards'),request=store.get(card.id)
+  request.onsuccess=()=>{
+   if(request.result?.version===card.version&&!request.result?.work)
+    store.put({...current,updated:card.updated},card.id)
+   done()
+  }
+ })
+}
+export async function loadProject(id:string,filter?:string|null,options:{motion?:boolean,resume?:boolean}={}):Promise<Dataset>{
  const missing='Project unavailable in this browser. Check the original site and browser profile, or reopen your data.'
  if(!/^[a-f0-9-]{36}$/.test(id))throw Error(missing)
  const [card,review,input]=await transact<[ProjectCard,Snapshot,Input]>(stores,'readonly',(tx,done)=>{
@@ -157,6 +174,10 @@ export async function loadProject(id:string,filter?:string|null):Promise<Dataset
  if(stamp(fresh)!==review.stamp)throw Error('This recording or its labels changed. Reopen the original version to continue.')
  const restored=restoreReview(fresh,review.body)
  const project={id,name:card.name,version:card.version,episode:review.episode,labels:review.labels,saved:restored.checks}
- const target=filter&&['pending','flagged','hold'].includes(filter)?queue(restored,filter,card.labels)[0]:undefined
+ // Rebuilding derived counts is best effort on read-only or low-storage profiles.
+ if(!card.work)await refreshCounts(card,restored).catch(()=>{})
+ const candidates=filter&&(isWorkFilter(filter)||['pending','flagged','hold','linked'].includes(filter))?
+  queue(restored,filter,!options.motion&&!!restored.field?.annotations):[]
+ const target=(options.resume?candidates.find(row=>row.n===review.episode):undefined)??candidates[0]
  return {...restored,project,episode:target?.n??(restored.report.episodes[review.episode]?review.episode:restored.episode)}
 }
