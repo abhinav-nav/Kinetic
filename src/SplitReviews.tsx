@@ -6,15 +6,16 @@ import {reviewPlan,type Goal,type Suggestion} from './splitPlanner.ts'
 import type {WindowShape} from './actionWindows.ts'
 import './splitReviews.css'
 
-export type Visit={target:Pick<Suggestion,'n'|'episode'|'split'|'camera'|'frame'>,back:()=>void,
+export type Visit={target:Pick<Suggestion,'n'|'episode'|'camera'|'frame'>&{split:Suggestion['split']|'omit'},back:()=>void,
+ check?:{subject:number,semantic:boolean},
  forecast?:ForecastCase,checks?:Dataset['checks']}
 const num=(n:number)=>n.toLocaleString('en-US')
 const roles={return:'returns',place:'placements',motion:'motion'}
 
 export function WindowSettings({shape,change}:{shape:WindowShape,change:(next:WindowShape)=>void}){
  return <div className="split-shape">
-  <label>State history<select value={shape.history} onChange={e=>change({...shape,history:+e.target.value})}>{[1,2,4,8].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
-  <label>Action steps<select value={shape.horizon} onChange={e=>change({...shape,horizon:+e.target.value})}>{[1,8,16,32,50,64].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
+  <label>State history<select value={shape.history} onChange={e=>change({...shape,history:+e.target.value})}>{Array.from(new Set([1,2,4,8,shape.history])).sort((a,b)=>a-b).map(n=><option key={n} value={n}>{n}</option>)}</select></label>
+  <label>Action steps<select value={shape.horizon} onChange={e=>change({...shape,horizon:+e.target.value})}>{Array.from(new Set([1,8,16,32,50,64,shape.horizon])).sort((a,b)=>a-b).map(n=><option key={n} value={n}>{n}</option>)}</select></label>
  </div>
 }
 

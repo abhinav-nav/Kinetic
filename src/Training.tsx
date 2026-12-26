@@ -6,6 +6,8 @@ import {plan,exportSplit,exportWithCameras,cameraLimitMiB,taskCoverage} from './
 import {gripCounts,gripTargets} from './grips.ts'
 import {bytesPerAnchor,countWindows,defaultWindows,maxArrayBytes} from './actionWindows.ts'
 import {forecastCoverage,type Goal} from './splitPlanner.ts'
+import {CheckSplit} from './CheckSplit.tsx'
+import type {SplitProof} from './checkSplit.ts'
 import {SplitForecast} from './SplitForecast.tsx'
 import {forecastCase} from './Forecast.tsx'
 import type {LocalReport} from './forecastReport.ts'
@@ -45,7 +47,8 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
  const field=data.field!,p=field.pack
  const dialog=useRef<HTMLDialogElement>(null)
  const [shown,show]=useState(false)
- const [tab,screen]=useState<'export'|'plan'|'forecast'>('export')
+ const [tab,screen]=useState<'export'|'plan'|'forecast'|'check'>('export')
+ const [proof,checked]=useState<SplitProof>()
  const planning=tab==='plan'
  const [goal,select]=useState<Goal>(p.robot==='ur5'&&field.annotations?.labels.some(l=>l.proposed.kind==='recovery')?'study':'forecast')
  function display(next:typeof tab){
@@ -108,12 +111,22 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
   <dialog className="split-dialog" data-plan={planning} onClose={()=>{if(dialog.current?.open)return;controller.current?.abort();controller.current=null;update('');show(false);visible(false)}} onChange={()=>fail('')} ref={dialog} aria-label="Prepare split">
    <div className="dk-line"><h2>Prepare split</h2><button onClick={()=>dialog.current?.close()} aria-label="Close split"><X/></button></div>
    <p>{p.name} · {p.frames.toLocaleString('en-US')} rows · {p.episodes.length} episodes</p>
-   {field.annotations&&<div className="sr-nav" role="group" aria-label="Split tools">
+   <div className="sr-nav" data-tools={field.annotations?4:2} role="group" aria-label="Split tools">
     <button disabled={!!progress} aria-pressed={tab==='export'} onClick={()=>screen('export')}>Export ZIP</button>
-    <button disabled={!!progress} aria-pressed={planning} onClick={()=>screen('plan')}>Plan reviews</button>
-    <button disabled={!!progress} aria-pressed={tab==='forecast'} onClick={()=>screen('forecast')}>Forecast</button>
-   </div>}
-   {shown&&(tab==='forecast'?<SplitForecast key={[semantic,arrays,pending,trim,history,horizon,cameras].join('-')}
+    {field.annotations&&<>
+     <button disabled={!!progress} aria-pressed={planning} onClick={()=>screen('plan')}>Plan reviews</button>
+     <button disabled={!!progress} aria-pressed={tab==='forecast'} onClick={()=>screen('forecast')}>Forecast</button>
+    </>}
+    <button disabled={!!progress} aria-pressed={tab==='check'} onClick={()=>screen('check')}>Check ZIP</button>
+   </div>
+   {shown&&(tab==='check'?<CheckSplit data={data} proof={proof} store={checked} open={visit=>{
+    dialog.current?.close()
+    review({...visit,back:()=>display('check')})
+   }} prepare={({options:o,clips})=>{
+    setTrim(o.trim);setSemantic(!!o.semantic);setPending(o.pending);setArrays(!!o.windows);includeCameras(clips>0)
+    if(o.windows)change(o.windows)
+    screen('export')
+   }}/>:tab==='forecast'?<SplitForecast key={[semantic,arrays,pending,trim,history,horizon,cameras].join('-')}
     {...{data,options,withMedia,result,oversize,save,progress,error}} view={current} show={value=>store({...value,identity})}
     usable={!!usable?.forecast} setDraft={setPending} enable={()=>{setSemantic(true);setPending(false);setArrays(true)}}
     planView={()=>screen('plan')} exportView={()=>screen('export')}

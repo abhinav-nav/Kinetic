@@ -420,7 +420,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   const result=decide(data,d,accept,filter,labels,flag)
   // A directed review stays on the evidence so the reviewer can undo,
   // add notes or return to the plan without landing on an unrelated clip.
-  const changed=visit?.target.n===episode&&filter==='all'&&labels?{...result,episode}:result
+  const changed=visit?.target.n===episode&&filter==='all'&&(labels||visit.check)?{...result,episode}:result
   remember({index:episode,scope:isWorkFilter(filter)?filter:undefined,prior:review?.decision,accepted:review?.accepted,flag:review?.flag})
   update(changed)
   const remaining=queue(changed,filter,labels)
@@ -471,6 +471,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   const file=files[0]
   if(!file.size){fail('That file is empty. Choose a recording or a robot action log.');return}
   if(file.type.startsWith('video/')||/\.(webm|mp4|mov|m4v)$/i.test(file.name)){if(browserOnly)fail('To compare video and motion, choose Open LeRobot folder and select a prepared folder with its manifest.');else go(file,'Capture');return}
+  if(field&&/\.zip$/i.test(file.name)){fail('To check a training ZIP from this recording, open Prepare split → Check ZIP.');return}
   if(/\.json$/i.test(file.name)){
    if(file.size>trajectoryLimits.maxBytes){fail('Review exceeds 8 MiB.');return}
    const ticket=++token.current
@@ -506,7 +507,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   if(data.file)go(data.file,'Trajectories')
   else go(undefined,'Trajectories')
  }
- return <div className="dk" onDragOver={e=>{e.preventDefault();hover(true)}} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))hover(false)}}
+ return <div className="dk" onDragOver={e=>{e.preventDefault();if(!splitOpen)hover(true)}} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))hover(false)}}
   onDrop={e=>{e.preventDefault();hover(false);void inspect(e.dataTransfer.files)}}>
   {receipt&&field?.pack.local&&<LocalOrigin field={field} close={()=>showReceipt(false)}/>}
   {snapshot&&<SnapshotDialog files={snapshot} ready={d=>void load(Promise.resolve(d))} close={()=>scan(undefined)} open={()=>folder.current?.click()}/>}
@@ -554,7 +555,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
      track(next)
      if(!next)return
      const {n,frame,camera}=next.target
-     say('');setView(true);choose('all');resetStudy(undefined);arrive({frame,camera,axis:next.forecast?.axis});change(n);restart(i=>i+1)
+     say('');setView(next.check?.semantic??true);choose('all');resetStudy(undefined);arrive({frame,camera,axis:next.forecast?.axis});change(n);restart(i=>i+1)
     }}/>}
    </div>
   </div>
@@ -588,11 +589,11 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
    <button onClick={()=>open(replace,true)}>{replace.report===report?'Replace review':'Replace dataset'}</button>
   </div>}
   {visit&&<section className="sr-visit" aria-label="Split review" inert={!!replace||busy}>
-   <div><b>Episode {visit.target.episode} · {visit.target.split}</b>
-    <span role="status">{visit.forecast?(visit.checks===checks?'Forecast · +'+visit.forecast.step+(visit.forecast.step===1?' frame':' frames'):'Review changed · rerun the forecast'):linkedHold(data,visit.target.n)?'Recovery on hold':checks[visit.target.episode]?.accepted?'Label confirmed':
+   <div><b>Episode {visit.target.episode} · {visit.check?(visit.target.episode===visit.check.subject?'ZIP check':'Linked to episode '+visit.check.subject):visit.target.split}</b>
+    <span role="status">{visit.forecast?(visit.checks===checks?'Forecast · +'+visit.forecast.step+(visit.forecast.step===1?' frame':' frames'):'Review changed · rerun the forecast'):visit.check?(visit.target.episode===idx?'Inspect review evidence':'Review in progress'):linkedHold(data,visit.target.n)?'Recovery on hold':checks[visit.target.episode]?.accepted?'Label confirmed':
      checks[visit.target.episode]?.decision==='exclude'?'Excluded':checks[visit.target.episode]?.flag?'Flagged':
       idx===visit.target.episode?'Check the wrist evidence':'Review in progress'}</span></div>
-   <button ref={back} onClick={()=>{visit.back();track(undefined)}}>{visit.forecast?'Back to forecast':'Back to plan'} <ChevronRight/></button>
+   <button ref={back} onClick={()=>{visit.back();track(undefined)}}>{visit.check?'Back to check':visit.forecast?'Back to forecast':'Back to plan'} <ChevronRight/></button>
   </section>}
   <div className="dk-layout" inert={!!replace||busy}>
    <div className="dk-episodes">
