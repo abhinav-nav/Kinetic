@@ -10,6 +10,7 @@ import {Activity,ArrowLeft,ArrowRight,Camera,CheckCircle2,ChevronRight,Download,
 import {Player,shortId,StatusPill,TaskLine} from './view.tsx'
 import {listQueue,saveTake,readTake,removeTake,exportIndex,type QueueEntry} from './storage.ts'
 import {type Take,unpack,download} from './archive.ts'
+import type {RetryTarget} from './Capture.tsx'
 import {type Command,cap,titles} from './domain.ts'
 import {simulate,offscreen,motionScenarios as scenarios,type Scene} from './scene.ts'
 import {ContinuityReport} from './ContinuityReport.tsx'
@@ -80,7 +81,8 @@ function Bench({go}:{go:(s:Scene)=>void}){
  <div className="source"><a className="secondary" href="/bench.json" download="kinetic-benchmark.json"><Download/> Raw results</a><a className="primary" href="/bench.html" target="_blank" rel="noreferrer">Physical test bench <ArrowRight/></a></div></div>
 }
 function App(){
- const [route,navTo]=useState<Route>('Replay'),[scene,change]=useState<Scene>('detour'),[takes,set]=useState<QueueEntry[]>([]),[stored,choose]=useState<Take>(),[parent,retry]=useState<Take>(),[message,notify]=useState(''),[enabled,enable]=useState(false),[filter,filterBy]=useState('all')
+ const [route,navTo]=useState<Route>('Replay'),[scene,change]=useState<Scene>('detour'),[takes,set]=useState<QueueEntry[]>([]),[stored,choose]=useState<Take>(),[parent,retry]=useState<RetryTarget>(),[message,notify]=useState(''),[enabled,enable]=useState(false),[filter,filterBy]=useState('all')
+ const [replacement,prepareRetry]=useState<{projectId:string,takeId:string}>()
  const sequence=useRef(0),revision=useRef(0)
  const [batch,batchBy]=useState('')
  const [handoff,sendBatch]=useState('')
@@ -109,7 +111,7 @@ function App(){
   }).catch(()=>{})
   return ()=>{cancelled=true}
  },[route,takes,stored])
- const pick=(next:Route)=>{sequence.current++;pending(false);navTo(next);choose(undefined);retry(undefined);notify('');sendBatch('');if(next!=='Review')batchBy('');window.scrollTo(0,0)}
+ const pick=(next:Route)=>{sequence.current++;pending(false);navTo(next);choose(undefined);retry(undefined);prepareRetry(undefined);notify('');sendBatch('');if(next!=='Review')batchBy('');window.scrollTo(0,0)}
  function reviewBatch(id:string){pick('Review');filterBy('all');batchBy(id)}
  const select=async(t:Take)=>{
   pick('Review')
@@ -179,15 +181,16 @@ function App(){
  </div>
  {message&&<p className="notice" role="alert">{message}</p>}
  {route==='Replay'&&<Demo {...{scene,change,enabled,save,select}} live={()=>pick('Capture')}/>}
- {route==='Capture'&&<Suspense fallback={<p role="status">Opening capture…</p>}><Live enabled={enabled} parent={parent} save={t=>update(()=>saveTake(t,!t.batch))} open={select} reviewBatch={reviewBatch}/></Suspense>}
+ {route==='Capture'&&<Suspense fallback={<p role="status">Opening capture…</p>}><Live enabled={enabled} parent={parent} save={t=>update(()=>saveTake(t,!t.batch))} open={select} reviewBatch={reviewBatch}
+  returnToProject={(projectId,takeId)=>{pick('Workspace');prepareRetry({projectId,takeId})}}/></Suspense>}
  {route==='Review'&&(loading?<p className="notice" role="status">Loading and validating evidence…</p>:stored?<>
   {stored.batch&&<div className="row batch-scope">
    <button className="sub" onClick={()=>reviewBatch(stored.batch!.id)}>Batch {stored.batch.id.slice(0,7)} · Clip {stored.batch.item} of {stored.batch.total}</button>
    <strong>Source SHA-256 · {stored.batch.sha256.slice(0,12)}…</strong>
    {next&&<button className="secondary" onClick={()=>select(next)}>Next pending · {next.batch!.item} <ArrowRight/></button>}
   </div>}
-  <Player key={stored.id} c={stored} stored={stored} enabled={enabled} save={save} select={select} retry={()=>{pick('Capture');retry({...stored,frames:undefined})}}/>
-  {stored.parent&&!takes.some(t=>t.id===stored.parent)&&<p className="notice">Parent {stored.parent.slice(0,7)} is missing from this local queue. This retry is unlinked.</p>}
+  <Player key={stored.id} c={stored} stored={stored} enabled={enabled} save={save} select={select} retry={()=>{pick('Capture');retry({id:stored.id,origin:stored.origin,command:stored.command})}}/>
+  {stored.parent&&!takes.some(t=>t.id===stored.parent)&&<p className="notice">Parent {stored.parent.slice(0,7)} is missing from this local queue. A team link is visible only in a project containing both attempts.</p>}
   <div className="row links">{takes.filter(t=>t.id===stored.parent||t.parent===stored.id).map(t=><button key={t.id} className="sub" onClick={()=>select(t)}>{stored.parent===t.id?'Parent':'Retry'} · {shortId(t)} <ArrowRight/></button>)}<button className="sub danger" onClick={()=>erase(stored)}><Trash2/> Delete local take</button></div>
  </>:<section className="panel bench">
  <div className="row archive-summary"><span>{takes.length} takes · {mib(media)} encoded frames{usage?' · '+mib(usage.available)+' estimated site space left':''}</span><button onClick={()=>void refresh()}>Refresh queue</button></div>
@@ -213,7 +216,11 @@ function App(){
  </section>)}
  {route==='Recorder'&&<Suspense fallback={<p role="status">Opening recorder…</p>}><Recorder takes={takes}/></Suspense>}
  {route==='Validation'&&<Bench go={s=>{change(s);pick('Replay')}}/>}
- {route==='Workspace'&&<Suspense fallback={<p role="status">Opening workspace…</p>}><Workspace takes={takes} handoff={handoff}/></Suspense>}
+ {route==='Workspace'&&<Suspense fallback={<p role="status">Opening workspace…</p>}><Workspace takes={takes} handoff={handoff} replacement={replacement}
+   retry={({takeId,projectId,origin,task})=>{
+    pick('Capture')
+    retry({id:takeId,projectId,origin,command:{source:'Local',task,text:'Move the '+task.object+' block into the '+task.bin+' bin.'}})
+   }}/></Suspense>}
  <footer><span> Kinetic · Station 01</span><span><Activity size={14}/> Local motion analysis &nbsp; / &nbsp; v0.1</span></footer>
  </main></>
 }

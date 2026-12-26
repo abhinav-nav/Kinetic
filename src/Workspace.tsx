@@ -11,6 +11,8 @@ import {Evidence,EvidenceComparison,TaskLine,Timeline} from './view.tsx'
 import {TaskComparison} from './TaskComparison.tsx'
 import {CommandProof} from './CommandProof.tsx'
 import {BatchTransfer} from './BatchTransfer.tsx'
+import {retakes} from './retakes.ts'
+import {RetakeCard} from './RetakeCard.tsx'
 import {instructionConflict} from './instruction.ts'
 import {excursionFrame,frameIndex,playerKey,stepTime,loopTime,eventWindow} from './playback.ts'
 import {offscreen,simulate} from './scene.ts'
@@ -144,7 +146,7 @@ function Members({job,busy}:Base){
  </div>
 }
 
-function Submit({takes,project,busy,submit,job,items,reload,open,queue,initial}:{takes:QueueEntry[],project:Project,submit:(id:string)=>void,
+function Submit({takes,project,busy,submit,job,items,reload,open,queue,initial,selected}:{takes:QueueEntry[],project:Project,submit:(id:string)=>void,selected?:string,
  items:Item[],reload:()=>Promise<unknown>,open:(id:string)=>void,queue:(id:string)=>void,initial:string}&Base){
  const [batch,setBatch]=useState(!!initial)
  const available=takes.some(t=>t.batch)
@@ -154,12 +156,13 @@ function Submit({takes,project,busy,submit,job,items,reload,open,queue,initial}:
    <button aria-pressed={batch} disabled={busy} className={batch?'selected':''} onClick={()=>setBatch(true)}>Video batch</button>
   </div>}
   {batch&&available?<BatchTransfer {...{takes,project,busy,job,items,reload,open,queue,initial}}/>:
-    <SubmitOne {...{takes,project,busy,submit}}/>}
+    <SubmitOne {...{takes,project,busy,submit,items}} initial={selected}/>}
  </>
 }
-function SubmitOne({takes,project,busy,submit}:{takes:QueueEntry[],project:Project,busy:boolean,submit:(id:string)=>void}){
- const [id,choose]=useState('')
+function SubmitOne({takes,project,busy,submit,items,initial}:{takes:QueueEntry[],project:Project,busy:boolean,submit:(id:string)=>void,items:Item[],initial?:string}){
+ const [id,choose]=useState(initial??'')
  const selected=takes.find(x=>x.id===id)
+ const parent=selected?.parent&&items.find(x=>x.takeId===selected.parent)
  const [consent,set]=useState(false)
  return <section className="panel kw-pad kw-submit kw-stack">
   <small>LOCAL QUEUE → {project.name}</small>
@@ -172,6 +175,7 @@ function SubmitOne({takes,project,busy,submit}:{takes:QueueEntry[],project:Proje
    </select></label>
    {selected&&<div className="kw-preview"><TaskLine task={selected.command.task}/><p>{selected.command.text}</p>
      <span>{selected.samples.length} samples · {time(selected.samples.at(-1)!.t)} · {titles[selected.result.status]}</span>
+     {selected.parent&&<p>Retry of {nice(selected.parent)} · {parent?'The station checks the task and recording type before linking attempts.':'Parent missing here. Choose its project to compare attempts.'}</p>}
    </div>}
    <p className="kw-privacy">This sends the selected evidence bundle to the station server. It can contain camera frames, spoken words as text, tracking data, timestamps and reviewer notes. Workspace members can inspect shared evidence. Earlier decisions never transfer as approval.</p>
    <label className="kw-consent"><input type="checkbox" checked={consent} disabled={!selected||busy} onChange={e=>set(e.target.checked)}/>I have permission to share this recording with the workspace.</label>
@@ -401,6 +405,10 @@ function Queue({data,user,busy,seeded,seed,submit,open,scope,setScope,batch,sele
  for(const x of source)if(x.batchRef)choices.set(x.batchRef.id,(choices.get(x.batchRef.id)??0)+1)
  const current=choices.has(batch)?batch:''
  const all=current?source.filter(x=>x.batchRef?.id===current):source
+ const history=useMemo(()=>retakes(data.items),[data.items])
+ const linked=all.filter(x=>history.byId.has(x.id))
+ const originals=linked.filter(x=>!x.parentTakeId&&(x.hold||x.review==='excluded'&&x.reviewedBy&&x.reviewedAt))
+ const recovered=originals.filter(x=>history.byId.get(x.id)?.recoveredBy)
  const priority=(x:Item)=>x.review!=='pending'?4:risk(x)?0:x.hold?1:x.audit==='inspect'?2:3
  const ordered=[...all].sort((a,b)=>priority(a)-priority(b)||b.created.localeCompare(a.created))
  const pending=ordered.filter(x=>x.review==='pending')
@@ -411,7 +419,8 @@ function Queue({data,user,busy,seeded,seed,submit,open,scope,setScope,batch,sele
   All:()=>true,Pending:x=>x.review==='pending',Holds:x=>x.hold,
   'Hidden risk':risk,Claimed:x=>hasClaim(x,now)&&x.claim?.userId===user.id,Decided:x=>x.review!=='pending'
  }
- const filtered=ordered.filter(x=>filters[filter](x)&&[x.takeId,x.reason,x.submittedBy,x.task.object,x.task.bin,label(x)].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+ if(linked.length||filter==='Linked attempts')filters['Linked attempts']=x=>history.byId.has(x.id)
+ const filtered=ordered.filter(x=>filters[filter](x)&&[x.takeId,x.parentTakeId,x.reason,x.submittedBy,x.task.object,x.task.bin,label(x)].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
  const focus=pending.find(x=>!hasClaim(x,now)||x.claim?.userId===user.id)
  const clear=()=>{change('All');find('');more(20)}
  const scopeChange=(s:'real'|'demo')=>{setScope(s);selectBatch('');clear()}
@@ -461,6 +470,7 @@ function Queue({data,user,busy,seeded,seed,submit,open,scope,setScope,batch,sele
    </div>
   </div>
   <section className="panel kw-pad kw-queue">
+   {!!originals.length&&<p className="kw-hint">Approved replacements · <b>{recovered.length} of {originals.length}</b> held or excluded originals with a linked retry{current?' in this batch. Replacements can come from anywhere in this project.':'.'}</p>}
    <div className="kw-line">
     <h3>Triage queue <span className="kw-count">{filtered.length}</span></h3>
     <input aria-label="Search project takes" placeholder="Find ID, person or issue" type="search" value={search} onChange={e=>{find(e.target.value);more(20)}}/>
@@ -468,7 +478,9 @@ function Queue({data,user,busy,seeded,seed,submit,open,scope,setScope,batch,sele
    <div className="kw-filters">{Object.entries(filters).map(([k,p])=><button key={k} aria-pressed={k===filter} onClick={()=>{change(k);more(20)}}>{k==='Claimed'?'My claims':k} <span>{all.filter(p).length}</span></button>)}</div>
    <div className="kw-row kw-columns" aria-hidden="true"><span>TAKE</span><span>TRANSFER</span><span>FINAL FRAME</span><span>FULL TRACE</span><span>TEAM REVIEW</span><span/></div>
    {filtered.slice(0,count).map(x=><button className="kw-row kw-entry" key={x.id} disabled={busy} onClick={()=>open(x.id)}>
-    <span><strong>{nice(x.takeId)}</strong><span>{x.submittedBy}</span>{x.batchRef&&<span>Clip {x.batchRef.item} / {x.batchRef.total}</span>}</span>
+    <span><strong>{nice(x.takeId)}</strong><span>{x.submittedBy}</span>{x.batchRef&&<span>Clip {x.batchRef.item} / {x.batchRef.total}</span>}
+     {history.byId.has(x.id)?<span>{x.parentTakeId?'Retry of '+nice(x.parentTakeId):history.byId.get(x.id)?.recoveredBy?'Replacement approved':'Original'}</span>:
+       x.parentTakeId&&<span title={history.invalid.get(x.id)}>Unlinked retry</span>}</span>
     <TaskLine task={x.task}/>
     <span className="kw-final">{x.finalFramePass?'Pass':'Hold'}</span>
     <span className={'kw-result '+(x.hold?'kw-held':'')}><strong>{label(x)}</strong><span>{x.hold?x.reason||x.result.reason:titles[x.result.status]}</span></span>
@@ -483,7 +495,9 @@ function Queue({data,user,busy,seeded,seed,submit,open,scope,setScope,batch,sele
 }
 
 type Action='claim'|'release'|'accepted'|'excluded'
-export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sample=false}:{
+type RetryFlow={replacement?:{projectId:string,takeId:string},retry?:(item:Item)=>void}
+export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sample=false,items,open,retry}:{
+ items?:Item[],open?:(id:string)=>void,retry?:RetryFlow['retry']
  record:Detail,events:TeamEvent[],user:User,act:(a:Action,note?:string)=>void,back:()=>void,refresh:()=>void,sample?:boolean
 }&Base){
  const {take,report}=record
@@ -493,6 +507,8 @@ export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sampl
  const item=conflict?{...record.item,hold:true,reason:'Instruction check failed. '+conflict}:record.item
  const now=useNow(),mine=hasClaim(item,now)&&item.claim?.userId===user.id
  const [note,write]=useState(''),[save,prepare]=useState(false)
+ const canLeave=React.useCallback(()=>!mine||confirm((note.trim()?'Discard the unsaved note? ':'Leave this review? ')+'Your claim will stay active until it expires.'),[mine,note])
+ const visitAttempt=React.useCallback((id:string)=>{if(canLeave())open?.(id)},[canLeave,open])
  const decoded=report.continuity?.decoded,recorded=report.continuity?.recorded
  const issue=(decoded&&(!recorded||recorded.severity==='inspect'&&decoded.severity==='discrepancy')?decoded:recorded)??null
  const focus=issue?.at??(take.result.status==='ready'?report.findings[0]?.at:undefined)??take.result.onset
@@ -604,6 +620,7 @@ export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sampl
      })}><Download/> Save private evidence</button><button className="sub" onClick={()=>prepare(false)}>Cancel</button></div>:<button className="secondary" disabled={busy} onClick={()=>prepare(true)}><Download/> Download evidence</button>}
     </details>}
    </div>
+   {!sample&&items&&open&&<RetakeCard record={record} items={items} busy={busy} open={visitAttempt}/>}
   </div>
   <div className="kw-stack">
    <aside className="panel kw-pad kw-stack">
@@ -641,6 +658,11 @@ export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sampl
      <button className="primary" disabled={busy} onClick={()=>act('claim')}><FileCheck2/> Claim review</button>
     </>}
    </aside>
+   {!sample&&retry&&user.role!=='reviewer'&&(item.hold||item.review==='excluded')&&<div className="panel kw-pad kw-stack">
+    <h3>Collect another attempt</h3>
+    <p>Start with the same colors and a fresh instruction. Only the task and link carry over. Review the recording before sharing it here.</p>
+    <button className="secondary" disabled={busy} onClick={()=>{if(canLeave())retry(item)}}><Plus/> Record replacement</button>
+   </div>}
    <div className="panel kw-pad kw-comparison">
     <CommandProof command={take.command} sample={sample}/>
     <TaskComparison take={take} report={report} inspect={inspect}/>
@@ -651,11 +673,11 @@ export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sampl
  </>
 }
 
-type BoardProps={user:User,takes:QueueEntry[],leave:()=>void,handoff:string}&Base
-function Board({user,takes,leave,job,busy,handoff}:BoardProps){
+type BoardProps={user:User,takes:QueueEntry[],leave:()=>void,handoff:string}&Base&RetryFlow
+function Board({user,takes,leave,job,busy,handoff,retry,replacement}:BoardProps){
  const [projects,store]=useState<Project[]>()
- const [projectId,choose]=useState('')
- const [page,pageTo]=useState<Menu>(handoff&&user.role!=='reviewer'?'submit':'queue')
+ const [projectId,choose]=useState(replacement?.projectId??'')
+ const [page,pageTo]=useState<Menu>((handoff||replacement)&&user.role!=='reviewer'?'submit':'queue')
  const [batch,selectBatch]=useState('')
  const [scope,setScope]=useState<'real'|'demo'>('real')
  const [data,save]=useState<Snapshot>()
@@ -798,8 +820,9 @@ function Board({user,takes,leave,job,busy,handoff}:BoardProps){
     <div><ShieldCheck/><span><b>Server verification</b><p>Every submission is checked again on this station.</p></span></div>
    </div></div>:
    !project||!data?<div className="panel kw-pad kw-zero"><h3>No projects yet</h3><p>Ask the owner to create one on this station.</p><button className="secondary" onClick={refresh}>Refresh projects</button></div>:
-   detail?<ReviewDetail key={detail.item.id} record={detail} events={data.events} busy={busy} user={user} job={job} act={act} back={()=>move('queue')} refresh={refresh}/>:
-   page==='submit'&&user.role!=='reviewer'?<Submit key={project.id} takes={takes} project={project} busy={busy} submit={submit} items={data.items} job={job} reload={load} open={open} initial={handoff} queue={batchQueue}/>:
+   detail?<ReviewDetail key={detail.item.id} record={detail} events={data.events} busy={busy} user={user} job={job} act={act} back={()=>move('queue')} refresh={refresh} items={data.items} open={open} retry={retry}/>:
+   page==='submit'&&user.role!=='reviewer'?<Submit key={project.id} takes={takes} project={project} busy={busy} submit={submit} items={data.items} job={job} reload={load} open={open} initial={handoff} queue={batchQueue}
+    selected={replacement?.projectId===project.id&&!data.items.some(x=>x.takeId===replacement.takeId)?replacement.takeId:undefined}/>:
    page==='events'?<Activity events={data.events} items={data.items} open={open} busy={busy}/>:
    page==='releases'?<Releases key={project.id} projectId={project.id} open={open} data={data} owner={owner} freeze={freeze} busy={busy} job={job}/>:
    <Queue key={project.id} seeded={project.seeded} data={data} user={user} busy={busy} seed={seed} submit={()=>move('submit')} open={open} scope={scope} setScope={setScope} batch={batch} selectBatch={selectBatch}/>}
@@ -807,7 +830,7 @@ function Board({user,takes,leave,job,busy,handoff}:BoardProps){
  </div>
 }
 
-export function Workspace({takes,handoff=''}:{takes:QueueEntry[],handoff?:string}){
+export function Workspace({takes,handoff='',retry,replacement}:{takes:QueueEntry[],handoff?:string}&RetryFlow){
  const [session,set]=useState<Session>()
  const [label,work]=useState('')
  const [failure,fail]=useState('')
@@ -845,7 +868,7 @@ export function Workspace({takes,handoff=''}:{takes:QueueEntry[],handoff?:string
   {!session?.available?(!busy&&<div className="panel kw-pad kw-zero"><h3>Workspace unavailable</h3>
    <p>Open Kinetic from the local station server, then reconnect.</p>
    <button className="secondary" onClick={load}>Reconnect</button></div>):
-   session.user?<Board key={session.user.id} user={session.user} takes={takes} handoff={handoff} leave={()=>set({...session,user:null})} busy={busy} job={job}/>:
+   session.user?<Board key={session.user.id} user={session.user} takes={takes} handoff={handoff} retry={retry} replacement={replacement} leave={()=>set({...session,user:null})} busy={busy} job={job}/>:
    <Access initialized={session.initialized} enter={user=>set({...session,initialized:true,user})} busy={busy} job={job}/>}
  </section>
 }

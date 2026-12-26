@@ -33,6 +33,20 @@ The owner opens **Manage team** and creates a role-specific invite. Share the co
 
 The owner can also review their own submissions. For independent review, assign different people to the operator and reviewer roles.
 
+## Collect and compare a replacement
+
+An operator can fix a rejected demonstration while the camera is set up. The team keeps both attempts and can trace the replacement back to the reason for the hold.
+
+1. In a signed-in project, an operator or owner opens a held or excluded take and chooses **Record replacement**. Resolve any active review claim first if you want someone else to review the original immediately. Capture opens with the original colors and a new local instruction. Neither the old audio timing nor the reviewer’s notes become evidence for the new attempt.
+2. Confirm the task. Edit it or enter a fresh Sarvam instruction if needed. Use a camera or recorded video for recorded work. For a rehearsal, start from a red-to-blue simulation, choose **Clean transfer** and press **Confirm & start**. Switching between simulation and recording or changing either color saves a separate take.
+3. After capture, choose **Prepare for project review**. Verify the selected take, project and parent ID. Confirm permission, then choose **Submit to project**. Changing screens alone shares nothing. If you leave Capture first, return through **Workspace → Submit local take** and select the same project and recording.
+4. Filter the queue to **Linked attempts**. Open a row, then choose **Compare attempts**. The station checks both submissions and returns one JPEG from the adjacent attempt. Each clock starts at its own recording. For a late exit the preview shows the excursion. For a clean transfer it shows the first confirmed placement. Use **Open review** for the full trajectory and the individual decision.
+5. Review the replacement independently. Approving it leaves the original hold, claim and decision unchanged. Each original with one or more valid retries counts once in **Approved replacements** if it was held or excluded. The numerator counts originals with at least one accepted, unheld replacement. A batch filter scopes the originals. The replacement may have been collected separately in the same project.
+
+Only a declared parent ID can link two takes. The entire chain must be in the same project, use the same block and bin, and stay within the same recording or simulation category. Missing parents, ambiguous links and cycles cannot earn recovery credit. This is evidence of a reviewed retry, not proof of physical identity or of an independent reviewer. Simulations never enter releases. The station can compare stored JPEGs only. Procedural fixtures can still show their history.
+
+The [browser test](../tests/browser/retake.test.ts) starts with a synthetic exit and return. It captures a fresh simulated MP4, checks that the original project is still selected after a second project appears, requires sharing permission and approves the replacement. It checks that the original stays held and the second project remains empty.
+
 ## Share a batch and resume a transfer
 
 1. In the full station, run **Capture → Batch videos** and choose **Review this batch → Prepare team review**. To return to a previous batch, use **Workspace → Submit local take → Video batch**. Sign in as an operator or owner. A reviewer can read the project and make decisions but cannot submit.

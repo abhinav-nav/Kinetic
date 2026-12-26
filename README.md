@@ -10,6 +10,8 @@ In **Replay → Hidden detour**, select a saved Sarvam word to inspect its timin
 
 **Is it a bad demonstration or the wrong instruction?** Choose **Replay → Wrong bin → Save to review → Compare all four tasks**. The same motion fits red to gold even though the request was red to blue. In **Hidden detour** no single transfer explains the motion. Kinetic leaves both takes on hold. A reviewer can investigate the mismatch without rewriting the operator’s intent. See [how Kinetic tests the instructions](docs/instructions.md).
 
+**Did the team fix the failure?** In a signed-in project, open a held take and choose **Record replacement**. After a new capture, select **Prepare for project review**. Confirm permission and submit. **Linked attempts → Compare attempts** puts an incident frame beside the replacement. Reviewers decide each take independently. The queue counts each original with an approved replacement once, even when the operator needed several tries. [Follow a retry through review](docs/workspace.md#collect-and-compare-a-replacement)
+
 ## Open the station
 
 For a credential-free walkthrough, the [offline reviewer guide](docs/reviewer.md) accompanies the separate Kinetic-review ZIP. For live instruction capture use the full station below.

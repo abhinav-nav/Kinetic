@@ -11,6 +11,7 @@ export type Item={
  review:Take['review'],reviewedBy:string|null,reviewedAt:string|null,note:string,
  claim:{userId:string,name:string,expires:string}|null,sha256:string,captureSha256?:string
  batchRef?:{id:string,item:number,total:number}
+ parentTakeId?:string
 }
 export type Event={id:number,at:string,actor:string,action:string,itemId:string|null,detail:string}
 export type Release={id:string,created:string,createdBy:string,count:number,sha256:string}
@@ -23,6 +24,7 @@ export type Responses={
  projects:{projects:Project[]},create:{project:Project},list:Snapshot,
  seed:{ids:string[]},submit:{ids:string[]},open:{take:Take,report:AuditReport,item:Item},bundle:{bundle:string},
  transfer:{state:'created'|'present'|'conflict',item:Item},
+ retryFrame:{takeId:string,at:number,jpeg:string},
  claim:{item:Item},release:{item:Item},decide:{item:Item},publish:{release:Release},manifest:{manifest:unknown}
 }
 const key='kinetic-workspace-session-v1'

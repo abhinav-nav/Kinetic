@@ -1,0 +1,29 @@
+.kw .kr-card{margin-top:15px;min-width:0}
+.kr-card .kr-recovery,.kr-card .kr-verdict{font-size:12px;line-height:1.35;font-weight:610;border-radius:15px;padding:5px 10px;background:#edf1eb;color:#425751;justify-self:start}
+.kr-card .kr-recovery,.kr-card .kr-ok{background:#e5f3e9;color:#135d48}
+.kr-card .kr-held{background:var(--kw-peach);color:var(--kw-amber)}
+.kw .kr-card .kr-guide,.kw .kr-pair p{font-size:13px;line-height:1.45;margin:8px 0 0}
+.kr-card ol{list-style:none;margin:15px 0 0;padding:0;max-height:285px;overflow:auto}
+.kr-card .kr-attempt{display:grid;align-items:center;grid-template-columns:25px minmax(0,1fr) 94px 116px;gap:12px;padding:11px 9px;border-top:1px solid var(--line);font-size:13px}
+.kr-attempt[aria-current=true]{background:#f1f6ef}
+.kr-card .kr-number{display:grid;place-items:center;border:1px solid #cfdbd3;border-radius:50%;width:25px;height:25px;color:#47655f;font:600 11px var(--mono);background:white}
+.kr-attempt[aria-current=true] .kr-number{background:var(--ink);color:var(--mint);border-color:var(--ink)}
+.kr-card .kr-name{min-width:0;overflow-wrap:anywhere}
+.kr-card .kr-name>*{display:block}
+.kr-card .kr-name span{font-size:12px;color:#576d68}
+.kw .kr-card .kr-open{justify-self:end;padding:6px 0}
+.kr-card .kr-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--line);font-size:13px}
+.kw .kr-card .kr-tools label{flex:1 1 205px;max-width:330px;min-width:0}
+.kw .kr-card .kr-tools select,.kr-card .kr-tools button{padding:9px 11px;min-height:38px;font-size:13px}
+.kr-card .kr-tools button{align-self:flex-end}
+.kw .kr-card .kr-warning{padding:10px 12px;margin-top:10px;border-radius:9px;color:var(--kw-amber);background:var(--kw-peach);font-size:13px}
+.kr-card .kr-pair>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-top:12px}
+.kr-pair figure{margin:0;min-width:0}
+.kr-pair figcaption{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;font-size:13px;margin-bottom:8px}
+.kr-pair figcaption span{font:550 11px var(--mono);color:#405d55}
+.kr-pair img{display:block;width:100%;height:auto;border-radius:9px;aspect-ratio:16/9;object-fit:contain;background:#edf1eb}
+@media(max-width:590px){
+ .kr-card .kr-attempt{grid-template-columns:25px minmax(0,1fr) auto;gap:6px 10px;padding:10px 7px}
+ .kw .kr-card .kr-open{grid-column:2/-1;justify-self:start;padding:4px 0}
+ .kr-card .kr-pair>div{grid-template-columns:minmax(0,1fr)}
+}

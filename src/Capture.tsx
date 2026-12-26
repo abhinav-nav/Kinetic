@@ -22,8 +22,10 @@ import {Overlay,StatusPill,TaskLine,Speak} from './view.tsx'
 import {microphone,post} from './speech.ts'
 const clips={clean,detour,bump}
 const names={clean:'Clean transfer',detour:'Hidden detour',bump:'Camera bump'}
-type Props={enabled:boolean,parent?:Take,save:(t:Take)=>Promise<void>,open:(t:Take)=>void,reviewBatch:(id:string)=>void}
-export default function Live({enabled,parent,save,open,reviewBatch}:Props){
+export type RetryTarget=Pick<Take,'id'|'origin'|'command'>&{projectId?:string}
+type Props={enabled:boolean,parent?:RetryTarget,save:(t:Take)=>Promise<void>,open:(t:Take)=>void,reviewBatch:(id:string)=>void,
+ returnToProject:(projectId:string,takeId:string)=>void}
+export default function Live({enabled,parent,save,open,reviewBatch,returnToProject}:Props){
  const [batch,switchBatch]=useState(false)
  const video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null),url=useRef(''),rid=useRef(0)
  const [cal,calibrate]=useState<Calibration|null>(null),[editing,edit]=useState('')
@@ -39,8 +41,12 @@ export default function Live({enabled,parent,save,open,reviewBatch}:Props){
  const [mode,setMode]=useState<'camera'|'video'|'test'|null>(null),[recording,record]=useState(false)
  const [text,type]=useState(parent?.command.text??'Move the red block into the blue bin.')
  const [cmd,set]=useState<Command|undefined>(parent?.command)
- const [model,choose]=useState(enabled),[voice,status]=useState(''),[partial,part]=useState(''),[error,err]=useState('')
+ const [model,choose]=useState(enabled&&!parent?.projectId),[voice,status]=useState(''),[partial,part]=useState(''),[error,err]=useState('')
+ const changedTask=parent&&cmd?.task&&(parent.command.task.object!==cmd.task.object||parent.command.task.bin!==cmd.task.bin)
+ const changedSource=parent&&mode&&((mode==='test')!==(parent.origin==='fixture'||parent.origin==='test'))
+ const separate=changedTask||changedSource
  const [busy,doing]=useState(false),[file,setFile]=useState(''),[saved,done]=useState<Take>()
+ const linked=parent&&(saved?!!saved.parent:!separate)
  const [samples,show]=useState<Sample[]>([]),[result,verdict]=useState<Result>()
  const [speak,sound]=useState(false),[saving,savingNow]=useState(false)
  const raf=useRef(0),complete=useRef<()=>void>(()=>{}),operation=useRef(0)
@@ -180,7 +186,7 @@ export default function Live({enabled,parent,save,open,reviewBatch}:Props){
   wall=fresh=performance.now()
   const origin=mode==='camera'?v.currentTime:0
   const clock={startUTC:new Date().toISOString(),sourceTime:origin,width:v.videoWidth,height:v.videoHeight}
-  const header={command,calibration:cal??undefined,clock,origin:source,parent:parent?.id}
+  const header={command,calibration:cal??undefined,clock,origin:source,parent:separate?undefined:parent?.id}
   journal=startJournal(header,()=>{if(gen===rid.current)backupError(true)})
   const finish=async()=>{
    if(stopped||gen!==rid.current||!journal)return
@@ -249,6 +255,7 @@ export default function Live({enabled,parent,save,open,reviewBatch}:Props){
   <div className="setup">
   {saved?<><h2>{late?late.severity==='discrepancy'?'Placement changed':'Inspect placement':titles[saved.result.status]}</h2><p>{late?.reason??saved.result.reason}</p>
      {storeError?<button className="secondary" onClick={async()=>download(saved.id+'.kinetic.json',await pack(saved))}>Save recovery copy</button>:<button disabled={saving} className="primary" onClick={()=>open(saved)}>Review recording <ArrowRight/></button>}
+    {!storeError&&saved.parent&&parent?.projectId&&<button disabled={saving} className="secondary" onClick={()=>returnToProject(parent.projectId!,saved.id)}>Prepare for project review <ArrowRight/></button>}
     {!late&&<Speak task={saved.command.task} status={saved.result.status as Outcome} enabled={enabled} auto={speak}/>}
   </>:<>
   {!recording&&<div className="source">
@@ -269,8 +276,10 @@ export default function Live({enabled,parent,save,open,reviewBatch}:Props){
   </div>
  </section>}
  <aside className="panel right form">
-  <small>{parent?'RETRY OF '+parent.id.slice(0,7).toUpperCase():'TASK SETUP'}</small>
+  <small>{linked?'RETRY OF '+parent.id.slice(0,7).toUpperCase():'TASK SETUP'}</small>
   <h2>What should move?</h2>
+  {parent?.projectId&&!saved&&<p className="tiny">Project retry · {parent.origin==='test'||parent.origin==='fixture'?'Use a synthetic clip':'Use a camera or recorded video'} with the same task. The new take stays local until you choose to share it.</p>}
+  {separate&&!saved&&<p className="warning" role="status">{changedTask?'The task changed.':'Simulations and recordings stay separate.'} This will save as a new take without a retry link.</p>}
   <div className="switch wide">{['Local rules','Sarvam AI'].map((s,i)=><button key={i} disabled={busy||recording||!!saved||audio||(!enabled&&i===1)} className={model===!!i?'selected':''} onClick={()=>{choose(!!i);set(undefined);err('')}}>{s}</button>)}</div>
   <textarea aria-label="Transfer instruction" value={text} maxLength={240} disabled={recording||busy||audio||!!saved} onChange={e=>{set(undefined);spoken.current=null;status('');type(e.target.value);err('')}}/>
   {model&&<><button disabled={!!saved||recording||busy} className="secondary" onClick={dictate}>{audio?<Square/>:<Mic/>}{audio?voice==='Listening'?'Finish speaking':'Cancel':'Speak instruction'}</button>

@@ -100,7 +100,7 @@ function count(db: sqlite.DatabaseSync, table: string) {
   return Number(db.prepare('SELECT count(*) AS n FROM '+table).get()!.n)
 }
 
-async function inspect(db: sqlite.DatabaseSync) {
+export async function inspectWorkspace(db: sqlite.DatabaseSync) {
   checkSchema(db)
   const checks = db.prepare('PRAGMA integrity_check').all()
   insist(checks.length === 1 && checks[0].integrity_check === 'ok', 'SQLite integrity check failed.')
@@ -123,6 +123,10 @@ async function inspect(db: sqlite.DatabaseSync) {
       const base = validate(JSON.parse(String(row.evidence)))
       const report = JSON.parse(String(row.report)) as AuditReport
       const digest = sha(JSON.stringify({ version: policy.version, take: base }))
+      // Links can point outside this snapshot. Check the recorded identity
+      // without requiring the referenced take or modifying a legacy row.
+      if (item.parentTakeId !== undefined)
+        insist(item.parentTakeId === (base.parent ?? null),'Retry metadata differs from the recording.')
       // Restore the same private batch keys that drive duplicate detection.
       // Older station copies lack these accelerators and use canonical evidence.
       if (item._batch !== undefined)
@@ -202,7 +206,7 @@ async function verify(file: string, expected?: string) {
   insist(!expected || expected === sha256, 'Backup checksum differs from the supplied digest.')
   const db = reader(file)
   try {
-    const counts = await inspect(db)
+    const counts = await inspectWorkspace(db)
     const after = standalone(file)
     const unchanged = (st:typeof before) => before.dev === st.dev && before.ino === st.ino &&
       before.size === st.size && before.mtimeMs === st.mtimeMs

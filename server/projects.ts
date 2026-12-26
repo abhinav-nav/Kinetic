@@ -4,7 +4,8 @@ import {isDeepStrictEqual} from 'node:util'
 import type {DatabaseSync} from 'node:sqlite'
 import {z} from 'zod'
 import {validate,unpack,pack,type Take,type BatchSource} from '../src/archive.ts'
-import {auditSummary,type AuditReport} from '../src/forensics.ts'
+import {auditSummary,jpegSize,type AuditReport} from '../src/forensics.ts'
+import {retryPreview} from '../src/retryPreview.ts'
 import {requireContinuity} from '../src/continuity.ts'
 import {instructionConflict} from '../src/instruction.ts'
 import {finalFrame,policy} from '../src/engine.ts'
@@ -38,6 +39,7 @@ CREATE TABLE IF NOT EXISTS kt_releases(
 ) STRICT;`
 const uuid=z.string().uuid()
 const byId=z.strictObject({id:uuid}),byProject=z.strictObject({projectId:uuid})
+const retryPair=byId.extend({otherId:uuid})
 const mutation=byId.extend({version:z.number().int().min(1)})
 const decision=mutation.extend({verdict:z.enum(['accepted','excluded']),note:z.string().trim().max(360).default('')})
 const sha=(s:string|Uint8Array)=>createHash('sha256').update(s).digest('hex')
@@ -70,7 +72,8 @@ function batchRef(batch?:BatchSource|null){
  return batch?{id:batch.id,item:batch.item,total:batch.total}:undefined
 }
 function storedItem(item:Item,t:Take){
- return JSON.stringify({...item,batchRef:undefined,_batch:t.batch??null})
+ // An explicit null means a known root. Only legacy rows omit the key.
+ return JSON.stringify({...item,parentTakeId:t.parent??null,batchRef:undefined,_batch:t.batch??null})
 }
 function ensureRealProvenance(t:Take){
  if(t.origin==='test'||t.origin==='fixture')return
@@ -110,7 +113,7 @@ function approvedRow({item,take:t,report}:Checked,project:string):TeamManifest['
 type Dependencies={audit:typeof recheck,examples:typeof exampleTakes,now:()=>number}
 export class Projects{
  private readonly services:Dependencies
- private readonly legacyBatch=new Map<string,BatchSource|null>()
+ private readonly legacy=new Map<string,{batch:BatchSource|null,parent:string|null}>()
  constructor(private db:DatabaseSync,options:Partial<Dependencies>={}){
   this.services={audit:recheck,examples:exampleTakes,now:Date.now,...options}
   db.exec(schema)
@@ -147,12 +150,30 @@ export class Projects{
    return {project:{id,name,created,total:0,pending:0,seeded:false}}
   })
  }
- private item(row:{data:unknown,version:unknown,id:unknown,project:unknown}){
+ // Older rows have no compact retry or batch keys. Fetch just these scalar
+ // references once per immutable record, without loading JPEGs into JS.
+ private legacyRefs(id:string){
+  let refs=this.legacy.get(id)
+  if(!refs){
+   const saved=this.db.prepare(`SELECT json_extract(evidence,'$.batch') AS batch,
+    json_extract(evidence,'$.parent') AS parent FROM kt_pixels WHERE id=?`).get(id)
+   if(!saved)throw new ProjectError(409,'Missing stored evidence.')
+   refs={batch:saved.batch===null?null:JSON.parse(String(saved.batch)),parent:saved.parent===null?null:String(saved.parent)}
+   this.legacy.set(id,refs)
+  }
+  return refs
+ }
+ private item(row:{data:unknown,version:unknown,id:unknown,project:unknown},original?:Take){
   const item=JSON.parse(String(row.data)) as Item&{_batch?:BatchSource|null}
   if(item._batch)item.batchRef=batchRef(item._batch)
   else delete item.batchRef
   delete item._batch
   if(item.version!==row.version||item.id!==row.id||item.projectId!==row.project)throw new ProjectError(409,'Invalid project metadata.')
+  const parent=item.parentTakeId===undefined?
+   (original?original.parent:item.batchRef?null:this.legacyRefs(item.id).parent):item.parentTakeId
+  if(parent==null)delete item.parentTakeId
+  else if(uuid.safeParse(parent).success)item.parentTakeId=parent
+  else throw new ProjectError(409,'Invalid retry metadata.')
   if(item.claim&&Date.parse(item.claim.expires)<=this.services.now())item.claim=null
   return item
  }
@@ -194,16 +215,7 @@ export class Projects{
    const id=String(row.id)
    let previous:BatchSource|null
    if(row.metadata!==null)previous=JSON.parse(String(row.metadata))
-   else{
-    // Historical evidence is immutable. Fetch just its batch object once,
-    // without bringing the recordings into the JS heap or migrating a DB.
-    if(!this.legacyBatch.has(id)){
-     const saved=this.db.prepare("SELECT json_extract(evidence,'$.batch') AS batch FROM kt_pixels WHERE id=?").get(id)
-     if(!saved)throw new ProjectError(409,'Missing stored evidence.')
-     this.legacyBatch.set(id,saved.batch===null?null:JSON.parse(String(saved.batch)))
-    }
-    previous=this.legacyBatch.get(id)!
-   }
+   else previous=this.legacyRefs(id).batch
    if(previous?.id===batch.id&&(previous.item===batch.item||previous.sha256===batch.sha256||previous.total!==batch.total))
     return id
   }
@@ -223,6 +235,7 @@ export class Projects{
   this.db.prepare('INSERT INTO kt_pixels(id,evidence,report,report_hash) VALUES(?,?,?,?)').run(id,JSON.stringify(t),raw,sha(raw))
   this.event(project,user,'submitted',(simulated?'Simulation':'Recording')+' · '+(item.hold?'held':item.audit==='inspect'?'inspect':'ready for review'),id)
   if(t.batch)item.batchRef=batchRef(t.batch)
+  if(t.parent)item.parentTakeId=t.parent
   return item
  }
  private async submit(project:string,auth:()=>User,bundle?:string){
@@ -287,17 +300,54 @@ export class Projects{
   const row=this.db.prepare(`SELECT i.id,i.project,i.data,i.version,p.evidence,p.report,p.report_hash FROM kt_items i
    JOIN kt_pixels p ON i.id=p.id WHERE i.id=?`).get(id)
   if(!row)throw new ProjectError(404,'This take is unavailable.')
-  const item=this.item({id:row.id,project:row.project,data:row.data,version:row.version})
   try{
    const original=validate(JSON.parse(String(row.evidence)))
+   const item=this.item({id:row.id,project:row.project,data:row.data,version:row.version},original)
    const report=JSON.parse(String(row.report)) as AuditReport
    if(digest(original)!==item.sha256||original.id!==item.takeId||sha(String(row.report))!==row.report_hash||
+      item.parentTakeId!==original.parent||
       (item.captureSha256!==undefined&&item.captureSha256!==digest(capture(original)))||
       (item.batchRef&&!isDeepStrictEqual(item.batchRef,batchRef(original.batch)))||
       report.id!==original.id||!isDeepStrictEqual(original.audit,auditSummary(report)))throw Error()
    const take=validate({...original,review:item.review,reviewedAt:item.reviewedAt??undefined,note:item.note})
    return {item,take,report}
   }catch{throw new ProjectError(409,'Stored evidence or its pixel report failed validation. Release is blocked.')}
+ }
+ private retryFrame(body:unknown){
+  const {id,otherId}=retryPair.parse(body)
+  // Scope the pair before opening either recording. No take-ID search across
+  // projects, even when a different project contains the same capture.
+  if(id===otherId||!this.db.prepare(`SELECT 1 FROM kt_items a JOIN kt_items b ON a.project=b.project
+    WHERE a.id=? AND b.id=?`).get(id,otherId))throw new ProjectError(404,'Retry pair unavailable.')
+  const broken=()=>new ProjectError(409,'These recordings do not form a valid retry pair.')
+  const current=this.open(id),target=this.open(otherId)
+  for(const {item,take,report} of [current,target]){
+   if(!take.frames)throw new ProjectError(422,'The linked take has no stored JPEG frames.')
+   if(item.origin!==take.origin||item.simulated!==(take.origin==='test')||
+      !isDeepStrictEqual(item.task,take.command.task)||report.source!==take.origin||
+      !isDeepStrictEqual(report.reference,take.result)||report.frames.length!==take.samples.length||
+      report.frames.some((f,i)=>f.sample.t!==take.samples[i].t))throw broken()
+  }
+  const [child,parent]=current.take.parent===target.take.id?[current,target]:[target,current]
+  if(child.take.parent!==parent.take.id||child.item.projectId!==parent.item.projectId)throw broken()
+  // Broken ancestry does not change submission or release rules. A comparison
+  // is withheld when the visible chain has no consistent root.
+  const seen=new Set([child.take.id])
+  let ancestor=parent.item
+  while(true){
+   if(seen.has(ancestor.takeId)||ancestor.simulated!==child.item.simulated||
+      !isDeepStrictEqual(ancestor.task,child.item.task))throw broken()
+   seen.add(ancestor.takeId)
+   if(!ancestor.parentTakeId)break
+   const row=this.db.prepare('SELECT id,project,data,version FROM kt_items WHERE project=? AND take_id=?')
+    .get(child.item.projectId,ancestor.parentTakeId)
+   if(!row)throw broken()
+   ancestor=this.item({id:row.id,project:row.project,data:row.data,version:row.version})
+  }
+  const preview=retryPreview(target)
+  if(!preview)throw new ProjectError(422,'No stored JPEG is available at the retry event.')
+  try{jpegSize(preview.jpeg)}catch{throw new ProjectError(409,'The stored retry frame is invalid.')}
+  return preview
  }
  private mutate(action:'claim'|'release'|'decide',body:unknown,user:User){
   requireRole(user,'owner','reviewer')
@@ -386,6 +436,7 @@ export class Projects{
    }
    case 'transfer':return this.transfer(body,auth)
    case 'open':return this.open(byId.parse(body).id)
+   case 'retryFrame':return this.retryFrame(body)
    case 'bundle':return {bundle:await pack(this.open(byId.parse(body).id).take)}
    case 'claim':case 'release':case 'decide':return this.mutate(action,body,user)
    case 'publish':return this.publish(byProject.parse(body).projectId,user)
