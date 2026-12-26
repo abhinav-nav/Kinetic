@@ -60,6 +60,11 @@ test('two separate logins transfer an evidence file through independent pixel re
  const {input}=await makeSequence('Fixed mat',undefined,'Settled')
  const take=makeTake({...input,origin:'video',clock:{startUTC:new Date().toISOString(),width:640,height:360,sourceTime:0}})
  const evidence={projectId:project.id,bundle:await pack(take)}
+ await post('transfer',{...evidence,confirm:true,batchId:randomUUID()},'',401)
+ await post('transfer',{...evidence,confirm:true,batchId:randomUUID()},reviewer.token,403)
+ await post('transfer',{...evidence,confirm:false,batchId:randomUUID()},owner.token,400)
+ await post('transfer',{...evidence,confirm:true,batchId:randomUUID()},owner.token,422)
+ assert.equal((await post('list',{projectId:project.id},owner.token)).items.length,0)
  await post('submit',evidence,reviewer.token,403)
  const {ids:[id]}=await post('submit',evidence,owner.token)
  const initial=await post('open',{id},reviewer.token)

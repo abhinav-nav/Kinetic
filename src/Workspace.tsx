@@ -10,6 +10,7 @@ import {cap,other,time,titles} from './domain.ts'
 import {Evidence,EvidenceComparison,TaskLine,Timeline} from './view.tsx'
 import {TaskComparison} from './TaskComparison.tsx'
 import {CommandProof} from './CommandProof.tsx'
+import {BatchTransfer} from './BatchTransfer.tsx'
 import {instructionConflict} from './instruction.ts'
 import {excursionFrame,frameIndex,playerKey,stepTime,loopTime,eventWindow} from './playback.ts'
 import {offscreen,simulate} from './scene.ts'
@@ -143,7 +144,20 @@ function Members({job,busy}:Base){
  </div>
 }
 
-function Submit({takes,project,busy,submit}:{takes:QueueEntry[],project:Project,busy:boolean,submit:(id:string)=>void}){
+function Submit({takes,project,busy,submit,job,items,reload,open,queue,initial}:{takes:QueueEntry[],project:Project,submit:(id:string)=>void,
+ items:Item[],reload:()=>Promise<unknown>,open:(id:string)=>void,queue:(id:string)=>void,initial:string}&Base){
+ const [batch,setBatch]=useState(!!initial)
+ const available=takes.some(t=>t.batch)
+ return <>
+  {available&&<div className="switch kbt-switch">
+   <button aria-pressed={!batch} disabled={busy} className={!batch?'selected':''} onClick={()=>setBatch(false)}>Single take</button>
+   <button aria-pressed={batch} disabled={busy} className={batch?'selected':''} onClick={()=>setBatch(true)}>Video batch</button>
+  </div>}
+  {batch&&available?<BatchTransfer {...{takes,project,busy,job,items,reload,open,queue,initial}}/>:
+    <SubmitOne {...{takes,project,busy,submit}}/>}
+ </>
+}
+function SubmitOne({takes,project,busy,submit}:{takes:QueueEntry[],project:Project,busy:boolean,submit:(id:string)=>void}){
  const [id,choose]=useState('')
  const selected=takes.find(x=>x.id===id)
  const [consent,set]=useState(false)
@@ -370,9 +384,10 @@ function Releases({data,owner,freeze,busy,job,open,projectId}:{data:Snapshot,own
 
 type QueueProps={
  data:Snapshot,user:User,busy:boolean,seeded:boolean,seed:()=>void,submit:()=>void,open:(id:string)=>void,
+ batch:string,selectBatch:(id:string)=>void,
  scope:'real'|'demo',setScope:(value:'real'|'demo')=>void
 }
-function Queue({data,user,busy,seeded,seed,submit,open,scope,setScope}:QueueProps){
+function Queue({data,user,busy,seeded,seed,submit,open,scope,setScope,batch,selectBatch}:QueueProps){
  const now=useNow()
  const [filter,change]=useState('All')
  const [search,find]=useState('')
@@ -381,7 +396,11 @@ function Queue({data,user,busy,seeded,seed,submit,open,scope,setScope}:QueueProp
  const demo=data.items.filter(x=>x.simulated)
  const recorded=data.items.filter(x=>!x.simulated)
  const active=demo.length&&recorded.length?scope:recorded.length?'real':'demo'
- const all=active==='demo'?demo:recorded
+ const source=active==='demo'?demo:recorded
+ const choices=new Map<string,number>()
+ for(const x of source)if(x.batchRef)choices.set(x.batchRef.id,(choices.get(x.batchRef.id)??0)+1)
+ const current=choices.has(batch)?batch:''
+ const all=current?source.filter(x=>x.batchRef?.id===current):source
  const priority=(x:Item)=>x.review!=='pending'?4:risk(x)?0:x.hold?1:x.audit==='inspect'?2:3
  const ordered=[...all].sort((a,b)=>priority(a)-priority(b)||b.created.localeCompare(a.created))
  const pending=ordered.filter(x=>x.review==='pending')
@@ -395,7 +414,7 @@ function Queue({data,user,busy,seeded,seed,submit,open,scope,setScope}:QueueProp
  const filtered=ordered.filter(x=>filters[filter](x)&&[x.takeId,x.reason,x.submittedBy,x.task.object,x.task.bin,label(x)].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
  const focus=pending.find(x=>!hasClaim(x,now)||x.claim?.userId===user.id)
  const clear=()=>{change('All');find('');more(20)}
- const scopeChange=(s:'real'|'demo')=>{setScope(s);clear()}
+ const scopeChange=(s:'real'|'demo')=>{setScope(s);selectBatch('');clear()}
  if(!data.items.length)return <div className="kw-blank panel">
    <div>
     <small>EMPTY PROJECT</small>
@@ -422,6 +441,13 @@ function Queue({data,user,busy,seeded,seed,submit,open,scope,setScope}:QueueProp
     {!seeded&&<button disabled={busy} className="secondary" onClick={seed}><FlaskConical/> Load three examples</button>}
     <button disabled={busy} className="primary" onClick={submit}><Upload/> Submit local take</button></div>}
   </div>
+  {choices.size>0&&<div className="kw-line kw-queue-actions">
+    <select aria-label="Project batch" value={current} disabled={busy} onChange={e=>{selectBatch(e.target.value);clear()}}>
+      <option value="">All {active==='demo'?'simulations':'recordings'} · {source.length}</option>
+      {[...choices].map(([id,n])=><option key={id} value={id}>Batch {nice(id)} · {quantity(n,'take')}</option>)}
+    </select>
+    {current&&<span className="kw-mono">{all.length-pending.length} of {all.length} reviewed in this selection</span>}
+  </div>}
   <div className="kw-risk">
    <div>
     <small>{active==='demo'?'SIMULATION · EXCLUDED FROM RELEASES':'RECORDINGS · FULL TRACE CHECK'}</small>
@@ -442,7 +468,7 @@ function Queue({data,user,busy,seeded,seed,submit,open,scope,setScope}:QueueProp
    <div className="kw-filters">{Object.entries(filters).map(([k,p])=><button key={k} aria-pressed={k===filter} onClick={()=>{change(k);more(20)}}>{k==='Claimed'?'My claims':k} <span>{all.filter(p).length}</span></button>)}</div>
    <div className="kw-row kw-columns" aria-hidden="true"><span>TAKE</span><span>TRANSFER</span><span>FINAL FRAME</span><span>FULL TRACE</span><span>TEAM REVIEW</span><span/></div>
    {filtered.slice(0,count).map(x=><button className="kw-row kw-entry" key={x.id} disabled={busy} onClick={()=>open(x.id)}>
-    <span><strong>{nice(x.takeId)}</strong><span>{x.submittedBy}</span></span>
+    <span><strong>{nice(x.takeId)}</strong><span>{x.submittedBy}</span>{x.batchRef&&<span>Clip {x.batchRef.item} / {x.batchRef.total}</span>}</span>
     <TaskLine task={x.task}/>
     <span className="kw-final">{x.finalFramePass?'Pass':'Hold'}</span>
     <span className={'kw-result '+(x.hold?'kw-held':'')}><strong>{label(x)}</strong><span>{x.hold?x.reason||x.result.reason:titles[x.result.status]}</span></span>
@@ -549,7 +575,7 @@ export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sampl
      <span className="kw-mono">{time(at)}</span>
     </div>
     <div className="kw-actions kw-jump">
-     <button className="sub" onClick={()=>go(focus)}>{item.hold?'Incident':'First movement'} · {time(focus)}</button>
+     <button className="sub" onClick={()=>go(focus)}>{item.hold?'Incident':item.audit==='inspect'?'Check frame':'Settling begins'} · {time(focus)}</button>
      <button className="sub" onClick={()=>go(end)}>Final frame</button>
      <button className="sub" aria-pressed={loop} onClick={replay}><RotateCcw/> {loop?'Stop loop':'Loop at ½×'}</button>
     </div>
@@ -582,6 +608,7 @@ export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sampl
   <div className="kw-stack">
    <aside className="panel kw-pad kw-stack">
     <div className="kw-line"><small>SUBMITTED TASK</small><span className="kw-mono">{take.command.source}</span></div>
+    {take.batch&&<span className="kw-mono">BATCH {nice(take.batch.id)} · CLIP {take.batch.item} OF {take.batch.total}</span>}
     <h3>{take.command.text}</h3>
     {take.command.gloss&&<p>{take.command.gloss}</p>}
     <TaskLine task={take.command.task}/>
@@ -624,11 +651,12 @@ export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sampl
  </>
 }
 
-type BoardProps={user:User,takes:QueueEntry[],leave:()=>void}&Base
-function Board({user,takes,leave,job,busy}:BoardProps){
+type BoardProps={user:User,takes:QueueEntry[],leave:()=>void,handoff:string}&Base
+function Board({user,takes,leave,job,busy,handoff}:BoardProps){
  const [projects,store]=useState<Project[]>()
  const [projectId,choose]=useState('')
- const [page,pageTo]=useState<Menu>('queue')
+ const [page,pageTo]=useState<Menu>(handoff&&user.role!=='reviewer'?'submit':'queue')
+ const [batch,selectBatch]=useState('')
  const [scope,setScope]=useState<'real'|'demo'>('real')
  const [data,save]=useState<Snapshot>()
  const [detail,set]=useState<Detail>()
@@ -649,8 +677,14 @@ function Board({user,takes,leave,job,busy}:BoardProps){
  function switchProject(id:string){
   job('Opening project',async()=>{
    await load(id)
-   move('queue');setScope('real')
+   move(page==='submit'?'submit':'queue');setScope('real');selectBatch('')
   })
+ }
+ function batchQueue(id:string){
+  const group=data?.items.filter(x=>x.batchRef?.id===id)??[]
+  selectBatch(id)
+  setScope(group.length&&group.every(x=>x.simulated)?'demo':'real')
+  move('queue')
  }
  function refresh(){
   job('Refreshing workspace',async()=>{
@@ -666,7 +700,7 @@ function Board({user,takes,leave,job,busy}:BoardProps){
   job('Creating project',async()=>{
    const {project:p}=await team('create',{name})
    await load(p.id)
-   move('queue');setScope('real')
+   move(handoff?'submit':'queue');setScope('real');selectBatch('')
   })
  }
  function open(id:string){
@@ -680,7 +714,7 @@ function Board({user,takes,leave,job,busy}:BoardProps){
   job('Rendering and rechecking three examples',async()=>{
    await team('seed',{projectId})
    await load()
-   move('queue');setScope('demo')
+   move('queue');setScope('demo');selectBatch('')
    say('Three synthetic takes are ready. Inspect a hidden risk, then compare it with a clean transfer.')
   })
  }
@@ -689,7 +723,7 @@ function Board({user,takes,leave,job,busy}:BoardProps){
     const take=await readTake(id)
     const {ids}=await team('submit',{projectId,bundle:await pack(take)})
     const next=await load()
-    move('queue');setScope(take.origin==='camera'||take.origin==='video'?'real':'demo')
+    move('queue');setScope(take.origin==='camera'||take.origin==='video'?'real':'demo');selectBatch('')
     const item=next?.items.find(x=>x.id===ids[0])
     say('Submitted '+nice(take.id)+' for review. '+(item?.hold?'The station found a hold.':'A reviewer can now claim it.'))
   })
@@ -765,15 +799,15 @@ function Board({user,takes,leave,job,busy}:BoardProps){
    </div></div>:
    !project||!data?<div className="panel kw-pad kw-zero"><h3>No projects yet</h3><p>Ask the owner to create one on this station.</p><button className="secondary" onClick={refresh}>Refresh projects</button></div>:
    detail?<ReviewDetail key={detail.item.id} record={detail} events={data.events} busy={busy} user={user} job={job} act={act} back={()=>move('queue')} refresh={refresh}/>:
-   page==='submit'?<Submit takes={takes} project={project} busy={busy} submit={submit}/>:
+   page==='submit'&&user.role!=='reviewer'?<Submit key={project.id} takes={takes} project={project} busy={busy} submit={submit} items={data.items} job={job} reload={load} open={open} initial={handoff} queue={batchQueue}/>:
    page==='events'?<Activity events={data.events} items={data.items} open={open} busy={busy}/>:
    page==='releases'?<Releases key={project.id} projectId={project.id} open={open} data={data} owner={owner} freeze={freeze} busy={busy} job={job}/>:
-   <Queue key={project.id} seeded={project.seeded} data={data} user={user} busy={busy} seed={seed} submit={()=>move('submit')} open={open} scope={scope} setScope={setScope}/>}
+   <Queue key={project.id} seeded={project.seeded} data={data} user={user} busy={busy} seed={seed} submit={()=>move('submit')} open={open} scope={scope} setScope={setScope} batch={batch} selectBatch={selectBatch}/>}
   <div className="kw-foot"><span><LockKeyhole size={13}/> Stored on this station</span><span>{currentName}</span></div>
  </div>
 }
 
-export function Workspace({takes}:{takes:QueueEntry[]}){
+export function Workspace({takes,handoff=''}:{takes:QueueEntry[],handoff?:string}){
  const [session,set]=useState<Session>()
  const [label,work]=useState('')
  const [failure,fail]=useState('')
@@ -811,7 +845,7 @@ export function Workspace({takes}:{takes:QueueEntry[]}){
   {!session?.available?(!busy&&<div className="panel kw-pad kw-zero"><h3>Workspace unavailable</h3>
    <p>Open Kinetic from the local station server, then reconnect.</p>
    <button className="secondary" onClick={load}>Reconnect</button></div>):
-   session.user?<Board key={session.user.id} user={session.user} takes={takes} leave={()=>set({...session,user:null})} busy={busy} job={job}/>:
+   session.user?<Board key={session.user.id} user={session.user} takes={takes} handoff={handoff} leave={()=>set({...session,user:null})} busy={busy} job={job}/>:
    <Access initialized={session.initialized} enter={user=>set({...session,initialized:true,user})} busy={busy} job={job}/>}
  </section>
 }

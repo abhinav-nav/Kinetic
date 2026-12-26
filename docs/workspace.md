@@ -33,6 +33,18 @@ The owner opens **Manage team** and creates a role-specific invite. Share the co
 
 The owner can also review their own submissions. For independent review, assign different people to the operator and reviewer roles.
 
+## Share a batch and resume a transfer
+
+1. In the full station, run **Capture → Batch videos** and choose **Review this batch → Prepare team review**. To return to a previous batch, use **Workspace → Submit local take → Video batch**. Sign in as an operator or owner. A reviewer can read the project and make decisions but cannot submit.
+2. Check the destination project, local batch ID, clip numbers, task colors and source labels. Only saved clips are available. Locally excluded clips start unchecked. A simulation always remains separate from recordings. Change the selection as needed, then confirm permission. Choosing a different set of clips clears that permission.
+3. Choose **Share**. The browser verifies each selected recording against the local entry and sends one at a time. The project receives the saved images, track positions, timestamps, task and available speech evidence. The browser omits personal notes, local verdicts and the local audit. The station repeats the pixel checks before committing each new item. It records team holds immediately.
+4. **Pause after this take** lets the current request finish. Leaving the workspace stops subsequent requests. Already committed items remain in the project. After a lost response, reopen the batch and confirm the remaining selection. If an earlier write succeeded, the station returns its original item and latest decision. An identical retry creates no new review or submission event. A conflict requires inspection and never replaces the earlier recording.
+5. **Open project queue** keeps the batch selected for review. The project batch filter applies to the current recordings or simulations tab. A mixed batch appears in both tabs. The count describes the project items in that view and may be smaller than the original source batch. The filter narrows review only. A frozen release still covers the eligible recordings in the project.
+
+Each project enforces unique take IDs and image sequences. Within a source batch it also checks the source file digest, clip position and declared clip count. The first batch transfer on an older project can take longer while the station checks prior metadata. Older items without a capture checksum require a confirmed retry to reconcile them. No background transfer resumes without your confirmation.
+
+## Review a project
+
 - **Submit local take** copies one explicitly selected browser recording to the project after confirmation. The bundle can include images, transcripts, timestamps, tracks, and notes. The original stays in the browser. The server clears the earlier verdict and note, reruns the pixel checks, and rejects duplicate IDs or frame sequences in that project.
 - **Hidden risk** counts held takes whose last sample passes the placement check. A hold may indicate incomplete evidence or an instruction conflict. It does not establish that the robot failed. The summary covers the entire selected recording or simulation group, including decided takes. Search and filters narrow the table.
 - **Server recheck** reports the replay outcome, differences between stored and recomputed boxes, camera alignment, and agreement under alternative tracking settings. A hard hold blocks approval. Exclude the take and collect a replacement. An **Inspect** finding requires an explanatory note for approval.

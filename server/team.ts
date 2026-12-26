@@ -37,7 +37,7 @@ export async function teamRequest(req:IncomingMessage,res:ServerResponse,action:
   res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'})
   res.end(json)
  }
- const upload=action==='submit'
+ const upload=action==='submit'||action==='transfer'
  let reserved=false
  try{
   if(Date.now()-since>=60000){requests=0;since=Date.now()}

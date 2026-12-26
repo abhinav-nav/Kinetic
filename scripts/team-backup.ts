@@ -119,10 +119,19 @@ async function inspect(db: sqlite.DatabaseSync) {
       'SELECT i.id,i.project,i.take_id,i.source,i.version,i.data,p.evidence,p.report,p.report_hash FROM kt_items i JOIN kt_pixels p ON i.id=p.id'
     )
     for (const row of records.iterate()) {
-      const item = JSON.parse(String(row.data)) as Item
+      const item = JSON.parse(String(row.data)) as Item & {_batch?:unknown}
       const base = validate(JSON.parse(String(row.evidence)))
       const report = JSON.parse(String(row.report)) as AuditReport
       const digest = sha(JSON.stringify({ version: policy.version, take: base }))
+      // Restore the same private batch keys that drive duplicate detection.
+      // Older station copies lack these accelerators and use canonical evidence.
+      if (item._batch !== undefined)
+        insist(isDeepStrictEqual(item._batch,base.batch??null),'Batch metadata differs from the recording.')
+      if (item.captureSha256 !== undefined) {
+        const raw=validate({...base,review:'pending',reviewedAt:undefined,note:'',audit:undefined})
+        insist(item.captureSha256===sha(JSON.stringify({version:policy.version,take:raw})),
+          'Capture checksum differs from the recording.')
+      }
       const audit = sha(String(row.report))
       const simulated = base.origin === 'fixture' || base.origin === 'test'
       const source = createHash('sha256')

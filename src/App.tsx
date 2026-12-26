@@ -83,6 +83,7 @@ function App(){
  const [route,navTo]=useState<Route>('Replay'),[scene,change]=useState<Scene>('detour'),[takes,set]=useState<QueueEntry[]>([]),[stored,choose]=useState<Take>(),[parent,retry]=useState<Take>(),[message,notify]=useState(''),[enabled,enable]=useState(false),[filter,filterBy]=useState('all')
  const sequence=useRef(0),revision=useRef(0)
  const [batch,batchBy]=useState('')
+ const [handoff,sendBatch]=useState('')
  const [teamAvailable,setTeamAvailable]=useState(false)
  const [loading,pending]=useState(false),[exporting,busy]=useState(false)
  const [usage,quota]=useState<{occupied:number,available:number}>()
@@ -108,7 +109,7 @@ function App(){
   }).catch(()=>{})
   return ()=>{cancelled=true}
  },[route,takes,stored])
- const pick=(next:Route)=>{sequence.current++;pending(false);navTo(next);choose(undefined);retry(undefined);notify('');if(next!=='Review')batchBy('');window.scrollTo(0,0)}
+ const pick=(next:Route)=>{sequence.current++;pending(false);navTo(next);choose(undefined);retry(undefined);notify('');sendBatch('');if(next!=='Review')batchBy('');window.scrollTo(0,0)}
  function reviewBatch(id:string){pick('Review');filterBy('all');batchBy(id)}
  const select=async(t:Take)=>{
   pick('Review')
@@ -198,6 +199,7 @@ function App(){
    {[...batches].map(([id,n])=><option value={id} key={id}>Batch {id.slice(0,7)} · {n} {n===1?'take':'takes'}</option>)}
   </select>
   {scope&&<span>{scoped.filter(t=>t.review==='pending').length} awaiting review · {scoped.filter(t=>triage(t)==='hold').length} on hold</span>}
+  {scope&&teamAvailable&&<button className="secondary" onClick={()=>{pick('Workspace');sendBatch(scope)}}><Upload/> Prepare team review</button>}
  </div>}
  <ReviewInsights key={scope} takes={scoped} select={select}/>
  <QAPanel key={'qa-'+scope} scope={scope} takes={scoped}/>
@@ -211,7 +213,7 @@ function App(){
  </section>)}
  {route==='Recorder'&&<Suspense fallback={<p role="status">Opening recorder…</p>}><Recorder takes={takes}/></Suspense>}
  {route==='Validation'&&<Bench go={s=>{change(s);pick('Replay')}}/>}
- {route==='Workspace'&&<Suspense fallback={<p role="status">Opening workspace…</p>}><Workspace takes={takes}/></Suspense>}
+ {route==='Workspace'&&<Suspense fallback={<p role="status">Opening workspace…</p>}><Workspace takes={takes} handoff={handoff}/></Suspense>}
  <footer><span> Kinetic · Station 01</span><span><Activity size={14}/> Local motion analysis &nbsp; / &nbsp; v0.1</span></footer>
  </main></>
 }

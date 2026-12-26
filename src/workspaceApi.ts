@@ -9,7 +9,8 @@ export type Item={
  origin:Take['origin'],simulated:boolean,task:Take['command']['task'],source:Take['command']['source'],
  result:Take['result'],audit:AuditReport['level'],reason:string,hold:boolean,finalFramePass:boolean,
  review:Take['review'],reviewedBy:string|null,reviewedAt:string|null,note:string,
- claim:{userId:string,name:string,expires:string}|null,sha256:string
+ claim:{userId:string,name:string,expires:string}|null,sha256:string,captureSha256?:string
+ batchRef?:{id:string,item:number,total:number}
 }
 export type Event={id:number,at:string,actor:string,action:string,itemId:string|null,detail:string}
 export type Release={id:string,created:string,createdBy:string,count:number,sha256:string}
@@ -21,6 +22,7 @@ export type Responses={
  invite:{code:string,expires:string},members:{members:(User&{revoked:boolean})[]},revoke:{ok:true},
  projects:{projects:Project[]},create:{project:Project},list:Snapshot,
  seed:{ids:string[]},submit:{ids:string[]},open:{take:Take,report:AuditReport,item:Item},bundle:{bundle:string},
+ transfer:{state:'created'|'present'|'conflict',item:Item},
  claim:{item:Item},release:{item:Item},decide:{item:Item},publish:{release:Release},manifest:{manifest:unknown}
 }
 const key='kinetic-workspace-session-v1'
@@ -52,7 +54,7 @@ async function post(action:keyof Responses|'archive',body:unknown,signal:AbortSi
  return response
 }
 export async function team<T extends keyof Responses>(action:T,body:unknown={},signal?:AbortSignal):Promise<Responses[T]>{
- const timeout=AbortSignal.timeout(action==='submit'||action==='seed'?120000:30000)
+ const timeout=AbortSignal.timeout(action==='submit'||action==='transfer'||action==='seed'?120000:30000)
  const response=await post(action,body,signal?AbortSignal.any([signal,timeout]):timeout)
  return response.json().catch(()=>{throw new TeamError('Unexpected station response.',502)})
 }

@@ -3,13 +3,13 @@ import {demoHashes} from './demoClips.ts'
 import {isDeepStrictEqual} from 'node:util'
 import type {DatabaseSync} from 'node:sqlite'
 import {z} from 'zod'
-import {validate,unpack,pack,type Take} from '../src/archive.ts'
+import {validate,unpack,pack,type Take,type BatchSource} from '../src/archive.ts'
 import {auditSummary,type AuditReport} from '../src/forensics.ts'
 import {requireContinuity} from '../src/continuity.ts'
 import {instructionConflict} from '../src/instruction.ts'
 import {finalFrame,policy} from '../src/engine.ts'
 import type {TeamManifest} from '../src/checkRelease.ts'
-import type {User,Project,Item,Event,Release,Snapshot} from '../src/workspaceApi.ts'
+import type {User,Project,Item,Event,Release,Snapshot,Responses} from '../src/workspaceApi.ts'
 import {exampleTakes,recheck,RecheckError} from './recheck.ts'
 
 const schema=`
@@ -44,12 +44,33 @@ const sha=(s:string|Uint8Array)=>createHash('sha256').update(s).digest('hex')
 const digest=(t:Take)=>sha(JSON.stringify({version:policy.version,take:t}))
 const leaseMs=10*60*1000
 const maxBytes=32*1024*1024
+const submission=byProject.extend({bundle:z.string().min(1).max(maxBytes)})
+const transfer=submission.extend({batchId:uuid,confirm:z.literal(true)})
 const conflict='The queue changed. Refresh before reviewing this take.'
 export class ProjectError extends Error{
  constructor(readonly status:number,message:string){super(message)}
 }
 function requireRole(user:User,...roles:User['role'][]){
  if(!roles.includes(user.role))throw new ProjectError(403,'Your workspace role does not permit this action.')
+}
+async function readSubmission(bundle:string){
+ try{
+  if(Buffer.byteLength(bundle)>maxBytes)throw Error()
+  const t=await unpack(bundle)
+  if(JSON.stringify(JSON.parse(bundle).take)!==JSON.stringify(t))throw Error()
+  return t
+ }catch{throw new ProjectError(422,'Evidence failed the checksum, schema or motion replay check.')}
+}
+function capture(t:Take){
+ return validate({...t,review:'pending',note:'',reviewedAt:undefined,audit:undefined})
+}
+// Reviewers only need the local batch ID and clip position in the queue.
+// Source file digests stay in the evidence and the private duplicate index.
+function batchRef(batch?:BatchSource|null){
+ return batch?{id:batch.id,item:batch.item,total:batch.total}:undefined
+}
+function storedItem(item:Item,t:Take){
+ return JSON.stringify({...item,batchRef:undefined,_batch:t.batch??null})
 }
 function ensureRealProvenance(t:Take){
  if(t.origin==='test'||t.origin==='fixture')return
@@ -71,7 +92,7 @@ function checkApproval(t:Take,report:AuditReport){
  if(conflict)throw new ProjectError(422,'Instruction check failed. '+conflict)
  try{requireContinuity(t);validate(t)}catch{throw new ProjectError(422,'This recording cannot be approved under the current motion policy.')}
 }
-type Prepared={evidence:Take,report:AuditReport,source:string}
+type Prepared={evidence:Take,report:AuditReport,source:string,captureSha256:string}
 type Checked={item:Item,take:Take,report:AuditReport}
 // Freeze and export use the same eligibility checks. A later approval may
 // create a different release, but it must never change an earlier row.
@@ -89,6 +110,7 @@ function approvedRow({item,take:t,report}:Checked,project:string):TeamManifest['
 type Dependencies={audit:typeof recheck,examples:typeof exampleTakes,now:()=>number}
 export class Projects{
  private readonly services:Dependencies
+ private readonly legacyBatch=new Map<string,BatchSource|null>()
  constructor(private db:DatabaseSync,options:Partial<Dependencies>={}){
   this.services={audit:recheck,examples:exampleTakes,now:Date.now,...options}
   db.exec(schema)
@@ -126,7 +148,10 @@ export class Projects{
   })
  }
  private item(row:{data:unknown,version:unknown,id:unknown,project:unknown}){
-  const item=JSON.parse(String(row.data)) as Item
+  const item=JSON.parse(String(row.data)) as Item&{_batch?:BatchSource|null}
+  if(item._batch)item.batchRef=batchRef(item._batch)
+  else delete item.batchRef
+  delete item._batch
   if(item.version!==row.version||item.id!==row.id||item.projectId!==row.project)throw new ProjectError(409,'Invalid project metadata.')
   if(item.claim&&Date.parse(item.claim.expires)<=this.services.now())item.claim=null
   return item
@@ -141,9 +166,9 @@ export class Projects{
    .map(r=>JSON.parse(String(r.header)) as Release)
   return {items,events,releases}
  }
- private async prepare(t:Take):Promise<Prepared>{
+ private async prepare(t:Take,source?:string):Promise<Prepared>{
   ensureRealProvenance(t)
-  const pending=validate({...t,review:'pending',note:'',reviewedAt:undefined,audit:undefined})
+  const pending=capture(t)
   let report:AuditReport
   try{report=await this.services.audit(pending)}
   catch(e){if(e instanceof RecheckError)throw e;throw new ProjectError(422,'Server pixel check did not complete. Verify the saved pictures or retry when the station is idle.')}
@@ -151,11 +176,39 @@ export class Projects{
       JSON.stringify(report.reference)!==JSON.stringify(pending.result))throw new ProjectError(422,'The pixel report did not match the recording.')
   const evidence=validate({...pending,audit:auditSummary(report)})
   if(Buffer.byteLength(JSON.stringify(evidence))>maxBytes-4096)throw new ProjectError(413,'Evidence exceeds the workspace size limit.')
-  return {evidence,report,source:sourceDigest(evidence)}
+  return {evidence,report,source:source??sourceDigest(evidence),captureSha256:digest(pending)}
  }
- private store(project:string,user:User,{evidence:t,report,source}:Prepared){
-  if(this.db.prepare('SELECT id FROM kt_items WHERE project=? AND (take_id=? OR source=?)').get(project,t.id,source))
-   throw new ProjectError(409,'This project already contains the take or its frame sequence.')
+ // Take and frame-sequence identity already have unique indexes. Check small
+ // item metadata for a collision within this particular source batch too.
+ private duplicate(project:string,t:Take,source:string){
+  const byTake=this.db.prepare('SELECT id FROM kt_items WHERE project=? AND take_id=?').get(project,t.id)
+  if(byTake)return String(byTake.id)
+  const byFrames=this.db.prepare('SELECT id FROM kt_items WHERE project=? AND source=?').get(project,source)
+  if(byFrames)return String(byFrames.id)
+  const {batch}=t
+  if(!batch)return
+  const rows=this.db.prepare(`SELECT id,json_extract(data,'$._batch') AS metadata FROM kt_items
+   WHERE project=? AND (json_extract(data,'$._batch.id')=? OR
+    (json_type(data,'$._batch') IS NULL AND json_extract(data,'$.origin') IN ('video','test')))`)
+  for(const row of rows.iterate(project,batch.id)){
+   const id=String(row.id)
+   let previous:BatchSource|null
+   if(row.metadata!==null)previous=JSON.parse(String(row.metadata))
+   else{
+    // Historical evidence is immutable. Fetch just its batch object once,
+    // without bringing the recordings into the JS heap or migrating a DB.
+    if(!this.legacyBatch.has(id)){
+     const saved=this.db.prepare("SELECT json_extract(evidence,'$.batch') AS batch FROM kt_pixels WHERE id=?").get(id)
+     if(!saved)throw new ProjectError(409,'Missing stored evidence.')
+     this.legacyBatch.set(id,saved.batch===null?null:JSON.parse(String(saved.batch)))
+    }
+    previous=this.legacyBatch.get(id)!
+   }
+   if(previous?.id===batch.id&&(previous.item===batch.item||previous.sha256===batch.sha256||previous.total!==batch.total))
+    return id
+  }
+ }
+ private store(project:string,user:User,{evidence:t,report,source,captureSha256}:Prepared){
   const id=randomUUID(),raw=JSON.stringify(report),simulated=t.origin==='fixture'||t.origin==='test'
   const disputed=instructionConflict(t.command)
   const item:Item={id,projectId:project,takeId:t.id,version:1,created:this.time(),submittedBy:user.name,
@@ -163,13 +216,14 @@ export class Projects{
    reason:disputed?'Instruction check failed. '+disputed:report.level==='discrepancy'||t.result.status==='ready'&&report.level==='inspect'
     ?report.findings[0]?.reason??t.result.reason:t.result.reason,
    hold:!!disputed||t.result.status!=='ready'||report.level==='discrepancy'||report.replay.status!=='ready',
-   review:'pending',reviewedBy:null,reviewedAt:null,note:'',claim:null,sha256:digest(t),
+   review:'pending',reviewedBy:null,reviewedAt:null,note:'',claim:null,sha256:digest(t),captureSha256,
    finalFramePass:finalFrame(t.samples.at(-1)!,t.command.task)}
   this.db.prepare('INSERT INTO kt_items(id,project,take_id,source,data,version) VALUES(?,?,?,?,?,1)')
-   .run(id,project,t.id,source,JSON.stringify(item))
+   .run(id,project,t.id,source,storedItem(item,t))
   this.db.prepare('INSERT INTO kt_pixels(id,evidence,report,report_hash) VALUES(?,?,?,?)').run(id,JSON.stringify(t),raw,sha(raw))
   this.event(project,user,'submitted',(simulated?'Simulation':'Recording')+' · '+(item.hold?'held':item.audit==='inspect'?'inspect':'ready for review'),id)
-  return id
+  if(t.batch)item.batchRef=batchRef(t.batch)
+  return item
  }
  private async submit(project:string,auth:()=>User,bundle?:string){
   requireRole(auth(),'operator','owner')
@@ -180,16 +234,7 @@ export class Projects{
     throw new ProjectError(409,'The synthetic walkthrough is already in this project.')
   }
   checkSeed()
-  let rows:Take[]
-  if(seeding)rows=await this.services.examples()
-  else{
-   try{
-    if(Buffer.byteLength(bundle)>maxBytes)throw Error()
-    const t=await unpack(bundle)
-    if(JSON.stringify(JSON.parse(bundle).take)!==JSON.stringify(t))throw Error()
-    rows=[t]
-   }catch{throw new ProjectError(422,'Evidence failed the checksum, schema or motion replay check.')}
-  }
+  const rows=seeding?await this.services.examples():[await readSubmission(bundle)]
   const ready:Prepared[]=[]
   for(const row of rows)ready.push(await this.prepare(row))
   return this.write(()=>{
@@ -201,7 +246,41 @@ export class Projects{
     this.event(project,user,'seeded','Added three synthetic transfers')
    }
    // Reverse insertion keeps the original order in the newest-first list.
-   return {ids:ready.reverse().map(row=>this.store(project,user,row)).reverse()}
+   return {ids:ready.reverse().map(row=>{
+    if(this.duplicate(project,row.evidence,row.source))
+     throw new ProjectError(409,'This project already contains the take, its frame sequence or its batch position.')
+    return this.store(project,user,row).id
+   }).reverse()}
+  })
+ }
+ private async transfer(body:unknown,auth:()=>User):Promise<Responses['transfer']>{
+  requireRole(auth(),'operator','owner')
+  const {projectId,batchId,bundle}=transfer.parse(body)
+  this.project(projectId)
+  const take=await readSubmission(bundle)
+  if(!take.batch||take.batch.id!==batchId)
+   throw new ProjectError(422,'Select one saved recording from the requested batch.')
+  ensureRealProvenance(take)
+  const source=sourceDigest(take)
+  const prior=():Responses['transfer']|undefined=>{
+   const id=this.duplicate(projectId,take,source)
+   if(!id)return
+   const {item,take:saved}=this.open(id)
+   const same=saved.id===take.id&&(item.captureSha256??digest(capture(saved)))===digest(capture(take))
+   return {state:same?'present':'conflict',item}
+  }
+  // A verified retry needs no worker. Even a read after unpacking must use
+  // current privileges, since the original session may have been revoked.
+  requireRole(auth(),'operator','owner')
+  const previous=prior()
+  if(previous)return previous
+  const prepared=await this.prepare(take,source)
+  return this.write(()=>{
+   const user=auth()
+   requireRole(user,'operator','owner')
+   this.project(projectId)
+   // Serialize two racing retries with classic submissions and decisions.
+   return prior()??{state:'created',item:this.store(projectId,user,prepared)}
   })
  }
  private open(id:string):Checked{
@@ -213,6 +292,8 @@ export class Projects{
    const original=validate(JSON.parse(String(row.evidence)))
    const report=JSON.parse(String(row.report)) as AuditReport
    if(digest(original)!==item.sha256||original.id!==item.takeId||sha(String(row.report))!==row.report_hash||
+      (item.captureSha256!==undefined&&item.captureSha256!==digest(capture(original)))||
+      (item.batchRef&&!isDeepStrictEqual(item.batchRef,batchRef(original.batch)))||
       report.id!==original.id||!isDeepStrictEqual(original.audit,auditSummary(report)))throw Error()
    const take=validate({...original,review:item.review,reviewedAt:item.reviewedAt??undefined,note:item.note})
    return {item,take,report}
@@ -242,7 +323,7 @@ export class Projects{
    }
    item.version++
    const count=this.db.prepare('UPDATE kt_items SET data=?,version=? WHERE id=? AND version=?')
-    .run(JSON.stringify(item),item.version,item.id,input.version)
+    .run(storedItem(item,take),item.version,item.id,input.version)
    if(count.changes!==1)throw new ProjectError(409,conflict)
    this.event(item.projectId,user,event,detail,item.id)
    return {item}
@@ -300,9 +381,10 @@ export class Projects{
    case 'list':return this.list(byProject.parse(body).projectId)
    case 'seed':return this.submit(byProject.parse(body).projectId,auth)
    case 'submit':{
-    const {projectId,bundle}=byProject.extend({bundle:z.string().min(1).max(maxBytes)}).parse(body)
+    const {projectId,bundle}=submission.parse(body)
     return this.submit(projectId,auth,bundle)
    }
+   case 'transfer':return this.transfer(body,auth)
    case 'open':return this.open(byId.parse(body).id)
    case 'bundle':return {bundle:await pack(this.open(byId.parse(body).id).take)}
    case 'claim':case 'release':case 'decide':return this.mutate(action,body,user)

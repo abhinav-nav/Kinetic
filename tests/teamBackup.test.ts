@@ -197,6 +197,36 @@ test('an instruction hold survives recovery even when the recorded motion is cle
   }finally{recovered.db.close()}
 })
 
+test('a batch receipt remains idempotent after restoration and corrupted matching keys fail verification',async t=>{
+  const {call,db,file,owner,other,root}=setup(t)
+  const {input,read}=await makeSequence('Fixed mat',undefined,'Settled')
+  const batchId=randomUUID()
+  const take=makeTake({...input,origin:'test',clock:{sourceTime:0,width:640,height:360,startUTC:new Date().toISOString()},
+    batch:{id:batchId,item:2,total:3,sha256:'b'.repeat(64),durationMs:input.samples.at(-1)!.t}})
+  const report=await auditPixels(take,read)
+  const projects=new Projects(db,{audit:async()=>report})
+  const {project}=await projects.handle('create',{name:'Restorable batch'},()=>owner) as Responses['create']
+  const body={projectId:project.id,batchId,bundle:await pack(take),confirm:true}
+  const first=await projects.handle('transfer',body,()=>owner) as Responses['transfer']
+  assert.equal(first.state,'created')
+  assert.equal((await call(['create',file])).code,0)
+  assert.equal((await call(['restore',file,other])).code,0)
+  const recovered=openStation(other)
+  try{
+    const again=await recovered.projects.handle('transfer',body,()=>owner) as Responses['transfer']
+    assert.equal(again.state,'present')
+    assert.deepEqual(again.item,first.item)
+    assert.equal(n(recovered.db,'kt_items'),1)
+  }finally{recovered.db.close()}
+  const original=db.prepare('SELECT data FROM kt_items').get()!.data
+  for(const [i,field] of ['_batch.item','captureSha256'].entries()){
+    db.prepare("UPDATE kt_items SET data=json_set(?,?,'invalid')").run(original,'$.'+field)
+    const bad=join(root,'tampered-'+i+'.sqlite')
+    assert.equal((await call(['create',bad])).code,1)
+    assert(!existsSync(bad))
+  }
+})
+
 test('a review and frozen release survive recovery, but altered evidence blocks backup', async t=>{
   const {call,db,file,owner,other,root} = setup(t)
   // Exercise the recorded-file schema with synthetic images only in a temporary DB.

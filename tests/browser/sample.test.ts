@@ -37,6 +37,7 @@ for(const portable of [false,true]){
     assert.equal(await page.getByText('Ready for review',{exact:true}).count(),0)
    }
    const preview=Number(await slider.inputValue())
+   if(index===2)await page.getByRole('button',{name:'Settling begins · 3.50s'}).waitFor()
    const speech=page.getByRole('region',{name:'Saved Sarvam example'})
    await speech.getByRole('button',{name:/^neele ·/}).click()
    assert.match(await speech.locator('output').innerText(),/1\.036–1\.375 s/)
