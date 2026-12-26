@@ -13,10 +13,10 @@ if(!Number.isInteger(port)||port<0||port>65535)throw Error('Invalid PORT')
 const root=fileURLToPath(new URL('./site/',import.meta.url))
 const inventory=JSON.parse(readFileSync(new URL('./inventory.json',import.meta.url),'utf8'))
 const assets=new Map()
-const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8',json:'application/json',woff2:'font/woff2',mp4:'video/mp4',svg:'image/svg+xml'}
+const types={zip:'application/zip',html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',js:'text/javascript; charset=utf-8',json:'application/json',woff2:'font/woff2',mp4:'video/mp4',svg:'image/svg+xml'}
 const fingerprint=b=>createHash('sha256').update(b).digest('hex')
 for(const [name,digest] of Object.entries(inventory)){
- if(!/^(?:index\.html|favicon\.svg|assets\/[\w-]+\.(?:js|css|woff2|json|mp4))$/.test(name))throw Error('Invalid asset name')
+ if(!/^(?:index\.html|favicon\.svg|assets\/Kinetic-labeler\.zip|assets\/[\w-]+\.(?:js|css|woff2|json|mp4))$/.test(name))throw Error('Invalid asset name')
  const file=root+name
  if(!lstatSync(file).isFile())throw Error('Invalid asset file')
  const bytes=readFileSync(file)
@@ -47,6 +47,7 @@ const server=http.createServer({requestTimeout:15000,headersTimeout:10000},(req,
  const gzip=item.zipped&&/(?:^|,\s*)gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')
  const tag=gzip?item.zipId:item.id
  res.setHeader('Content-Type',item.mime)
+ if(item.mime==='application/zip')res.setHeader('Content-Disposition','attachment; filename="Kinetic-labeler.zip"')
  res.setHeader('ETag',tag)
  res.setHeader('Cache-Control',item.hashed?'public, max-age=31536000, immutable':'public, max-age=0, must-revalidate')
  if(item.zipped)res.setHeader('Vary','Accept-Encoding')

@@ -172,6 +172,8 @@ Use Node 22.13 or newer and run `npm ci` in the source directory. Install FFmpeg
 
 ## Bring a compatible recording
 
+For the standalone workflow, choose **Open my data → Generate labels with Sarvam** on the public site. The [desktop labeler](../scripts/semantic/labeler-guide.md) uses the same folder checks, crop selection, inference clients, review gates and export format. An offline preview lists the exact selected images and tasks. The web host never receives the visitor’s key.
+
 Prepare a local folder using [the field converter](field.md). In the source edition, inspect the folder offline before running any models.
 
 ```sh

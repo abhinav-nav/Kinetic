@@ -1,4 +1,5 @@
 import {build} from 'vite'
+import {build as bundle} from 'esbuild'
 import {existsSync,readFileSync,readdirSync,lstatSync,mkdirSync,writeFileSync,renameSync} from 'node:fs'
 import {zipSync} from 'fflate'
 import {createHash} from 'node:crypto'
@@ -52,6 +53,25 @@ for(const key of ['ur5','so101','d1v1']){
  }
 }
 if(clips!==256)throw Error('Incomplete reference data')
+
+// A separate offline download. Do not load or execute the provider client on the site.
+const runner=await bundle({entryPoints:['scripts/semantic/labeler.ts'],bundle:true,write:false,metafile:true,
+ platform:'node',format:'esm',target:'node22',sourcemap:false,legalComments:'inline'})
+const inputs=Object.keys(Object.values(runner.metafile.outputs)[0].inputs)
+if(inputs.some(path=>!/^((scripts\/semantic|src)\/[\w-]+\.ts|node_modules\/zod\/.*\.js)$/.test(path)))throw Error('Unexpected labeler module')
+const companion={
+ 'label.mjs':Buffer.from(runner.outputFiles[0].contents),
+ 'README.md':regular('scripts/semantic/labeler-guide.md'),
+ 'field.py':regular('scripts/robotics/field.py'),
+ 'ZOD-LICENSE.txt':regular('node_modules/zod/LICENSE')
+}
+for(const file of Object.values(companion)){
+ if(key&&file.includes(key)||file.includes('/Users/')||file.includes('BEGIN PRIVATE KEY'))throw Error('Sensitive local content in the companion')
+}
+const download='assets/Kinetic-labeler.zip'
+const zip=zipSync(companion,{level:6,mtime:new Date(2020,0,1)})
+writeFileSync(site+'/'+download,zip)
+asset(download,site+'/'+download)
 for(const k of ['serve.mjs','Dockerfile','README.md','.dockerignore'])copy(k,'deploy/'+k)
 for(const [name,value] of [['inventory.json',index],['package.json',{name:'kinetic-public',private:true,version:'1.0.0',engines:{node:'>=22.13'},scripts:{start:'node serve.mjs'}}]]){
  const bytes=Buffer.from(JSON.stringify(value,null,2)+'\n')

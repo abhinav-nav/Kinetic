@@ -47,3 +47,12 @@
  .intake-folder button{justify-self:start}
  .station .web-foot{font-size:12px}
 }
+
+.labeler-help{font:400 15px/1.5 var(--body);max-width:76ch;overflow-wrap:anywhere}
+.labeler-help ol{padding-inline-start:22px;margin:12px 0}
+.labeler-help li{padding:4px 0 7px}
+.labeler-help code{display:block;font:13px/1.55 var(--code);padding:11px;background:#f4f6f8;margin-top:8px;border-radius:6px;user-select:all}
+.station .labeler-help a{width:fit-content;display:inline-flex;align-items:center;gap:9px;border-radius:7px;text-decoration:none;background:#15171a;color:#fff;padding:10px 15px;margin:6px 0 0}
+.station .labeler-help a:hover{background:#2c3947}
+.intake #labeler{scroll-margin:28px}
+.intake #labeler summary{color:#154785;font-weight:500}

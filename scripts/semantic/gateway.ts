@@ -14,10 +14,10 @@ const lastStart=new Map<string,number>()
 export class Gateway{
  readonly receipts=new Map<string,Usage>()
  private readonly key?:string
- constructor(readonly live:boolean,readonly limit=9){
+ constructor(readonly live:boolean,readonly limit=9,credential?:string){
   if(live){
-   if(existsSync('.env'))process.loadEnvFile('.env')
-   this.key=process.env.SARVAM_API_KEY
+   if(credential===undefined&&existsSync('.env'))process.loadEnvFile('.env')
+   this.key=credential??process.env.SARVAM_API_KEY
    if(!this.key)throw Error('A server-side Sarvam key is required for a live run.')
   }
   mkdirSync(root,{recursive:true,mode:0o700})

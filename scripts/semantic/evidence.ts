@@ -25,9 +25,9 @@ export function picture(cam:Camera,n:number,wide=false,dir='public/assets'){
   mkdirSync(root+'/frames',{recursive:true,mode:0o700})
   // Only the work surface is needed at UR5 boundaries. Exclude the operator.
   const filter=wide?'crop=420:192:62:96,scale=504:-2':'crop=iw*0.78:ih*0.70:iw*0.11:ih*0.30,scale=384:-2'
-  const jpg=execFileSync('ffmpeg',['-nostdin','-loglevel','error','-threads','2','-i',file,'-vf','select=eq(n\\,'+n+'),'+filter,'-frames:v','1','-q:v','2','-f','image2pipe','-c:v','mjpeg','pipe:1'])
+  const jpg=execFileSync('ffmpeg',['-nostdin','-loglevel','error','-threads','2','-protocol_whitelist','file,pipe','-f','mov','-i',file,'-vf','select=eq(n\\,'+n+'),'+filter,'-frames:v','1','-q:v','2','-f','image2pipe','-c:v','mjpeg','pipe:1'])
   if(jpg.length<250)throw Error('Missing camera frame '+cam.file+' '+n)
-  writeFileSync(name,jpg)
+  writeFileSync(name,jpg,{mode:0o600})
  }
  return readFileSync(name)
 }

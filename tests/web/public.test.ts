@@ -1,10 +1,10 @@
 import {test,before,after,type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,readFileSync,rmSync,writeFileSync,mkdirSync} from 'node:fs'
+import {mkdtempSync,readFileSync,rmSync,writeFileSync,mkdirSync,readdirSync,existsSync} from 'node:fs'
 import {dirname,join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {once} from 'node:events'
-import {spawn,type ChildProcess} from 'node:child_process'
+import {spawn,spawnSync,type ChildProcess} from 'node:child_process'
 import {chromium} from 'playwright-core'
 import {unzipSync,strFromU8} from 'fflate'
 import {writeFixture,sparseId} from '../robotics/relayout.ts'
@@ -14,7 +14,7 @@ before(async()=>{
  dir=mkdtempSync(join(tmpdir(),'kinetic-public-'))
  const files=unzipSync(readFileSync('.runtime/Kinetic-web.zip'))
  for(const [name,bytes] of Object.entries(files)){
-  assert.match(name,/^(?:\.dockerignore|Dockerfile|serve\.mjs|README\.md|inventory\.json|package\.json|site\/(?:index\.html|favicon\.svg|assets\/[\w-]+\.(?:css|woff2|js|json|mp4)))$/)
+  assert.match(name,/^(?:\.dockerignore|Dockerfile|serve\.mjs|README\.md|inventory\.json|package\.json|site\/(?:index\.html|favicon\.svg|assets\/Kinetic-labeler\.zip|assets\/[\w-]+\.(?:css|woff2|js|json|mp4)))$/)
   const path=join(dir,name)
   mkdirSync(dirname(path),{recursive:true})
   writeFileSync(path,bytes)
@@ -144,6 +144,9 @@ test('prepared LeRobot import works with or without saved inference and does not
  await open()
  await page.getByText(/Motion audit available/).click()
  await page.getByText(/no kinetic-labels.json/).waitFor()
+ const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('link',{name:'Download labeler'}).click()])
+ assert.equal(download.suggestedFilename(),'Kinetic-labeler.zip')
+ assert.deepEqual(readFileSync(await download.path()),readFileSync(join(dir,'site','assets','Kinetic-labeler.zip')))
  attach()
  await open()
  await page.getByText(/2 eligible/).waitFor()
@@ -151,4 +154,45 @@ test('prepared LeRobot import works with or without saved inference and does not
  await page.waitForFunction(()=>{const v=document.querySelector<HTMLVideoElement>('.dk-film');return v&&v.currentSrc.startsWith('blob:')&&v.readyState>=2})
  await click('Compare the cut')
  await page.getByText('Return blue cube · F137–256 · 120 rows').waitFor()
+})
+
+test('the standalone desktop download verifies real recordings offline and requires both opt-ins before any paid calls',async()=>{
+ const r=await fetch(base+'/assets/Kinetic-labeler.zip')
+ assert.equal(r.headers.get('content-type'),'application/zip')
+ assert.match(r.headers.get('content-disposition')!,/^attachment;/)
+ const bundle=unzipSync(new Uint8Array(await r.arrayBuffer()))
+ assert.deepEqual(Object.keys(bundle).sort(),['README.md','ZOD-LICENSE.txt','field.py','label.mjs'])
+ const desktop=join(dir,'desktop'),data=join(dir,'my data')
+ mkdirSync(desktop)
+ for(const [path,b] of Object.entries(bundle))writeFileSync(join(desktop,path),b)
+ const {attach}=writeFixture(data,'ur5',[15,16])
+ const block=join(desktop,'offline.mjs')
+ writeFileSync(block,'globalThis.fetch=()=>process.exit(95)')
+ const run=(...args:string[])=>spawnSync(process.execPath,['--import','./offline.mjs','label.mjs',data,...args],{
+  encoding:'utf8',cwd:desktop,env:{PATH:process.env.PATH},stdio:['ignore','pipe','pipe'],timeout:20000
+ })
+ const check=run()
+ assert.equal(check.status,0,check.stderr)
+ const plan=JSON.parse(check.stdout.slice(0,check.stdout.lastIndexOf('}')+1))
+ assert.equal(plan.savedLabels,0)
+ assert.equal(plan.pairedCuts,1)
+ assert.equal(plan.verifiedClips,4)
+ for(const flags of [['--use-credits'],['--send-crops'],['--preview','--use-credits','--send-crops'],['--use-credits','--send-crops','--limit-inr','10']]){
+  assert.equal(run(...flags).status,1)
+ }
+ assert(!existsSync(join(desktop,'.runtime')))
+ const preview=run('--preview')
+ assert.equal(preview.status,0,preview.stderr)
+ const html=readFileSync(join(desktop,readdirSync(desktop).find(f=>f.endsWith('.html'))!),'utf8')
+ assert.equal(html.match(/data:image\/jpeg;base64,/g)?.length,plan.wristCrops+2*plan.pairedCuts)
+ assert(!html.includes('<script'))
+ const missing=run('--cached')
+ assert.equal(missing.status,1)
+ assert.match(missing.stderr,/No cached result/)
+ assert(!existsSync(join(data,'kinetic-labels.json')))
+ attach()
+ const labels=readFileSync(join(data,'kinetic-labels.json'))
+ assert.match(run('--check').stdout,/"savedLabels": 2/)
+ assert.equal(run('--cached').status,1)
+ assert.deepEqual(readFileSync(join(data,'kinetic-labels.json')),labels)
 })

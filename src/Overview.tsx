@@ -9,6 +9,7 @@ import {Recording,type Excerpt} from './Recording.tsx'
 import {ForecastEvidence,forecastFor,type ForecastCase} from './Forecast.tsx'
 import {FlagEditor,FlagPreview} from './FlagEditor.tsx'
 import {exportFlags,flagReasons,isFlagFile,previewFlags,recoveryLink,linkedHold,type RecoveryLink,type LabelFlag} from './labelFlags.ts'
+import {LabelerHelp} from './LabelerHelp.tsx'
 import {LabelPanel} from './LabelPanel.tsx'
 import {canUse,omittedTargets,returnConflict,type Label} from './semantic.ts'
 import {readTabReview,saveTabReview} from './reviewSession.ts'
@@ -71,10 +72,12 @@ function FolderCheck({result}:{result:NonNullable<Field['inspection']>}){
  </details>
  const s=result.summary
  return <details className="dk-folder-check">
-  <summary>{browserOnly?'Motion audit available':'Ready for label mining'} · {s.wristCrops} wrist {s.wristCrops===1?'frame':'frames'}{s.pairedCuts?' · '+s.pairedCuts+(s.pairedCuts===1?' recording cut':' recording cuts'):''}</summary>
+  <summary>{browserOnly?'Motion audit available · Add Sarvam labels':'Ready for label mining'} · {s.wristCrops} wrist {s.wristCrops===1?'frame':'frames'}{s.pairedCuts?' · '+s.pairedCuts+(s.pairedCuts===1?' recording cut':' recording cuts'):''}</summary>
   <p>{s.verifiedClips} verified camera clips · Wrist view {s.wrist}{s.external?' · External view '+s.external:''} · Gripper action {s.gripperAction}, state {s.gripperState} (zero-based).</p>
   {!!s.episodesWithoutGrip&&<p>Episodes without a complete grip · {s.episodesWithoutGrip}</p>}
-  {browserOnly?<p>This folder has no kinetic-labels.json. You can review motion and export original data. To add semantic labels, prepare a matching label file in the source edition and reopen the folder.</p>:<><p>No kinetic-labels.json found. Check the camera framing before mining. The source edition can inspect this folder and reuse locally cached Sarvam responses.</p>
+  {browserOnly?<><p>This folder has no kinetic-labels.json. You can review motion and export original data now. Export decisions before reopening.</p>
+   <b>Generate labels with Sarvam</b> · {s.wristCrops+2*(s.pairedCuts+s.continuousComparisons)} selected images
+   <LabelerHelp/></>:<><p>No kinetic-labels.json found. Check the camera framing before mining. The source edition can inspect this folder and reuse locally cached Sarvam responses.</p>
   <code>npm run mine -- --folder "/path/to/prepared" --check</code>
   <code>npm run mine -- --folder "/path/to/prepared"</code>
   <p>These commands run offline. For new recordings, see docs/mining.md before sending any crops. Export your review before reopening the labelled folder.</p></>}

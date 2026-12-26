@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,CheckCircle2,Download,FileUp,FolderOpen,LockKeyhole} from 'lucide-react'
 import {Brand} from './Brand.tsx'
+import {LabelerHelp} from './LabelerHelp.tsx'
 import {Overview} from './Overview.tsx'
 import {localLog,fromField,type Dataset} from './desk.ts'
 import {importFolder} from './field.ts'
@@ -24,6 +25,10 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
  const log=useRef<HTMLInputElement>(null),directory=useRef<HTMLInputElement>(null)
  const [message,set]=useState(''),[busy,loading]=useState(false),[drag,hover]=useState(false)
  const mounted=useRef(true)
+ const help=useRef<HTMLDetailsElement>(null)
+ useEffect(()=>{
+  if(location.hash==='#labeler'&&help.current){help.current.open=true;help.current.scrollIntoView({block:'start'})}
+ },[])
  useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false}},[])
  async function run(job:()=>Promise<Dataset|void>){
   if(busy)return
@@ -98,7 +103,7 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
   </details>
   <div className="intake-folder">
    <FolderOpen/><div><h2>Review video with motion</h2>
-   <p>Choose a prepared LeRobot folder with its field manifest and camera clips. Include a matching kinetic-labels.json to review semantic proposals. New Sarvam inference runs separately.</p></div>
+   <p>Choose a prepared LeRobot folder with its field manifest and camera clips. Include a matching label file to review proposals, or use the desktop tool below to generate them.</p></div>
    <button disabled={busy} onClick={()=>directory.current?.click()}>Open LeRobot folder</button>
   </div>
   <details>
@@ -106,6 +111,10 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
    <p>For a LeRobot v2.1 or v3.0 snapshot, run this converter locally with Python 3.12, PyArrow 20, NumPy, FFmpeg and ffprobe. Use your dataset ID, full 40-character revision, and license. Choose the new folder above.</p>
    <button onClick={()=>save(converter,'field.py','text/plain')}><Download/> Download field.py</button>
    <pre>python3 field.py ./snapshot ./prepared --repo OWNER/DATASET --revision FULL_COMMIT_SHA --slug arm --name "Arm recordings" --license LICENSE</pre>
+  </details>
+  <details ref={help} id="labeler">
+   <summary>Generate labels with Sarvam</summary>
+   <LabelerHelp/>
   </details>
  </section>
 }

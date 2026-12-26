@@ -151,7 +151,7 @@ function Sarvam(){
    </div>
   </div>
   <a className="text-link" href="#grip-study">Compare training selections <ArrowDown/></a>
-  {hosted?<p className="limitations sv-speech">The three datasets include saved Sarvam predictions. Bring your own logs for a private motion audit. Prepared folders can include a matching label file. This site does not send your recordings to Sarvam.</p>:<p className="limitations sv-speech">Recording a new task? <a href="/?station=capture">Capture</a> also supports Saaras v4 for speech, Mayura for translation and Bulbul v4 Flash for spoken feedback. The recorded datasets above were processed without speech.</p>}
+  {hosted?<p className="limitations sv-speech">The three datasets include saved Sarvam predictions. Bring your own logs for a private motion audit. For compatible recordings, <a href="/?station=import#labeler">generate new labels</a> with your own Sarvam account in the desktop tool. Your files stay in the browser while you review them.</p>:<p className="limitations sv-speech">Recording a new task? <a href="/?station=capture">Capture</a> also supports Saaras v4 for speech, Mayura for translation and Bulbul v4 Flash for spoken feedback. The recorded datasets above were processed without speech.</p>}
  </section>
 }
 

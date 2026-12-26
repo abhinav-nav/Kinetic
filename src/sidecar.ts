@@ -2,7 +2,7 @@ import {z} from 'zod'
 import {alignChannels,type FieldResult} from './field.ts'
 import {comparisons,context,guard,profile} from './evidence.ts'
 import type {Label} from './semantic.ts'
-import {digest} from './mining.ts'
+import {digest} from './fileDigest.ts'
 
 const id=z.string().regex(/^[0-9a-f]{64}$/)
 const index=z.number().int().nonnegative()
