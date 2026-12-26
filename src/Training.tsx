@@ -1,8 +1,8 @@
-import {useMemo,useRef,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import {Download,Split,X} from 'lucide-react'
 import type {Dataset} from './desk.ts'
 import {fieldStats} from './field.ts'
-import {plan,exportSplit,taskCoverage} from './training.ts'
+import {plan,exportSplit,exportWithCameras,cameraLimitMiB,taskCoverage} from './training.ts'
 import {gripCounts,gripTargets} from './grips.ts'
 import {bytesPerAnchor,countWindows,defaultWindows,maxArrayBytes} from './actionWindows.ts'
 import forecast from '../scripts/semantic/forecast.py?raw'
@@ -48,6 +48,10 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
  const stats=useMemo(()=>fieldStats({field,report:data.report}),[field,data.report])
  const [semantic,setSemantic]=useState(labels)
  const [arrays,setArrays]=useState(true)
+ const [cameras,includeCameras]=useState(false)
+ const [progress,update]=useState('')
+ const controller=useRef<AbortController|null>(null)
+ useEffect(()=>()=>{controller.current?.abort()},[])
  const [history,historySize]=useState(defaultWindows.history)
  const [horizon,horizonSize]=useState(defaultWindows.horizon)
  // Match the combined export's option order so identical manifests have identical bytes.
@@ -61,18 +65,27 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
  const flagged=result.items.filter(i=>i.decision==='flag').length
  const holds=result.items.filter(item=>item.blockedBy)
  const omitted=p.episodes.length-result.train-result.validation
- function save(){
+ const withMedia=!!options.windows&&cameras
+ const clipCount=(result.train+result.validation)*p.cameras.length
+ async function save(){
+  if(controller.current)return
+  const job=new AbortController()
+  controller.current=job
+  fail('')
   try{
-   const bytes=exportSplit(data,options,reader,forecast)
+   const bytes=withMedia?await exportWithCameras(data,options,reader,forecast,job.signal,
+    (n,total)=>update(n===total?'Packing ZIP…':'Checking cameras · '+n+' / '+total)):exportSplit(data,options,reader,forecast)
+   if(job.signal.aborted)return
    const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'application/zip'}))
    const a=document.createElement('a')
-   a.href=url;a.download='kinetic-'+(field.key??'field')+(semantic?'-labels':'')+(result.pending?'-draft':'')+'-split.zip'
+   a.href=url;a.download='kinetic-'+(field.key??'field')+(semantic?'-labels':'')+(result.pending?'-draft':'')+(withMedia?'-rgb':'')+'-split.zip'
    a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
-  }catch(e){fail(e instanceof Error?e.message:'Unable to create split. Reopen the recording folder and try again.')}
+  }catch(e){if(!job.signal.aborted)fail(e instanceof Error?e.message:'Unable to create split. Reopen the recording folder and try again.')}
+  finally{if(controller.current===job){controller.current=null;update('')}}
  }
  return <>
-  <button onClick={()=>{fail('');setPending(false);setSemantic(labels);dialog.current?.showModal()}}><Split/>Prepare split</button>
-  <dialog className="split-dialog" onChange={()=>fail('')} ref={dialog} aria-label="Prepare split">
+  <button onClick={()=>{fail('');setPending(false);includeCameras(false);setSemantic(labels);dialog.current?.showModal()}}><Split/>Prepare split</button>
+  <dialog className="split-dialog" onClose={()=>{controller.current?.abort();controller.current=null;update('')}} onChange={()=>fail('')} ref={dialog} aria-label="Prepare split">
    <div className="dk-line"><h2>Prepare split</h2><button onClick={()=>dialog.current?.close()} aria-label="Close split"><X/></button></div>
    <p>{p.name} · {p.frames.toLocaleString('en-US')} rows · {p.episodes.length} episodes</p>
    {filtered&&<p><strong>Entire dataset</strong> · The episode filter only affects the review queue. This split includes eligible decisions from all episodes.</p>}
@@ -81,6 +94,7 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
     <p>Partitioned by episode ID. The source supplies no recording groups, so shared runs cannot be ruled out.</p>}
    {!!stats.measured&&<p>{stats.measured} measured and {stats.commanded} target rotation wraps. Small changes in tool orientation are preserved.</p>}
    {!!stats.repeats&&<p>{stats.repeats} repeated camera frames. The logged state changed in {stats.whileChanged} pairs. All are retained unless covered by a selected trim or exclusion.</p>}
+   <fieldset disabled={!!progress}>
    {!!stats.trim&&<label><input type="checkbox" checked={trim} onChange={e=>setTrim(e.target.checked)}/><span>Trim stationary edges <small>{stats.edge} episodes have unchanged actions and states for at least 0.5 s. Keep six samples of context. Dwell may be intentional.</small></span></label>}
    {field.annotations&&<label><input type="checkbox" checked={semantic} onChange={e=>setSemantic(e.target.checked)}/><span>Use semantic training labels<small>Includes confirmed labels and their frame evidence. Drafts can include supported pending proposals. Flagged labels always stay out.</small></span></label>}
    <label><input type="checkbox" checked={pending} onChange={e=>setPending(e.target.checked)}/><span>Include unreviewed episodes as a draft <small>Held and excluded episodes always stay out.</small></span></label>
@@ -116,11 +130,26 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
       <code>python3 forecast.py .{result.pending?' --allow-draft':''}</code></>:<p>To test a motion forecast, include train and validation episodes and at least two action steps.</p>}
     </>}
    </details>}
+   {options.windows&&result.rows>0&&<details className="split-windows split-rgb">
+    <summary>Camera inputs · {p.cameras.length} {p.cameras.length===1?'view':'views'} · {history*p.cameras.length} RGB {history*p.cameras.length===1?'image':'images'} per sample</summary>
+    <div className="split-tensors">
+     <div><span>Observed RGB</span><b>{history} × {p.cameras.length} × 224 × 224 × 3</b></div>
+     <div><span>Robot state</span><b>{history} × {p.states.length}</b></div>
+     <div><span>Action targets</span><b>{horizon} × {p.actions.length}</b></div>
+    </div>
+    <p>{p.cameras.join(' + ')} · Each history ends at the current frame. Use the state padding mask for both camera and robot history. Targets start at the current frame.</p>
+    <p>Run the bundled reader with NumPy, FFmpeg and ffprobe. It verifies each clip and decodes a sample per episode. See <b>RGB.md</b> for batches.</p>
+    <code>python3 read_training.py . --rgb {withMedia?'cameras':field.files?'../prepared':'../Kinetic-review.zip'}{result.pending?' --allow-draft':''}</code>
+    {!withMedia&&<p>{field.files?'Replace ../prepared with your prepared folder.':'Use the matching reviewer ZIP or the path to the prepared clips.'}</p>}
+   </details>}
+   {options.windows&&result.rows>0&&<label><input type="checkbox" checked={cameras} onChange={e=>includeCameras(e.target.checked)}/><span>Include {clipCount} camera {clipCount===1?'clip':'clips'} in the ZIP<small>Full viewing copies for selected episodes, including any trimmed edges. Limit {cameraLimitMiB} MiB. Keep this off to use your local clips separately.</small></span></label>}
+   </fieldset>
    {oversize&&<p role="alert">This array selection exceeds 64 MiB. Reduce action steps or turn off NumPy arrays.</p>}
-   <p>{result.removed.toLocaleString('en-US')} rows trimmed · {result.pending} pending. {semantic?'Includes both CSV versions, tasks, evidence and review notes. Linked grips may reference omitted episodes.':'Includes two CSV files and review notes.'} The manifest links to the source cameras. Video stays separate.</p>
+   <p>{result.removed.toLocaleString('en-US')} rows trimmed · {result.pending} pending. {semantic?'Includes both CSV versions, tasks, evidence and review notes. Linked grips may reference omitted episodes.':'Includes two CSV files and review notes.'} The manifest links to the source cameras. {withMedia?'The cameras folder includes '+clipCount+' full clips.':'Video stays separate.'}</p>
    {!result.rows?<p>{semantic?'Confirm a label or enable draft proposals.':'Keep an episode or include unreviewed data to export.'}</p>:(!result.train||!result.validation)&&<p>Only one partition has eligible episodes.</p>}
    {error&&<p role="alert">{error}</p>}
-   <button disabled={!result.rows||oversize} onClick={save}><Download/>Download {result.pending?'draft':'split'} ZIP</button>
+   {progress&&<p role="status">{progress} · Close this dialog to cancel.</p>}
+   <button disabled={!result.rows||oversize||!!progress} onClick={save}><Download/>Download {result.pending?'draft':'split'} ZIP</button>
   </dialog>
  </>
 }

@@ -74,6 +74,22 @@ valid_actions = ~data["action_is_pad"][indices]
 
 Exclude padded actions from loss. The arrays come from unreviewed drafts. The examples are for checking your pipeline. Run \`python3 read_training.py ur5 --allow-draft --arrays\` to compare both partitions against the source CSVs and verify the boundaries. This optional check requires NumPy.
 
+## Read camera histories
+
+Keep Kinetic-review.zip alongside this extracted folder. With NumPy, FFmpeg and ffprobe installed, run \`python3 read_training.py ur5 --allow-draft --rgb ../Kinetic-review.zip\`. The reader verifies every selected video digest and frame clock and decodes one history per episode. Substitute a prepared folder containing the matching MP4s if you already have them.
+
+\`\`\`python
+from read_training import CameraDataset
+
+ds = CameraDataset("ur5", "../Kinetic-review.zip", "train", allow_draft=True)
+batch = ds.batch(ds.grip_rows("return")[:8])
+print(batch["views"], batch["rgb"].shape, batch["action"].shape)
+observed = ~batch["state_is_pad"]
+keep = batch["grip_action_mask"]
+\`\`\`
+
+The default RGB tensor has shape (8, 2, 2, 224, 224, 3) for this example. Each history ends at the current sample, in the same order as the state rows. Use observed to ignore padded frames in both. Keep masks, action targets and review evidence out of the input. RGB comes from compressed viewing copies fitted to squares with black bars. Use observation_frame to locate an image in camera_proxy and camera_frame to locate it in camera_original. The SO-101 camera offsets apply only to the original videos.
+
 ## Select just the return actions
 
 In UR5 episode 14, frames 42 through 124 are a proposed blue cube placement. Frames 216 through 311 are a proposed red cylinder return. Use \`training/grips.jsonl\` to join each retained interval to an annotation by episode and event order. Inspect the linked earlier wrist and scene references before confirming a return. Frames are original episode positions. The closing frame is included and the opening frame is excluded. UR5 uses binary commands. SO-101 uses estimated gripper valleys. Contact and task success are unverified.

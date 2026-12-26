@@ -74,7 +74,31 @@ task_ids = data["task_index"][batch]
 
 Indices are local to one partition and repeat the nearest retained sample at either end. Ignore padded states and compute loss only where `loss_mask` is true. Normalize over valid entries. Fit any normalization statistics on the training partition alone. Read channel names from `manifest.json`, instruction text from `training/tasks.jsonl` and per-episode camera files from the manifest. `camera_frame` already includes the original frame offset. Keep future actions, release outcomes and review evidence out of model observations.
 
-For the combined drafts, substitute `"ur5"`, `"so101"` or `"d1v1"` for `"."` and explicitly set `allow_draft=True` for offline inspection. Run `npm run test:training` from source with NumPy installed to reproduce the boundary comparison. Across six partitions the default settings give 54,689 complete windows and 2,224 with some padding. Padding only the outer edges of each flat partition would mix episodes in 2,128 windows. Checking every exported row showed zero crossings. The masks exclude 16,680 action positions and 139 state positions. These results measure data integrity and do not estimate policy performance.
+For the combined drafts, substitute `"ur5"`, `"so101"` or `"d1v1"` for `"."` and explicitly set `allow_draft=True` for offline inspection. Run `npm run test:training` from source with NumPy, FFmpeg and ffprobe installed to reproduce the boundary and pixel checks. Across six partitions the default settings give 54,689 complete windows and 2,224 with some padding. Padding only the outer edges of each flat partition would mix episodes in 2,128 windows. Checking every exported row showed zero crossings. The masks exclude 16,680 action positions and 139 state positions. These results measure data integrity and do not estimate policy performance.
+
+## Camera observations
+
+In **Prepare split**, enable semantic training labels and NumPy arrays. Expand **Camera inputs** to inspect each tensor shape. Choose **Include camera clips in the ZIP** to copy just the selected episodes. Each clip includes the complete episode, even when training rows are trimmed. Keep this off for sensitive clips or large datasets. The browser checks every selected camera digest before bundling and limits these copies to 80 MiB in total. A linked earlier grip in an omitted episode stays an audit reference. Its clip stays outside the export.
+
+Extract the ZIP. With Python 3.10+, NumPy, FFmpeg and ffprobe on your path, run `python3 read_training.py . --rgb cameras`. This checks both partitions and samples one history per episode. Without embedded clips, replace `cameras` with the path to your prepared folder. Reference data can use `public/assets`, the extracted reviewer's `dist/assets` or the matching Kinetic-review.zip or Kinetic-web.zip directly. For the combined draft archive, try `python3 read_training.py ur5 --rgb ../Kinetic-review.zip --allow-draft`. Draft inspection always requires explicit consent.
+
+```python
+from read_training import CameraDataset
+
+# A confirmed UR5 export with a populated train partition and copies of both views
+ds = CameraDataset(".", "cameras", "train", views=["global", "wrist"])
+batch = ds.batch(list(range(min(len(ds), 8))))
+rgb, states = batch["rgb"], batch["state"]
+observed = ~batch["state_is_pad"]
+actions, loss = batch["action"], ~batch["action_is_pad"]
+print(batch["views"], rgb.shape, states.shape, actions.shape)
+```
+
+With default settings the output is unsigned 8-bit RGB in `[batch, 2, views, 224, 224, 3]` order. Each view is a compressed, resized copy fitted into a square with black bars. Use `size=128` to resize or omit `views` to follow the manifest. Both state and RGB histories end at the anchor. An observation before the retained interval repeats the first retained sample and carries a padding flag. The first action target is at the anchor and later target frames never appear in the input history. For supervised grip analysis, `ds.grip_rows("return")` selects return anchors and `batch["grip_action_mask"]` restricts targets to the same grip. Do not feed grip membership, future actions, reviewer decisions or outcomes to a policy.
+
+Use `observation_frame` with `camera_proxy` for local MP4s. Use `camera_frame` with `camera_original` to locate the same images in the source files. Both arrays preserve the original episode clock through a trim. In the SO-101 datasets, one original file can contain many episodes, so these indices can differ by thousands of frames. The reader only decodes checked local MP4s. It never fetches the original videos.
+
+Keep the dataset object across batches. It validates the numeric split once and rechecks the camera bytes on each read. The first access checks every presentation timestamp against the 30 Hz clock. Each batch groups requests by episode, decodes each selected view once, and restores duplicates and sampler order. Group nearby rows for throughput. The reader limits one batch to 256 anchors and 96 MiB of RGB, and supports the prepared H.264 MP4 layout up to 64 MiB per clip. This CPU reader is intended for inspection and modest experiments. A checksum detects changes against a manifest you trust. It cannot authenticate a new dataset or its calibration.
 
 ## Training by grip
 

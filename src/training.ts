@@ -1,4 +1,5 @@
-import {strToU8,zipSync} from 'fflate'
+import {strToU8,zipSync,type Zippable} from 'fflate'
+import {digest} from './fileDigest.ts'
 import {reviewFile,type Dataset} from './desk.ts'
 import {boundaries,sourceURL} from './field.ts'
 
@@ -56,7 +57,86 @@ export function taskCoverage(data:Dataset,report:ReturnType<typeof plan>){
  const validationOnly=[...validation.tasks].filter(([text])=>!train.tasks.has(text)).map(([instruction,rows])=>({instruction,...rows}))
  return {version:'kinetic.coverage.v1',train:train.counts,validation:validation.counts,validationOnly}
 }
+function rgbGuide(options:Options,report:ReturnType<typeof plan>,bundled:boolean){
+ const root=bundled?'cameras':'../prepared'
+ const split=report.train?'train':'validation'
+ const consent=report.pending?', allow_draft=True':''
+ return strToU8([
+  '# Read RGB observations',
+  '',
+  'Extract the split and run the following in its root with Python 3.10+, NumPy, ffmpeg and ffprobe installed.',
+  bundled?'The cameras folder contains the full prepared MP4s for retained episodes, including any trimmed edges.':
+   'Replace ../prepared with your prepared camera folder or the matching Kinetic-review.zip for a reference collection.',
+  report.pending?'This split includes unreviewed drafts. Inspect the results before confirming them.':'This split contains reviewed instructions. Contact and task success are unverified.',
+  '',
+  '    python3 read_training.py . --rgb '+root+(report.pending?' --allow-draft':''),
+  '',
+  'The command verifies each camera checksum and clock and decodes a sample history per episode. Use Python to read selected batches.',
+  '',
+  '    from read_training import CameraDataset',
+  '    ds = CameraDataset(".", "'+root+'", "'+split+'"'+consent+')',
+  '    batch = ds.batch(list(range(min(4, len(ds)))))',
+  '    print(batch["views"], batch["rgb"].shape, batch["action"].shape)',
+  '    history = ~batch["state_is_pad"]',
+  '    loss_mask = ~batch["action_is_pad"]',
+  '',
+  'RGB is uint8 in batch, '+options.windows!.history+' observed frames, camera, height, width, channel order. The default is 224 pixels square with black padding. These are compressed viewing copies. Use views=["wrist"] or another role from manifest.json to read one camera.',
+  '',
+  'The final observation is the anchor. The '+options.windows!.horizon+' action targets start there. Only score unpadded targets. For a within-grip loss use grip_action_mask. Grip membership and review evidence depend on future frames. Keep them out of model inputs.',
+  '',
+  'observation_frame indexes each prepared clip. camera_frame already contains the source offset in camera_original. A trim keeps the original episode clock.',
+  ''
+ ].join('\n'))
+}
+
+export const cameraLimitMiB=80
+/** Opt-in. Retain the exact checked per-episode clips, including any trimmed edges.
+ * Never resolve a missing private upload against a bundled camera of the same name.
+ */
+export async function exportWithCameras(data:Dataset,options:Options,reader:string,forecast:string,signal:AbortSignal,
+ progress:(done:number,total:number)=>void){
+ if(!data.field||!options.semantic||!options.windows||!reader)throw Error('Enable training labels and NumPy arrays to export camera observations.')
+ const {files,key}=data.field
+ const selected=plan(data,options).items.filter(row=>row.rows).flatMap(item=>item.cameras)
+ const entries:Zippable={}
+ const cap=cameraLimitMiB*1024*1024
+ let size=0
+ const tooLarge=()=>Error('Camera files exceed '+cameraLimitMiB+' MiB. Turn off camera copies and point the reader to the original folder.')
+ progress(0,selected.length)
+ for(const [i,camera] of selected.entries()){
+  signal.throwIfAborted()
+  const name=camera.file
+  const path='cameras/'+name
+  if(!/^field-[a-z0-9-]+-\d+-\d+\.mp4$/.test(name)||entries[path])throw Error('Invalid or duplicate camera filename.')
+  let bytes:ArrayBuffer
+  if(files){
+   const local=files.get(name)
+   if(!local)throw Error('Camera missing. Reopen the complete prepared folder.')
+   if(local.size+size>cap)throw tooLarge()
+   bytes=await local.arrayBuffer()
+  }else{
+   if(!key)throw Error('Open the prepared folder again before exporting cameras.')
+   const res=await fetch('/assets/'+name,{signal,mode:'same-origin',redirect:'error'})
+   if(!res.ok)throw Error('Camera unavailable. Retry or export without camera copies.')
+   if(Number(res.headers.get('content-length'))+size>cap)throw tooLarge()
+   bytes=await res.arrayBuffer()
+  }
+  signal.throwIfAborted()
+  size+=bytes.byteLength
+  if(size>cap)throw tooLarge()
+  if(!bytes.byteLength||await digest(bytes)!==camera.sha256)throw Error('Camera checksum mismatch for '+name+'. Reopen the original recordings.')
+  signal.throwIfAborted()
+  entries[path]=[new Uint8Array(bytes),{level:0}]
+  progress(i+1,selected.length)
+ }
+ signal.throwIfAborted()
+ return packageSplit(data,options,reader,forecast,entries)
+}
+
 export function exportSplit(data:Dataset,options:Options,reader?:string,forecast?:string){
+ return packageSplit(data,options,reader,forecast)
+}
+function packageSplit(data:Dataset,options:Options,reader?:string,forecast?:string,media?:Zippable){
  if(options.windows&&!options.semantic)throw Error('Action windows require a semantic export.')
  if(!data.field||data.report.synthetic)throw Error('A recorded field dataset is required.')
  const p=data.field.pack,report=plan(data,options)
@@ -102,6 +182,7 @@ export function exportSplit(data:Dataset,options:Options,reader?:string,forecast
   semanticFiles['training/coverage.json']=strToU8(JSON.stringify(taskCoverage(data,report),null,2))
   if(options.windows)Object.assign(semanticFiles,buildWindows(p,report.items,options.windows,splits))
   if(reader)semanticFiles['read_training.py']=strToU8(reader)
+  if(options.windows&&reader)semanticFiles['RGB.md']=rgbGuide(options,report,!!media)
   if(options.windows&&forecast)semanticFiles['forecast.py']=strToU8(forecast)
   const jsonLines=(rows:unknown[])=>strToU8(rows.map(x=>JSON.stringify(x)).join('\n')+'\n')
   const grips=gripTargets(data,report)
@@ -114,13 +195,14 @@ export function exportSplit(data:Dataset,options:Options,reader?:string,forecast
   version:'kinetic.split.v1',semantics:options.semantic&&batch?{run:batch.run,models:batch.models,returnRule:'kinetic.return.v1',
    mapping:'training/*.csv uses task_index from training/tasks.jsonl. Root CSVs retain the source task indices. No validation of physical success.'}:undefined,source:sourceURL(p),repo:p.repo,revision:p.revision,license:p.license,
   licenseURL:p.license==='CC-BY-4.0'?'https://creativecommons.org/licenses/by/4.0/':undefined,
-  transformations:'Flattened Parquet action/state arrays. Original episode, frame, task and timestamps retained. Video references only. Camera SHA-256 values identify the Kinetic viewing proxies.',
+  transformations:'Flattened Parquet action/state arrays. Original episode, frame, task and timestamps retained. '+(media?'Complete viewing clips included for selected episodes.':'Video references only.')+' Camera SHA-256 values identify the Kinetic viewing proxies.',
+  media:media?{directory:'cameras',files:Object.keys(media).length,trimmed:false}:undefined,
   format:p.format,robot:p.robot,fps:p.fps,cameras:p.cameras,actions:p.actions,states:p.states,
   options,draft:!!report.pending,partition:'Every fifth distinct source in index order for validation (last if 2–4 groups). Episode ID where source is unknown. Assigned before exclusions. Overlap is the hypothetical count from splitting every fifth episode instead.',
   intervals:'Zero-based [first,endExclusive) per episode. Add camera.first for source file frame. Trim preserves six unchanged samples before/after movement plus the boundary. Omitted episodes have zero rows.',
   ...report}
  return zipSync({
-  ...semanticFiles,
+  ...media,...semanticFiles,
   'manifest.json':strToU8(JSON.stringify(manifest,null,2)),
   'review.json':strToU8(JSON.stringify(reviewFile(data),null,2)),
   'train.csv':strToU8(train.join('\n')+'\n'),

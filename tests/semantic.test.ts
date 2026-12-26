@@ -13,7 +13,7 @@ import {context,guard,profile} from '../src/evidence.ts'
 import {decide,fromField,restoreReview,reviewFile,queue,reviewed} from '../src/desk.ts'
 import {countWindows,defaultWindows} from '../src/actionWindows.ts'
 import {gripCounts,gripTargets} from '../src/grips.ts'
-import {plan,exportSplit,taskCoverage} from '../src/training.ts'
+import {plan,exportSplit,exportWithCameras,taskCoverage} from '../src/training.ts'
 import {hash} from '../scripts/semantic/gateway.ts'
 import results from '../src/mined.json'
 import bench from '../src/mining-bench.json'
@@ -514,4 +514,31 @@ test('grip targets conserve counts across the recorded partitions and all six ac
   }
   if(key==='ur5')assert.deepEqual(gripCounts(grips,16),{grips:64,frames:7329,complete:6369,returns:8,returnFrames:916,returnComplete:796})
  }
+})
+
+test('camera export only reads selected files, checks every digest and stops on cancellation',async()=>{
+ const {d}=await recording()
+ const data=decide(fromField(d,16),'keep',true)
+ const files=new Map<string,File>()
+ const media={...data,field:{...d.field,files}}
+ const run=(controller=new AbortController(),progress=(n:number,total:number)=>{assert(n<=total)})=>
+  exportWithCameras(media,{...opt,windows:defaultWindows},'reader','forecast',controller.signal,progress)
+ await assert.rejects(run(),/Camera missing/)
+ const [first,last]=d.field.pack.episodes[16].cameras
+ const read=(name:string)=>new File([new Uint8Array(readFileSync('public/assets/'+name))],name)
+ files.set(first.file,read(first.file))
+ files.set(last.file,read(first.file))
+ await assert.rejects(run(),/checksum mismatch/)
+ const ctl=new AbortController()
+ const updates:number[]=[]
+ await assert.rejects(run(ctl,done=>{updates.push(done);if(done===1)ctl.abort()}),{name:'AbortError'})
+ assert.deepEqual(updates,[0,1])
+ files.set(last.file,{size:81*1024*1024} as File)
+ await assert.rejects(run(),/exceed 80 MiB/)
+ files.set(last.file,read(last.file))
+ const zip=unzipSync(await run())
+ const plain=unzipSync(exportSplit(data,{...opt,windows:defaultWindows},'reader','forecast'))
+ for(const name of Object.keys(plain))if(name!=='manifest.json'&&name!=='RGB.md')assert.deepEqual(zip[name],plain[name])
+ assert.deepEqual(Object.keys(zip).filter(n=>n.endsWith('.mp4')),['cameras/'+first.file,'cameras/'+last.file])
+ assert(!strFromU8(zip['RGB.md']).includes('allow_draft=True'))
 })

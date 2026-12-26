@@ -176,6 +176,11 @@
 .dk .dk-issue,.dk .dk-issue>span{white-space:normal}
 .dk .split-dialog{margin:auto;background:white;border:1px solid #d8dbdf;box-shadow:0 15px 80px #0e131926;border-radius:15px;width:min(490px,94vw);max-height:90svh;padding:23px;color:#1b2026;white-space:normal}
 .split-dialog::backdrop{background:#0b11175c}
+.split-dialog fieldset{padding:0;margin:0;border:0;min-inline-size:0}
+.split-tensors{display:grid;gap:6px;padding:12px 0 0;font-size:12px;color:#57616b}
+.split-tensors div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px}
+.split-tensors b{font:12px var(--code);color:#1b2026}
+.split-tensors div:last-child{border-top:1px solid var(--edge);padding-top:6px}
 .split-dialog .dk-line{justify-content:space-between;margin-bottom:8px}
 .split-dialog .dk-line button{background:white;color:#222;border:none;padding:6px}
 .split-dialog h2{font-size:24px;letter-spacing:-.03em}

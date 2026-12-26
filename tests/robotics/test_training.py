@@ -12,7 +12,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/semantic'))
-from read_training import load_windows, load_grips, examples  # noqa: E402
+from read_training import load_windows, load_grips, examples, CameraDataset  # noqa: E402
 from forecast import report, matches, evaluate, samples, fit, predict, ALPHA, grip_study, selections, study_step, columns  # noqa: E402
 
 
@@ -33,6 +33,149 @@ class TrainingInterop(unittest.TestCase):
         path = self.folder / self._testMethodName
         shutil.copytree(self.folder / key, path)
         return path
+
+
+    def test_rgb_confirmed_history_and_same_grip_targets(self):
+        folder = self.folder / 'ur5-fixture'
+        ds = CameraDataset(folder, ROOT / 'public/assets', 'validation', views=['wrist', 'global'])
+        self.assertEqual(len(ds), 316)
+        self.assertEqual(ds.views, ('wrist', 'global'))
+        np.testing.assert_array_equal(ds.grip_rows('return'), np.arange(137, 257))
+        self.assertEqual(ds.grip_rows('place').size, 0)
+        rows = [256, 0, 155, 315, 155]
+        batch = ds.batch(rows)
+        self.assertEqual(batch['rgb'].shape, (5, 8, 2, 224, 224, 3))
+        self.assertEqual(batch['rgb'].dtype, np.uint8)
+        self.assertEqual(batch['review'], ['confirmed'] * 5)
+        self.assertEqual(batch['frame_index'].tolist(), rows)
+        self.assertEqual(batch['episode_index'].tolist(), [16] * 5)
+        self.assertEqual(batch['observation_frame'][2].tolist(), list(range(148, 156)))
+        self.assertEqual(batch['state_is_pad'][1].tolist(), [True] * 7 + [False])
+        self.assertFalse(batch['action_is_pad'][0, 1])
+        self.assertEqual(batch['action_is_pad'][3].sum(), 63)
+        self.assertEqual(batch['grip_action_mask'][0].sum(), 1)
+        self.assertEqual(batch['grip_action_mask'][2].sum(), 64)
+        np.testing.assert_array_equal(batch['rgb'][2], batch['rgb'][4])
+        np.testing.assert_array_equal(batch['rgb'][1, 0], batch['rgb'][1, -1])
+        a = load_grips(folder, 'validation')
+        np.testing.assert_array_equal(batch['action'], a['action'][a['action_row'][rows]])
+        np.testing.assert_array_equal(batch['state'], a['state'][a['state_row'][rows]])
+        self.assertIn('wrist', batch['camera_original'][2][0])
+        self.assertIn('global', batch['camera_original'][2][1])
+        for view, channel in enumerate([1, 0]):
+            expected = self.decode(f'field-ur5-16-{channel}.mp4', 155, 224)
+            self.assertEqual(batch['rgb'][2, -1, view].tobytes(), expected)
+
+    def decode(self, name, frame, size):
+        # Independent decode via the file input, discarding everything outside a trim.
+        filt = (f'trim=start_frame={frame}:end_frame={frame+1},'
+                f'scale={size}:{size}:force_original_aspect_ratio=decrease,'
+                f'pad={size}:{size}:(ow-iw)/2:(oh-ih)/2')
+        return subprocess.check_output(['ffmpeg', '-v', 'error', '-nostdin', '-threads', '1',
+                                        '-i', str(ROOT / 'public/assets' / name), '-map', '0:v:0',
+                                        '-filter_threads', '1', '-vf', filt, '-frames:v', '1',
+                                        '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-threads', '1', 'pipe:1'])
+
+    def test_rgb_trim_uses_local_frames_but_preserves_shard_offsets_and_padding(self):
+        folder = self.folder / 'so101-fixture'
+        name = 'field-so101-27-1.mp4'
+        media = self.folder / 'review.zip'
+        with ZipFile(media, 'w') as archive:
+            archive.write(ROOT / 'public/assets' / name, 'Kinetic-review/dist/assets/' + name)
+        ds = CameraDataset(folder, media, size=96, views=['handeye'])
+        batch = ds.batch(np.array([317, 1, 0], dtype=np.int32))
+        self.assertEqual(batch['observation_frame'][2].tolist(), [38] * 8)
+        self.assertEqual(batch['observation_frame'][1].tolist(), [38] * 7 + [39])
+        self.assertEqual(batch['observation_frame'][0].tolist(), list(range(348, 356)))
+        first = json.loads((folder / 'manifest.json').read_text())['items'][27]['cameras'][1]['first']
+        self.assertGreater(first, 422)
+        np.testing.assert_array_equal(batch['camera_frame'][:, :, 0], batch['observation_frame'] + first)
+        for i, n in enumerate([355, 39, 38]):
+            self.assertEqual(batch['rgb'][i, -1, 0].tobytes(), self.decode(name, n, 96))
+        empty = CameraDataset(folder, media, 'validation', size=96)
+        self.assertEqual(empty.batch([])['rgb'].shape, (0, 8, 2, 96, 96, 3))
+        with self.assertRaisesRegex(ValueError, 'within this partition'):
+            empty.batch([0])
+
+    def test_rgb_cross_episode_gather_is_causal_and_requires_draft_consent(self):
+        folder = self.folder / 'd1v1'
+        media = ROOT / 'public/assets'
+        with self.assertRaisesRegex(ValueError, 'Unreviewed'):
+            CameraDataset(folder, media)
+        ds = CameraDataset(folder, media, allow_draft=True, size=64)
+        a = load_windows(folder, allow_draft=True)
+        cut = int(np.flatnonzero(np.diff(a['episode_index']))[0]) + 1
+        batch = ds.batch([cut, cut - 1])
+        self.assertEqual(batch['review'], ['draft', 'draft'])
+        self.assertEqual(batch['observation_frame'][0].tolist(), [0, 0])
+        self.assertTrue(batch['state_is_pad'][0, 0])
+        self.assertTrue(batch['action_is_pad'][1, 1:].all())
+        for i in [0, 1]:
+            self.assertEqual(batch['rgb'][i, -1, 0].tobytes(), self.decode(
+                batch['camera_proxy'][i][0], batch['frame_index'][i], 64))
+
+    def test_rgb_invalid_sampler_or_shape_never_opens_media(self):
+        path = self.folder / 'so101-fixture'
+        absent = self.folder / 'absent'
+        for views in [['fixed', 'fixed'], ['wrist'], 'fixed', []]:
+            with self.assertRaisesRegex(ValueError, 'distinct views'):
+                CameraDataset(path, absent, views=views)
+        for size in [0, 641, 33, 32.0, True]:
+            with self.assertRaisesRegex(ValueError, 'image size'):
+                CameraDataset(path, absent, size=size)
+        ds = CameraDataset(path, absent)
+        for rows in [[-1], [len(ds)], [1.5], [[1]], [True], 0, [0] * 256, np.arange(257)]:
+            with self.assertRaisesRegex(ValueError, 'row indices|batch size'):
+                ds.batch(rows)
+
+    def test_rgb_rejects_changed_files_links_and_ambiguous_zip_members(self):
+        folder = self.folder / 'so101-fixture'
+        name = 'field-so101-27-1.mp4'
+        original = ROOT / 'public/assets' / name
+        media = self.folder / 'media'
+        media.mkdir()
+        ds = CameraDataset(folder, media, views=['handeye'], size=64)
+        with self.assertRaisesRegex(ValueError, 'regular camera'):
+            ds.batch([1])
+        (media / name).symlink_to(original)
+        with self.assertRaisesRegex(ValueError, 'regular camera'):
+            ds.batch([1])
+        (media / name).unlink()
+        shutil.copyfile(original, media / name)
+        ds.batch([1])
+        (media / name).write_bytes(b'modified')
+        with self.assertRaisesRegex(ValueError, 'SHA-256'):
+            ds.batch([1])
+        path = self.folder / 'ambiguous.zip'
+        with ZipFile(path, 'w') as z:
+            z.write(original, name)
+            z.write(original, 'site/assets/' + name)
+        with self.assertRaisesRegex(ValueError, 'ambiguous'):
+            CameraDataset(folder, path, views=['handeye']).batch([0])
+
+    def test_rgb_fails_on_manifest_camera_traversal_role_and_duration(self):
+        path = self.copy('so101-fixture')
+        file = path / 'manifest.json'
+        m = json.loads(file.read_text())
+        cam = m['items'][27]['cameras'][1]
+        name = cam['file']
+        for invalid in ['../' + name, 'file:///private/cam.mp4', 'field-video-0-1.mp4\n', 'field-so101-27-0.mp4']:
+            cam['file'] = invalid
+            file.write_text(json.dumps(m))
+            with self.assertRaisesRegex(ValueError, 'camera reference'):
+                CameraDataset(path, ROOT / 'public/assets')
+        cam['file'] = name
+        m['cameras'].reverse()
+        file.write_text(json.dumps(m))
+        with self.assertRaisesRegex(ValueError, 'role'):
+            CameraDataset(path, ROOT / 'public/assets')
+        m['cameras'].reverse()
+        file.write_text(json.dumps(m))
+        review = json.loads((path / 'review.json').read_text())
+        review['episodes'][27]['frames'] += 1
+        (path / 'review.json').write_text(json.dumps(review))
+        with self.assertRaisesRegex(ValueError, 'clock mismatch'):
+            CameraDataset(path, ROOT / 'public/assets').batch([1])
 
     def test_real_grip_study_reproduces_three_horizons_and_all_selections(self):
         stored = json.loads((self.folder / 'grip-study.json').read_text())

@@ -1,4 +1,4 @@
-"""Validate Kinetic training CSVs, optionally loading NumPy action windows."""
+"""Validate Kinetic training CSVs, optionally loading NumPy action windows and RGB observations."""
 from pathlib import Path
 from itertools import zip_longest, chain
 from zipfile import ZipFile
@@ -149,7 +149,7 @@ def examples(folder, split='train', allow_draft=False):
     yield from _examples(folder, split, allow_draft, None)
 
 
-def _examples(folder, split, allow_draft, grips):
+def _examples(folder, split, allow_draft, grips, meta=None):
     root = Path(folder)
     m = json.loads((root / 'manifest.json').read_text(encoding='utf8'))
     if m['version'] != 'kinetic.split.v1' or not m.get('semantics') or split not in ('train', 'validation'):
@@ -216,6 +216,8 @@ def _examples(folder, split, allow_draft, grips):
             steps[ep] = check_returns(lab, labels, all_items, decisions)
     check_coverage(base, m, items, labels, tasks)
     verify_grips(base, m, items, labels, steps, split, grips)
+    if meta is not None:
+        meta.update(manifest=m, decisions=decisions, labels=labels)
     expected = ((ep, n) for ep, i in items.items() if i['split'] == split
                 for n in range(i['first'], i['endExclusive']))
     with (base / (split + '.csv')).open(newline='') as csvfile, (root / (split + '.csv')).open(newline='') as source:
@@ -258,12 +260,14 @@ def load_windows(folder, split='train', allow_draft=False):
     return _load_windows(folder, split, allow_draft, None)
 
 
-def _load_windows(folder, split, allow_draft, grips):
-    stream = _examples(folder, split, allow_draft, grips)
+def _load_windows(folder, split, allow_draft, grips, meta=None):
+    if meta is None:
+        meta = {}
+    stream = _examples(folder, split, allow_draft, grips, meta)
     first = next(stream, None)  # Run review and draft checks before opening any array.
     import numpy as np
     root = Path(folder)
-    m = json.loads((root / 'manifest.json').read_text(encoding='utf8'))
+    m = meta['manifest']
     shape = m['options'].get('windows')
     if not shape:
         raise ValueError('This export has no NumPy arrays. Enable them in Prepare split.')
@@ -328,8 +332,12 @@ def load_grips(folder, split='train', allow_draft=False):
     Grip boundaries use future recording information. Use only to supervise or
     evaluate predictions. An index of -1 means outside any retained grip.
     """
+    return _load_grips(folder, split, allow_draft, None)
+
+
+def _load_grips(folder, split, allow_draft, meta):
     grips = []
-    a = _load_windows(folder, split, allow_draft, grips)
+    a = _load_windows(folder, split, allow_draft, grips, meta)
     import numpy as np
     ep = a['episode_index']
     starts = np.flatnonzero(ep[1:] != ep[:-1]) + 1
@@ -342,22 +350,241 @@ def load_grips(folder, split='train', allow_draft=False):
     return dict(a, grips=grips, grip_index=tags, grip_action_mask=keep)
 
 
+_MAX_CLIP = 64 * 1024 * 1024
+_MAX_RGB = 96 * 1024 * 1024
+
+
+def _camera_bytes(root, archive, camera):
+    """Read once, verify those exact bytes and send only those bytes to the decoder."""
+    from hashlib import sha256
+    import stat
+    import os
+
+    name = camera['file']
+    if archive is not None:
+        options = {prefix + name for prefix in ('', 'Kinetic-review/dist/assets/', 'site/assets/')}
+        entries = [i for i in archive.infolist() if i.filename in options]
+        if len(entries) != 1:
+            raise ValueError('Missing or ambiguous camera member ' + name)
+        info, = entries
+        if (info.orig_filename != info.filename or not 0 < info.file_size <= _MAX_CLIP or
+                info.compress_type not in (0, 8) or stat.S_ISLNK(info.external_attr >> 16)):
+            raise ValueError('Invalid camera member or size ' + name)
+        with archive.open(info) as stream:
+            data = stream.read(_MAX_CLIP + 1)
+    else:
+        path = root / name
+        if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= _MAX_CLIP:
+            raise ValueError('Expected a regular camera file up to 64 MiB at ' + str(path))
+        def direct(file, flags):
+            return os.open(file, flags | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
+        with open(path, 'rb', opener=direct) as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise ValueError('Expected a regular camera file ' + name)
+            data = stream.read(_MAX_CLIP + 1)
+    if not 0 < len(data) <= _MAX_CLIP or sha256(data).hexdigest() != camera['sha256']:
+        raise ValueError('Camera SHA-256 mismatch for ' + name)
+    return data
+
+
+def _decoder(program, args, data, name):
+    import subprocess
+    # Clip names and original video paths are never passed to FFmpeg.
+    try:
+        return subprocess.run([program, '-v', 'error', '-threads', '1', '-max_pixels', '4194304',
+                               '-f', 'mov', '-protocol_whitelist', 'pipe', '-enable_drefs', '0', *args],
+                              input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              check=True, timeout=30).stdout
+    except FileNotFoundError as exc:
+        raise RuntimeError('Install FFmpeg with ffprobe to read camera batches.') from exc
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
+        raise ValueError('Could not decode the prepared MP4 ' + name) from exc
+
+
+def _check_clock(data, name, frames, fps):
+    info = _decoder('ffprobe', [
+        '-select_streams', 'v:0', '-read_intervals', '%+#' + str(frames + 1),
+        '-show_entries', 'stream=codec_name,width,height,nb_frames:frame=best_effort_timestamp_time',
+        '-of', 'json', 'pipe:0'], data, name)
+    try:
+        result = json.loads(info)
+        stream, = result['streams']
+        stamps = [float(f['best_effort_timestamp_time']) for f in result['frames']]
+        if (stream['codec_name'] != 'h264' or not 0 < stream['width'] <= 4096 or
+                not 0 < stream['height'] <= 4096 or int(stream['nb_frames']) != frames or
+                len(stamps) != frames or any(not abs(s * fps - i) <= .1 for i, s in enumerate(stamps))):
+            raise ValueError
+    except (ValueError, TypeError, KeyError) as exc:
+        raise ValueError('Camera format, frame count or clock mismatch for ' + name) from exc
+
+
+def _decode_rgb(data, name, frames, side):
+    """Decode the selected, distinct local indices in presentation order."""
+    import numpy as np
+    select = '+'.join(r'eq(n\,%d)' % n for n in frames)
+    filt = (f'select={select},scale={side}:{side}:force_original_aspect_ratio=decrease,'
+            f'pad={side}:{side}:(ow-iw)/2:(oh-ih)/2')
+    raw = _decoder('ffmpeg', [
+        '-nostdin', '-xerror', '-i', 'pipe:0', '-map', '0:v:0', '-filter_threads', '1',
+        '-vf', filt, '-frames:v', str(len(frames)), '-fps_mode', 'passthrough',
+        '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-threads', '1', 'pipe:1'], data, name)
+    if len(raw) != len(frames) * side * side * 3:
+        raise ValueError('Missing RGB frames for ' + name)
+    return np.frombuffer(raw, dtype=np.uint8).reshape(len(frames), side, side, 3)
+
+
+class CameraDataset:
+    """Verified, partition-local samples for a vision-conditioned policy.
+
+    media is the directory of Kinetic episode MP4s or a local reviewer ZIP.
+    batch(rows) accepts 1-D integer indices in sampler order, including repeats.
+    Only RGB, state and their valid history are camera/state observations.
+    Action chunks, grip data, labels and review evidence are supervision or audit data.
+    """
+
+    def __init__(self, folder, media, split='train', *, allow_draft=False, views=None, size=224):
+        meta = {}
+        self._a = _load_grips(folder, split, allow_draft, meta)
+        m = meta['manifest']
+        roles = m['cameras']
+        if (not roles or len(roles) > 2 or not all(isinstance(r, str) and r for r in roles) or
+                len(roles) != len(set(roles)) or m['fps'] != 30):
+            raise ValueError('Ambiguous cameras or unsupported recording clock')
+        if views is None:
+            views = roles
+        if (not isinstance(views, (list, tuple)) or not views or any(v not in roles for v in views)
+                or len(views) != len(set(views))):
+            raise ValueError('Select distinct views from ' + ', '.join(roles))
+        if type(size) is not int or size < 32 or size > 640 or size % 2:
+            raise ValueError('Use an even RGB image size between 32 and 640 pixels')
+        self.views = tuple(views)
+        self.size = size
+        self._columns = [roles.index(v) for v in views]
+        self._root = Path(media)
+        self._fps = m['fps']
+        self._checked = set()
+        self._episodes = {}
+        self._labels = meta['labels']
+        seen = set()
+        for item in m['items']:
+            if item['split'] != split:
+                continue
+            ep = item['episode']
+            count = meta['decisions'][ep]['frames']
+            if type(count) is not int or not 0 < count <= 100_000:
+                raise ValueError('Invalid recording length')
+            for role, cam in zip(roles, item['cameras']):
+                name = cam['file']
+                if (not isinstance(name, str) or len(name) > 255 or name in seen or
+                        not re.fullmatch(r'field-[a-z0-9-]+-[0-9]+-[0-9]+\.mp4', name) or
+                        type(cam['first']) is not int or not isinstance(cam['sha256'], str) or
+                        not re.fullmatch('[a-f0-9]{64}', cam['sha256'])):
+                    raise ValueError('Invalid or duplicate camera reference')
+                seen.add(name)
+                parts = cam['original'].split('/')
+                if (len(parts) != 4 or parts[0] != 'videos' or
+                        parts[2 if parts[1].startswith('chunk-') else 1].split('.')[-1] != role):
+                    raise ValueError('Camera role disagrees with its source')
+            self._episodes[ep] = (count, [item['cameras'][j] for j in self._columns])
+
+    def __len__(self):
+        return len(self._a['episode_index'])
+
+    def grip_rows(self, verb=None):
+        """Select supervised rows. Grip membership uses future information."""
+        import numpy as np
+        if verb not in (None, 'place', 'return'):
+            raise ValueError('Use place or return for grip selection')
+        ids = [g['grip_index'] for g in self._a['grips'] if verb is None or g['verb'] == verb]
+        return np.flatnonzero(np.isin(self._a['grip_index'], ids))
+
+    def batch(self, rows):
+        import numpy as np
+        from contextlib import nullcontext
+        a = self._a
+        idx = np.asarray(rows)
+        if (idx.ndim != 1 or (idx.size and idx.dtype.kind not in 'iu') or
+                (idx < 0).any() or (idx >= len(self)).any()):
+            raise ValueError('Expected one-dimensional integer row indices within this partition')
+        h = a['state_row'].shape[1]
+        shape = (idx.size, h, len(self.views), self.size, self.size, 3)
+        if idx.size > 256 or math.prod(shape) > _MAX_RGB:
+            raise ValueError('Reduce batch size, views or image size to fit 256 anchors and 96 MiB of RGB')
+        idx = idx.astype(np.intp, copy=False)
+        observed = a['state_row'][idx]
+        episode = a['episode_index'][idx]
+        local = a['frame_index'][observed]
+        images = np.empty(shape, dtype=np.uint8)
+        original = []
+        proxies = []
+        labels = []
+        groups = {}
+        for i, ep in enumerate(episode.tolist()):
+            groups.setdefault(ep, []).append(i)
+            cams = self._episodes[ep][1]
+            original.append(tuple(c['original'] for c in cams))
+            proxies.append(tuple(c['file'] for c in cams))
+            labels.append(self._labels[ep])
+        zipped = groups and self._root.is_file()
+        if groups and (self._root.is_symlink() or not (self._root.is_dir() or zipped)):
+            raise ValueError('Choose a local prepared camera folder or Kinetic reviewer ZIP')
+        with ZipFile(self._root) if zipped else nullcontext() as archive:
+            for ep, positions in groups.items():
+                count, cameras = self._episodes[ep]
+                frames, order = np.unique(local[positions].ravel(), return_inverse=True)
+                for v, cam in enumerate(cameras):
+                    data = _camera_bytes(self._root, archive, cam)
+                    if cam['file'] not in self._checked:
+                        _check_clock(data, cam['file'], count, self._fps)
+                        self._checked.add(cam['file'])
+                    rgb = _decode_rgb(data, cam['file'], frames, self.size)
+                    for i, offsets in zip(positions, order.reshape(-1, h)):
+                        images[i, :, v] = rgb[offsets]
+                    del data, rgb
+        return dict(rgb=images, views=self.views, state=a['state'][observed], state_is_pad=a['state_is_pad'][idx],
+                    action=a['action'][a['action_row'][idx]], action_is_pad=a['action_is_pad'][idx],
+                    grip_index=a['grip_index'][idx], grip_action_mask=a['grip_action_mask'][idx],
+                    task_index=a['task_index'][idx], task=[lab['task'] for lab in labels],
+                    review=[lab['review'] for lab in labels], episode_index=episode,
+                    frame_index=a['frame_index'][idx], observation_frame=local,
+                    observation_timestamp=a['timestamp'][observed], camera_frame=a['camera_frame'][observed][:, :, self._columns],
+                    camera_original=original, camera_proxy=proxies)
+
+
+def _check_rgb(dataset, part):
+    """Read one history per episode, verifying every selected camera clock and digest."""
+    import numpy as np
+    a = dataset._a
+    _, rows, counts = np.unique(a['episode_index'], return_index=True, return_counts=True)
+    for start in range(0, len(rows), 16):
+        batch = dataset.batch((rows + counts // 2)[start:start + 16])
+        if batch['rgb'].dtype != np.uint8:
+            raise ValueError('Unexpected RGB dtype')
+    print(part, len(dataset), 'anchors ·', len(rows), 'sampled histories ·', len(dataset._checked),
+          'verified camera clips ·', ', '.join(dataset.views), '· RGB', dataset.size, '×', dataset.size)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
     parser.add_argument('--allow-draft', action='store_true')
     parser.add_argument('--arrays', action='store_true', help='Verify NumPy arrays, padding and camera offsets')
     parser.add_argument('--grips', action='store_true', help='Verify arrays and show per-grip action coverage')
+    parser.add_argument('--rgb', type=Path, metavar='MEDIA',
+                        help='Check camera files and sample RGB histories from a prepared folder or reviewer ZIP')
     args = parser.parse_args()
     for part in ('train', 'validation'):
+        if args.rgb:
+            dataset = CameraDataset(args.folder, args.rgb, part, allow_draft=args.allow_draft)
+            _check_rgb(dataset, part)
         if args.grips:
-            a = load_grips(args.folder, part, args.allow_draft)
+            a = dataset._a if args.rgb else load_grips(args.folder, part, args.allow_draft)
             mask = a['grip_action_mask']
             print(part, len(a['grips']), 'grips ·', int(mask[:, 0].sum()), 'grip rows ·',
                   int(mask.all(axis=1).sum()), 'complete chunks ·', int(mask.sum()), 'usable targets')
         elif args.arrays:
-            arrays = load_windows(args.folder, part, args.allow_draft)
+            arrays = dataset._a if args.rgb else load_windows(args.folder, part, args.allow_draft)
             print(part, len(arrays['task_index']), 'verified windows ·',
                   int(arrays['action_is_pad'].sum()), 'masked targets')
-        else:
+        elif not args.rgb:
             print(part, sum(1 for _ in examples(args.folder, part, args.allow_draft)), 'validated rows')

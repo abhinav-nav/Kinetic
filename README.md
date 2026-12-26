@@ -16,6 +16,8 @@
 
 **[Label your own recordings](http://127.0.0.1:4173/?station=import).** Choose **Open LeRobot folder** or **Open a real UR5 pair**. Under **Inspect evidence**, check grip crops and compare both sides of each cut. Load matching predictions, attach a label file or run a job on the [private station](docs/mining.md#private-station-jobs). New Sarvam calls require a configured account and separate approvals to share evidence and spend credits. The public website does its file processing inside the browser.
 
+**[Read camera batches](docs/mining.md#camera-observations)**. In a semantic split, use **Camera inputs** to inspect the shape and include the verified episode clips. The bundled Python reader joins each camera history to robot states, action targets and padding masks. You can also point it to your prepared folder or reviewer ZIP.
+
 **Pick up a review later.** Choose **Save project** on a real dataset and give it a name. After the first save, notes, decisions and episode position save automatically. Wait for **Saved** before leaving. **Projects** lists local reviews, with direct links to pending episodes, flags and integrity holds. Choose **Export review** for a portable backup.
 
 The project lives in IndexedDB on this browser profile and origin. A reference set uses the installed recordings. A log or prepared folder needs space for a verified local copy of the input (256 MiB maximum per project). Clearing site data or browser eviction may remove it. Anyone using the same browser profile can access it. If another tab has changed the project, save a separate copy. These projects are separate from the authenticated team workspace for captured takes.
