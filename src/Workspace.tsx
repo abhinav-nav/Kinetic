@@ -543,9 +543,12 @@ export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sampl
     <Timeline c={take} t={at} setT={go} outcome={take.result} issue={issue} keyboard={keys} description={description}/>
    </section>
    <div className="panel kw-pad kw-checks">
-    <div className="kw-line"><h3><ShieldCheck size={17}/> Server recheck</h3><small>{report.frames.length} FRAMES</small></div>
+    <div className="kw-line"><h3><ShieldCheck size={17}/> {sample?'Pixel measurements':'Server recheck'}</h3><small>{report.frames.length} FRAMES</small></div>
     <div className="kw-check-grid">
-     <span>Pixel replay<b>{titles[report.replay.status]}</b></span>
+     <span>First pixel decision<b>{report.replay.status==='ready'?'Placement at '+time(report.replay.at):titles[report.replay.status]}</b></span>
+     {report.replay.status==='ready'&&<span>After placement<b>{issue?(issue.severity==='discrepancy'?'Hold':'Inspect')+' at '+time(issue.at):
+        report.frames.at(-1)!.sample.t>report.replay.at?'No later change':'No later frames'}</b></span>}
+     {report.replay.status==='ready'&&<span>Full visual audit<b>{report.level==='discrepancy'?'Hold':cap(report.level)}</b></span>}
      <span>Box conflicts<b>{report.conflicts} frames</b></span>
      <span>Camera alignment<b>{cap(report.registration.state)}</b></span>
      <span>Stress tests<b>{report.stable} / {report.profiles.length} agree</b></span>
@@ -594,7 +597,7 @@ export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sampl
      </div>
      <button className="sub" disabled={busy} onClick={()=>{write('');act('release')}}>Give up claim</button>
     </>:lease?<p>Claimed by {item.claim?.name} · {remaining} remaining. Refresh after the claim expires.</p>:<>
-     <p>{sample?'Claim this take to record your choice. The practice decision stays in this sample.':'Reserve this take for ten minutes to record a decision.'}{item.hold?' The server hold blocks approval.':''}</p>
+     <p>{sample?'Claim this take to record your choice.':'Reserve this take for ten minutes to record a decision.'}{item.hold?' The server hold blocks approval.':''}</p>
      <button className="primary" disabled={busy} onClick={()=>act('claim')}><FileCheck2/> Claim review</button>
     </>}
    </aside>

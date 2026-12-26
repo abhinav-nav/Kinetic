@@ -31,6 +31,11 @@ for(const portable of [false,true]){
    await click('Inspect next take')
    const slider=page.getByRole('slider',{name:'Review motion'})
    await slider.waitFor()
+   if(index===1){
+    await page.getByText('Placement at 4.00s',{exact:true}).waitFor()
+    await page.getByText('Hold at 4.60s',{exact:true}).waitFor()
+    assert.equal(await page.getByText('Ready for review',{exact:true}).count(),0)
+   }
    const preview=Number(await slider.inputValue())
    if(index<2){
     assert.equal(await page.locator('.split-evidence canvas').count(),2)
