@@ -1,3 +1,4 @@
+import {wristCrop} from './recordingLayout.ts'
 import type {Field} from './field.ts'
 import type {EvidenceFrame} from './miningInput.ts'
 import {digest} from './fileDigest.ts'
@@ -50,7 +51,7 @@ export async function cropEvidence(field:Field,at:EvidenceFrame,signal:AbortSign
   await loaded
   const w=video.videoWidth,h=video.videoHeight
   const wide=at.role!=='wrist'
-  const [sx,sy,sw,sh]=wide?[62,96,420,192]:[.11*w,.30*h,.78*w,.70*h]
+  const [sx,sy,sw,sh]=wide?[62,96,420,192]:[wristCrop.x*w,wristCrop.y*h,wristCrop.width*w,wristCrop.height*h]
   if(wide&&(w<482||h<288))throw Error('The calibrated tabletop region is outside this recording.')
   const canvas=document.createElement('canvas')
   canvas.width=wide?504:384

@@ -1,5 +1,8 @@
 import type {Pack} from './field.ts'
 
+// Normalized source bounds shared by the browser, CLI and inspection overlay.
+export const wristCrop={x:0.11,y:0.30,width:0.78,height:0.70} as const
+
 // Column positions are local to each recording. Never reorder the source rows.
 const urActions=['target_x','target_y','target_z','target_rx','target_ry','target_rz','gripper']
 const urStates=['robot_x','robot_y','robot_z','robot_rx','robot_ry','robot_rz','q1','q2','q3','q4','q5','q6','gripper']
@@ -35,22 +38,19 @@ export function cameraRoles(p:Pick<Pack,'robot'|'cameras'>){
  return {wrist,external:external<0?wrist:external}
 }
 
-export function checkRecording(p:Pack){
+export function checkMotionLayout(p:Pack){
  const channels=robotChannels(p),views=cameraRoles(p)
  if(p.fps!==30)throw Error('The calibrated recording requires 30 Hz.')
  const header=['episode_index','frame_index','timestamp','task_index',
   ...p.actions.map((_,i)=>'action.'+i),...p.states.map((_,i)=>'observation.state.'+i)].join(',')
  if(!p.csv.startsWith(header+'\n')&&!p.csv.startsWith(header+'\r\n'))
   throw Error('CSV layout does not match the declared action and state channels.')
- const tasks=channels.ur?['Put the red cylinder and the blue cube into the storage box. Leave all other objects outside the box.']:
-  ['Pick up the cube and place it in the box.','Place the blue cube in the box','Place the red cube in the box']
  const ids=new Set<number>()
  for(const clip of p.episodes){
   if(!Number.isSafeInteger(clip.id)||clip.id<0||clip.id>2147483647||ids.has(clip.id))throw Error('Expected unique nonnegative Int32 episode IDs.')
   ids.add(clip.id)
   if(clip.source!=null&&(!clip.source.trim()||clip.source.trim()!==clip.source))
    throw Error('Missing or malformed source recording ID in episode '+clip.id+'.')
-  if(!tasks.includes(clip.task))throw Error('Unsupported task in episode '+clip.id+'. See the calibrated tasks in docs/mining.md.')
   // Resolve the video feature from the two supported LeRobot layouts.
   for(const [j,cam] of clip.cameras.entries()){
    const path=cam.original.split('/')
@@ -60,4 +60,16 @@ export function checkRecording(p:Pack){
   }
  }
  return {...channels,...views}
+}
+
+// The camera and command measurements do not depend on the object vocabulary.
+// Language and image inference still require every original task to match.
+export function checkRecording(p:Pack){
+ const channels=checkMotionLayout(p)
+ const tasks=channels.ur?['Put the red cylinder and the blue cube into the storage box. Leave all other objects outside the box.']:
+  ['Pick up the cube and place it in the box.','Place the blue cube in the box','Place the red cube in the box']
+ for(const clip of p.episodes){
+  if(!tasks.includes(clip.task))throw Error('Unsupported task in episode '+clip.id+'. See the calibrated tasks in docs/mining.md.')
+ }
+ return channels
 }

@@ -198,6 +198,10 @@ Use Node 22.13 or newer and run `npm ci` in the source directory. Install FFmpeg
 - `npm run export:labels` writes `.runtime/robotics/Kinetic-training-drafts.zip` and the benchmark JSON. Extract the archive and run `python3 read_training.py ur5 --allow-draft` in it. Use `so101` or `d1v1` for the other partitions. Omit the draft flag for confirmed exports. The reader checks every row for unchanged numeric data, timestamps, task references and partition consistency.
 - `npm run mine` uses the local request cache only. A clean installation has no private cache. To run live, configure SARVAM_API_KEY in a private .env, then run `npm run mine -- --use-credits` and `npm run bench:mining` before building. This updates src/mined.json and src/mining-bench.json. Repeat model responses can vary. Keep an earlier copy for comparison. Cached inputs do not incur new calls. The local reservation ledger in .runtime/semantic has a separate ₹9 limit for this workflow. It estimates costs and can include failed reservations. It cannot guarantee the provider bill.
 
+## Check when the model image was taken
+
+Use [Grip timing](field.md#grip-timing) to compare the exact source frame selected for a wrist crop with the observed gripper motion. In the UR5 set, 65 of 77 measurable intervals show the object before the midpoint of the measured excursion. The fingers may hide the object later. Check the surrounding frames before confirming a label. This comparison preserves the saved model input and makes no inference request.
+
 ## Label a prepared folder
 
 Choose **Open my data → Open LeRobot folder**. For your own raw LeRobot snapshot, [prepare it in the full local station](field.md#prepare-on-this-computer) and choose **Open in review**. Keep a copy of the prepared ZIP for independent verification or offline labelling. For an example, **Open a real UR5 pair** loads two complete recorded segments without labels. **Download example folder** supplies the same field manifest, 745 rows and four camera files in a ZIP. Extract it before selecting the folder.

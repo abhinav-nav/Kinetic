@@ -1,5 +1,5 @@
 import {validateSource,verifyLocalSource,type LocalSource} from './localSource.ts'
-import {robotChannels} from './recordingLayout.ts'
+import {checkMotionLayout,robotChannels} from './recordingLayout.ts'
 import {auditTrajectory,motionThreshold,type TrajectoryEpisode as Episode,type TrajectoryReport as Report,type TrajectoryIssue as Issue} from './trajectoryAudit.ts'
 
 export const collections={
@@ -13,7 +13,7 @@ export type Clip={id:number,frames:number,source:string|null,part:string|null,ta
 export type Pack={version:'kinetic.field.v1',local?:LocalSource,name:string,repo:string,revision:string,license:string,robot:string,format:string,fps:number,frames:number,
  actions:string[],states:string[],cameras:string[],episodes:Clip[],csv:string}
 type Inspection={summary:ReturnType<typeof import('./evidence.ts').planMining>['summary']}|{reason:string}
-export type Field={pack:Pack,documents?:File[],manifestHash?:string,inspection?:Inspection,annotations?:import('./semantic.ts').AnnotationSet,key?:Key,files?:Map<string,File>}
+export type Field={pack:Pack,documents?:File[],manifestHash?:string,pinnedSha256?:string,inspection?:Inspection,annotations?:import('./semantic.ts').AnnotationSet,key?:Key,files?:Map<string,File>}
 export type FieldResult={report:Report,field:Field}
 export function sourceURL(p:Pack){return p.local?'local:sha256:'+p.revision:'https://huggingface.co/datasets/'+p.repo+'/tree/'+p.revision}
 export function orientationChange(a:number[],b:number[]){
@@ -141,6 +141,12 @@ export async function importFolder(files:File[]){
    d.field.inspection={summary}
   }catch(error){
    d.field.inspection={reason:error instanceof Error?error.message:'Unrecognized recording profile.'}
+   // An unseen task may still have a known physical channel map. Never
+   // compare the gripper sensor to a joint command by column position.
+   try{
+    const {actionByState}=checkMotionLayout(d.field.pack)
+    for(const episode of d.report.episodes)episode.actionByState=actionByState
+   }catch{/* Unknown layout. Retain the generic axis viewer. */}
   }
  }
  return d

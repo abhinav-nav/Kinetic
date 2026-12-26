@@ -540,3 +540,25 @@ test('altered local source and camera records fail before review',async t=>{
   await page.reload()
  }
 })
+
+test('a phone compares two wrist samples against the Clef source and exports the complete timing report with only GET requests',async t=>{
+ const {page,click,download}=await session(t)
+ await page.setViewportSize({width:390,height:844})
+ await page.goto(base+'/?station&set=ur5&episode=16&labels')
+ await click('Grip timing')
+ const dialog=page.getByRole('dialog',{name:'Grip timing'})
+ await page.waitForFunction(()=>document.querySelectorAll('.gt-still video[data-ready=true]').length===3)
+ assert.deepEqual(await dialog.locator('video').evaluateAll(v=>v.map(el=>Math.floor((el as HTMLVideoElement).currentTime*30))),[137,155,170])
+ assert.equal(await dialog.locator('.gt-region').count(),1)
+ for(const width of [320,390,650]){
+  await page.setViewportSize({width,height:844})
+  assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth))
+ }
+ await dialog.getByLabel('Filter grips').selectOption('before')
+ assert.equal(await dialog.getByLabel('Grip interval').locator('option').count(),65)
+ const report=JSON.parse((await download('Timing JSON')).toString())
+ assert.deepEqual(report.summary,{intervals:78,measured:77,beforeHalf:65,limited:1})
+ await click('Open 90% travel F170 in review')
+ assert.equal(await page.getByLabel('Episode playhead').inputValue(),'170')
+ await page.getByText(/40 eligible · 0 confirmed/).waitFor()
+})

@@ -9,6 +9,32 @@ Open **Try product**. The dataset title switches between three pinned LeRobot da
 3. **SO-101 → Episode 27.** Inspect the opening dwell and the ending from frame 349 to 421. Both the six commands and six observed channels stay constant in each interval. Optional trimming keeps six samples of context plus the boundary pose. Across this dataset, 74 intervals in 48 episodes yield 1,964 candidate rows out of 19,178. Keep pauses needed by the task. The publisher describes these demonstrations as successful.
 4. **Repeated frames** cycles through consecutive identical decoded images in the source wrist stream. Of 703 such pairs, 695 have unchanged logged state. These are observations, with no automatic exclusion. Re-encoded viewing copies can have slightly different pixels.
 
+## Grip timing
+
+Open **Grip timing** above the signal trace. Pick **UR5 → Episode 16** for an example. The first wrist frame shows the close command at F137. The middle frame at F155 supplied the crop for Sarvam Clef. The third shows F170, the first frame that met the sustained 90% travel rule. The blue cube is clearer in the earlier image.
+
+- Drag the graph or use the arrow keys to change the third frame. Select **50%** for F157 or **90%** for F170. Open any frame in review to see the wrist recording, action and measured gripper state together. The open command at F257 ends this interval.
+- The dashed outline shows the middle frame's crop region, starting 11% from the left and 30% from the top and spanning 78% of the width and 70% of the height. Encoders may round the edges differently. An unlabelled recording shows a wrist sample without a model prediction. Opening the tool never submits another image for inference.
+- Use **Image before 50%** to inspect images that precede the measured midpoint. **Limited signal** finds short intervals, shallow movement or missing sustained crossings. These filters span the current dataset. They leave episode decisions and training eligibility unchanged.
+- **Timing JSON** exports all intervals, including limited signals. It records the CSV and manifest digests, channel map, source and clip frames, camera checksums and measurement parameters. A labelled run also includes the saved wrist prediction IDs and colors. The report contains no clips or review notes.
+- **Verify file** regenerates the timing report from the open recording and compares the original download byte for byte. Use the same manifest and label run. The check covers consistency with the current project. It cannot certify the author, physical contact or task success.
+
+### How the measurement works
+
+The comparison uses calibrated 30 Hz camera and gripper layouts. UR5 intervals follow binary close and open commands. The SO-101 estimate uses one qualifying valley in the command signal, so some motion can precede the estimated interval. An unfamiliar task can still use this measurement when the physical layout matches. Semantic mining retains its separate task and evidence checks.
+
+For a closing interval, Kinetic computes the largest three-sample median over the preceding 15 samples, bounded by the previous opening. This is the high reference. It computes the lowest three-sample median in the first 45 samples after closing begins, stopping before the opening sample. This is the low reference. The measured travel fraction at a wrist frame is `(high − state) / (high − low)`. A fraction outside 0–1 is possible.
+
+Starting at the last window that reached the high reference, each crossing requires three consecutive state readings at or below its threshold. Kinetic reports the first frame of that sustained run. It withholds a complete measurement when there are fewer than five command samples, fewer than three baseline samples, a change no larger than 10% of the episode range or a missing sustained crossing. The result describes this trace and these sample windows. Avoid using it as a latency estimate or a success label.
+
+| Recording | Command intervals | Measurable | Wrist frame before 50% | Limited |
+| --- | ---: | ---: | ---: | ---: |
+| UR5 | 78 | 77 | 65 | 1 |
+| SO-101 red cube | 50 | 50 | 0 | 0 |
+| SO-101 blue cube | 50 | 48 | 0 | 2 |
+
+The UR5 pulse in episode 22 lasted one sample. Blue cube episodes 9 and 43 had small local excursions. The source commands, model selections and supervised windows remain unchanged. Run `python3 -B tests/robotics/test_field_timing.py` from the installed source tree to recompute all 178 intervals from the CSVs and check their camera and label references.
+
 ## Review queue
 
 Select **Review queue** above the episodes. The queue follows the active view. **Motion audit** concerns the recorded motion. **Training labels** concerns the proposed instruction. The numbers in the queue count original rows before trimming. Opening a queue never approves anything.

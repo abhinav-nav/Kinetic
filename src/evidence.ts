@@ -2,11 +2,18 @@ import {cycles,type Cycle} from './cycles.ts'
 import type {Pack,FieldResult} from './field.ts'
 import {concerns,checkReturns,type Evidence,type Label} from './semantic.ts'
 
-import {checkRecording} from './recordingLayout.ts'
+import {checkMotionLayout,checkRecording} from './recordingLayout.ts'
 
 export function profile(d:FieldResult){
+ return intervals(d,checkRecording(d.field.pack))
+}
+
+export function motionProfile(d:FieldResult){
+ return intervals(d,checkMotionLayout(d.field.pack))
+}
+
+function intervals(d:FieldResult,layout:ReturnType<typeof checkMotionLayout>){
  const {pack:p}=d.field
- const layout=checkRecording(p)
  const {ur,gripperAction}=layout
  const tasks=new Map<number,string>()
  for(const [i,ep] of d.report.episodes.entries()){

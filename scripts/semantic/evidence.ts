@@ -1,6 +1,7 @@
 import {execFileSync} from 'node:child_process'
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {fieldData,type Pack,type Camera} from '../../src/field.ts'
+import {wristCrop} from '../../src/recordingLayout.ts'
 import {comparisons,profile} from '../../src/evidence.ts'
 import {join} from 'node:path'
 import {hash,Gateway,pool,choice,answer} from './gateway.ts'
@@ -24,7 +25,9 @@ export function picture(cam:Camera,n:number,wide=false,dir='public/assets'){
  if(!existsSync(name)){
   mkdirSync(root+'/frames',{recursive:true,mode:0o700})
   // Only the work surface is needed at UR5 boundaries. Exclude the operator.
-  const filter=wide?'crop=420:192:62:96,scale=504:-2':'crop=iw*0.78:ih*0.70:iw*0.11:ih*0.30,scale=384:-2'
+  const {x,y,width,height}=wristCrop
+  const filter=wide?'crop=420:192:62:96,scale=504:-2':
+   `crop=iw*${width.toFixed(2)}:ih*${height.toFixed(2)}:iw*${x.toFixed(2)}:ih*${y.toFixed(2)},scale=384:-2`
   const jpg=execFileSync('ffmpeg',['-nostdin','-loglevel','error','-threads','2','-protocol_whitelist','file,pipe','-f','mov','-i',file,'-vf','select=eq(n\\,'+n+'),'+filter,'-frames:v','1','-q:v','2','-f','image2pipe','-c:v','mjpeg','pipe:1'])
   if(jpg.length<250)throw Error('Missing camera frame '+cam.file+' '+n)
   writeFileSync(name,jpg,{mode:0o600})

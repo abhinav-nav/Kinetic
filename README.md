@@ -8,6 +8,8 @@
 
 **[Try product](http://127.0.0.1:4173/?station&set=ur5&episode=16&labels)** opens a proposed recovery on a real UR5 wrist frame. Select **Compare the cut** to compare the preceding recording with this segment. Confirm the label after checking the footage, then choose **Prepare split**. Each confirmation is attached to the exact run and instruction. Export review JSON to resume later. [Read the Sarvam pipeline and benchmark](docs/mining.md).
 
+**[Compare a wrist image to the gripper trace](docs/field.md#grip-timing).** In episode 16, open **Grip timing** above the trace. Inspect the close command at F137, the crop used by Clef at F155 and the measured 90% crossing at F170. Scrub a third view, open a frame for review or verify the timing report for all 78 UR5 intervals.
+
 **[Inspect an unsupported return](http://127.0.0.1:4173/?station&set=ur5&episode=43&labels&queue=returns)**. In episode 43 Prism accepted red as the current target. The earlier wrist frame shows a blue cube. Kinetic retained the evidence and blocked the proposed return. **[Test the training export](http://127.0.0.1:4173/#forecast)** to trace a held-out prediction error back to the exact robot frames.
 
 **[Motion audit](http://127.0.0.1:4173/?station)** opens all 53 UR5 episodes. Step from frame 20 to 21, switch to Wrist or use the dataset title to switch between the two SO-101 collections. See [dataset credits, measurement assumptions, offline import and export formats](docs/field.md).
