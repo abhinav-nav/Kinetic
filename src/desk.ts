@@ -1,6 +1,6 @@
 import {auditTrajectory,trajectoryDemo,type TrajectoryEpisode as Episode,type TrajectoryIssue as Issue,type TrajectoryReport as Report} from './trajectoryAudit.ts'
 
-import {checkedFlag,type LabelFlag} from './labelFlags.ts'
+import {checkedFlag,linkedHold,priorChallenge,type LabelFlag} from './labelFlags.ts'
 export type Decision='keep'|'exclude'|'flag'
 import {canUse,omittedTargets,returnConflict} from './semantic.ts'
 export type Review={decision?:Decision,note?:string,accepted?:string,flag?:LabelFlag}
@@ -38,9 +38,10 @@ export function queue(data:Dataset,filter:string,semantic:boolean){
    case 'all':return true
    case 'recovery':return semantic&&label?.proposed.kind==='recovery'
    case 'returns':return semantic&&returnConflict(label)
+   case 'linked':return semantic&&!!linkedHold(data,n)
    case 'unresolved':return semantic&&!canUse(label)
    case 'flagged':return checks[v.episodeIndex]?.decision==='flag'
-   case 'eligible':return semantic&&canUse(label)&&v.status!=='hold'&&checks[v.episodeIndex]?.decision!=='flag'
+   case 'eligible':return semantic&&canUse(label)&&!priorChallenge(data,n)&&v.status!=='hold'&&checks[v.episodeIndex]?.decision!=='flag'
    case 'subset':return semantic&&!!clip&&!!omittedTargets(clip.task,label).length
    case 'paired':return clip?.part==='pre'||clip?.part==='post'
    case 'wrap':return v.issues.some(x=>x.kind==='rotation_wrap')
@@ -55,6 +56,7 @@ export function decide(data:Dataset,decision:Decision|undefined,accept=false,fil
  if(decision==='keep'&&data.report.episodes[data.episode].status==='hold')throw Error('Resolve the data integrity issue before keeping this episode.')
  const label=data.field?.annotations?.labels[data.episode]
  if(accept&&(decision!=='keep'||!canUse(label)))throw Error('Only a supported instruction can be confirmed.')
+ if(accept&&priorChallenge(data,data.episode))throw Error('Resolve the flag on the earlier grip before confirming this recovery.')
  const prior=data.checks[id]
  if(prior?.flag&&decision&&decision!=='flag')throw Error('Reopen the flagged label before making a decision.')
  if((decision==='flag')!==!!flag||flag&&(!semantic||!data.field))throw Error('Flag decisions require matching label evidence.')

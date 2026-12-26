@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'
+import {reordered,sparseId} from './robotics/relayout.ts'
 import {unzipSync,strFromU8} from 'fflate'
 import {fieldData,type Key} from '../src/field.ts'
 import {readTabReview,saveTabReview} from '../src/reviewSession.ts'
@@ -368,4 +369,101 @@ test('the action validator binds each return to its own pick, including the seco
  assert(checkReturns(context('',l.events,l.window,events),l.proposed))
  const twice={...e,displacement:'both',priorColors:['red','blue']}
  assert.equal(checkReturns(twice,{...l.proposed,instruction:'Return the blue cube and return the red cylinder to the box.'}),undefined)
+})
+
+test('each of the eight recovery proposals depends on an earlier grip even after confirmation',async()=>{
+ const {d,labels}=await recording()
+ const base=fromField(d)
+ const holds=[]
+ let samples=0
+ for(const [i,label] of labels.entries()){
+  if(!canUse(label)||label.proposed.kind!=='recovery')continue
+  const w=label.window!
+  const first=labels.findIndex(l=>l.episode===w.first)
+  const grip=labels[first].events.find(e=>[e.color,'both'].includes(w.scene.choice)&&label.events.some(s=>s.color===e.color))!
+  const pin=makeFlag(d.field,first,{reason:'object',camera:1,frame:grip.frame,comment:'',suggestion:''})
+  const initial=decide({...base,episode:i},'keep',true)
+  const held=decide({...initial,episode:first},'flag',false,'all',true,pin)
+  assert.deepEqual(queue(held,'linked',true).map(x=>x.n),[i])
+  assert.equal(queue(held,'linked',false).length,0)
+  assert(!queue(held,'eligible',true).some(x=>x.n===i))
+  assert(!queue(held,'unresolved',true).some(x=>x.n===i))
+  assert.equal(held.checks[label.episode].accepted,label.proposed.instruction)
+  assert.throws(()=>decide({...held,episode:i},'keep',true),/earlier grip/)
+  assert.equal(plan(held,opt).rows,0)
+  assert.throws(()=>exportSplit(held,opt),/No eligible rows/)
+  assert.equal(plan(held,{...opt,semantic:false}).rows,d.field.pack.episodes[i].frames)
+  for(const data of [held,restoreReview(base,JSON.stringify(reviewFile(held)))]){
+   const draft=plan(data,{...opt,pending:true})
+   assert.equal(draft.items[i].accepted,false)
+   assert.equal(draft.items[i].rows,0)
+   assert.equal(draft.items[first].rows,0)
+   assert.deepEqual(draft.items[i].blockedBy,{episode:w.first,reason:'object',frame:grip.frame,camera:1})
+   const reopened=decide({...data,episode:first},undefined)
+   assert.equal(plan(reopened,opt).rows,d.field.pack.episodes[i].frames)
+  }
+  holds.push(label.episode)
+  samples+=plan(initial,opt).rows
+ }
+ assert.deepEqual(holds,[14,16,18,28,33,35,41,46])
+ assert.equal(samples,2997)
+})
+
+test('linked holds survive flag preview, lift when evidence is resolved and never imply a new confirmation',async()=>{
+ const {d}=await recording()
+ const base=fromField(d,16)
+ const confirmed=decide(base,'keep',true)
+ const link={episode:16,prior:15,confirmed:true}
+ const flags=(reason:Parameters<typeof makeFlag>[2]['reason'])=>{
+  const pin=makeFlag(d.field,15,{reason,camera:1,frame:337,comment:'Check the earlier wrist frame',suggestion:''})
+  return exportFlags(decide({...base,episode:15},'flag',false,'all',true,pin))
+ }
+ for(const why of ['object','action','evidence'] as const){
+  const preview=previewFlags(confirmed,flags(why))
+  assert.deepEqual(preview.paused,[link])
+  assert.deepEqual(preview.released,[])
+  assert.equal(plan(confirmed,opt).rows,316)
+  assert.equal(plan(preview.next,opt).rows,0)
+  const waiting=previewFlags(base,flags(why))
+  assert.deepEqual(waiting.paused,[{...link,confirmed:false}])
+  assert.equal(plan(waiting.next,{...opt,pending:true}).items[16].rows,0)
+  const reopened=decide({...waiting.next,episode:15},undefined)
+  assert.equal(plan(reopened,opt).rows,0)
+  assert.equal(plan(reopened,{...opt,pending:true}).items[16].rows,316)
+  const other=decide({...preview.next,episode:14},'keep',true)
+  const zip=unzipSync(exportSplit(other,opt))
+  const m=JSON.parse(strFromU8(zip['manifest.json'])),review=JSON.parse(strFromU8(zip['review.json']))
+  assert.equal(m.items[16].blockedBy.episode,15)
+  assert.equal(m.items[16].accepted,false)
+  assert.equal(review.episodes[16].accepted,confirmed.checks[16].accepted)
+  assert(!strFromU8(zip['training/annotations.jsonl']).includes('"episode_index":16,'))
+  const released=previewFlags(preview.next,flags('wording'))
+  assert.deepEqual(released.released,[link])
+  assert.equal(plan(released.next,opt).rows,316)
+ }
+ for(const why of ['wording','order','recovery','destination','other'] as const){
+  const preview=previewFlags(confirmed,flags(why))
+  assert.deepEqual(preview.paused,[])
+  assert.equal(plan(preview.next,opt).rows,316)
+ }
+ assert.equal(plan(decide({...confirmed,episode:15},'exclude'),opt).rows,316)
+ const double=previewFlags(decide(base,'exclude'),flags('evidence'))
+ assert.deepEqual(double.paused,[])
+ assert.throws(()=>decide({...double.next,episode:16},'keep',true),/earlier grip/)
+})
+
+test('nonsequential IDs and reordered cameras preserve the correct recovery dependency',async()=>{
+ const {p,labels}=reordered('ur5',[13,14,15,16])
+ const d=fieldData(p)
+ validate(d,labels)
+ d.field.annotations={labels,run:results.id,models:results.models.map(m=>m.model)}
+ const first=decide(fromField(d,sparseId(14)),'keep',true)
+ const both=decide({...first,episode:3},'keep',true)
+ const flag=makeFlag(d.field,2,{reason:'action',camera:0,frame:337,comment:'',suggestion:''})
+ const changed=decide({...both,episode:2},'flag',false,'all',true,flag)
+ assert.deepEqual(queue(changed,'linked',true).map(x=>x.v.episodeIndex),[sparseId(16)])
+ const split=plan(changed,opt)
+ assert.equal(split.items[3].blockedBy?.episode,sparseId(15))
+ assert.equal(split.items[3].blockedBy?.camera,0)
+ assert.equal(split.rows,p.episodes[1].frames)
 })

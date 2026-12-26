@@ -1,8 +1,9 @@
-import {useEffect,useRef} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {ArrowUpRight,ChevronRight,Pause,Play,ScanLine,X} from 'lucide-react'
 import {canUse,omittedTargets,returnConflict,type Label} from './semantic.ts'
 import {cameraRoles} from './recordingLayout.ts'
 import type {Field} from './field.ts'
+import type {LabelFlag} from './labelFlags.ts'
 import './mining.css'
 
 export function EvidenceFrame({field,file,frame}:{field:Field,file:string,frame:number}){
@@ -16,8 +17,8 @@ export function EvidenceFrame({field,file,frame}:{field:Field,file:string,frame:
  return <video ref={ref} muted playsInline preload="auto" onLoadedMetadata={ev=>ev.currentTarget.currentTime=(frame+.1)/field.pack.fps}/>
 }
 const pct=(x:number)=>Math.round(x*100)+'%'
-export function LabelPanel({field,label,jump,go,preview,active,stop,flagged}:{
- field:Field,label:Label,flagged:boolean,jump:(n:number,k:number)=>void,go:(n:number)=>void,preview:(index:number)=>void,active?:number,stop:()=>void
+export function LabelPanel({field,label,blocker,jump,go,preview,active,stop,flagged}:{
+ field:Field,label:Label,blocker?:LabelFlag,flagged:boolean,jump:(n:number,k:number)=>void,go:(n:number,pin?:{frame:number,camera:number})=>void,preview:(index:number)=>void,active?:number,stop:()=>void
 }){
  const inspect=useRef<HTMLDialogElement>(null)
  const {window:w,proposed:p,check,events,flags}=label
@@ -26,6 +27,11 @@ export function LabelPanel({field,label,jump,go,preview,active,stop,flagged}:{
  const disputed=returnConflict(label)
  const prior=paired?field.annotations?.labels.find(l=>l.episode===w.first):undefined
  const earlier=prior?.events.filter(e=>e.open-e.close>=5)??[]
+ const [compare,toggleComparison]=useState(false)
+ const matches=paired&&prior&&p.kind==='recovery'?events.flatMap(current=>{
+  if(current.open-current.close<5||!['red','blue'].includes(current.color)||![current.color,'both'].includes(w.scene.choice))return []
+  return earlier.filter(first=>first.color===current.color).map(first=>({first,current}))
+ }):[]
  const task=pack.episodes.find(c=>c.id===label.episode)!.task
  const omitted=omittedTargets(task,label)
  const shorten=omitted.length>0
@@ -44,7 +50,7 @@ export function LabelPanel({field,label,jump,go,preview,active,stop,flagged}:{
   )}</div>}
   {!!flags.length&&<div className="ml-flag">{flags.join(' · ')}</div>}
   <button className="ml-detail" onClick={()=>{stop();inspect.current?.showModal()}}><ScanLine/>{paired?'Compare the cut':'Inspect evidence'}<ChevronRight/></button>
-  <dialog ref={inspect} className="ml-dialog" aria-label="Label evidence">
+  <dialog ref={inspect} className="ml-dialog" aria-label="Label evidence" onClose={()=>toggleComparison(false)}>
    <div className="ml-heading"><h2>Episode {label.episode} · {title}</h2><button onClick={()=>inspect.current?.close()} aria-label="Close evidence"><X/></button></div>
    <div className="ml-compare">
     <small>Source task</small><span>{task.split(/(red cylinder|blue cube|red cube)/gi).map((word,i)=>missing.has(word.toLowerCase())?<mark key={i}>{word}</mark>:word)}</span>
@@ -67,6 +73,22 @@ export function LabelPanel({field,label,jump,go,preview,active,stop,flagged}:{
    </div>
    <p>{paired?'Tabletop crops before and after the cut. The recording skips the intervening action.':'Tabletop crops from one continuous recording.'}</p>
    <div className="ml-result"><strong>Clef · scene change</strong><span>{w.scene.choice} · {pct(w.scene.probabilities[w.scene.choice])}</span></div></>}
+   {prior&&matches.length>0&&<>
+    <button className="ml-result ml-pick-toggle" aria-expanded={compare} onClick={()=>toggleComparison(!compare)}>
+     <strong>Compare wrist grips</strong><span>{compare?'Hide':matches.map(x=>x.current.color+' · F'+x.first.frame+' → F'+x.current.frame).join(', ')}</span>
+    </button>
+    {compare&&<section className="ml-witness" aria-label="Matching wrist grips">
+     {matches.map(({first,current})=><div key={first.frame+'-'+current.frame}>
+      {[{clip:prior,pick:first},{clip:label,pick:current}].map(({clip,pick})=><button key={clip.episode}
+       onClick={()=>{inspect.current?.close();if(clip===label)jump(pick.frame,wrist);else go(clip.episode,{frame:pick.frame,camera:wrist})}}>
+       <EvidenceFrame field={field} file={pack.episodes.find(c=>c.id===clip.episode)!.cameras[wrist].file} frame={pick.frame}/>
+       <strong>Episode {clip.episode} · F{pick.frame}<ArrowUpRight/></strong>
+       <small>Clef · {pick.color} · {pct(pick.model.probabilities[pick.color])}</small>
+      </button>)}
+     </div>)}
+     <small>{blocker?'Earlier evidence is disputed. ':''}Matching colors support a possible return. They cannot prove object identity or task success.</small>
+    </section>}
+   </>}
    {events.map((e,i)=><button key={i} className="ml-result" onClick={()=>{inspect.current?.close();jump(e.frame,wrist)}}>
     <strong>Clef · wrist F{e.frame}</strong><span>{e.color} · {pct(e.model.probabilities[e.color])} ↗</span>
     <small>Gripper interval F{e.close}–{e.open} · {((e.open-e.close)/pack.fps).toFixed(2)} s</small>
@@ -77,7 +99,7 @@ export function LabelPanel({field,label,jump,go,preview,active,stop,flagged}:{
    <small>Checks the proposed target order and destination against wrist labels. Scores are model probabilities. They cannot establish a successful grasp or placement.</small></div>
    {label.related.length>0&&<><h3>Similar instructions · EmbeddingGemma 2</h3><div className="ml-chips">{label.related.map(x=>
     <button key={x.episode} onClick={()=>{inspect.current?.close();go(x.episode)}}>Ep {x.episode} · {x.score.toFixed(2)} <ArrowUpRight/></button>)}</div></>}
-   <p>{flagged?'A reviewer flagged this episode. Resolve the flag before confirming.':canUse(label)?'Review the instruction and footage before confirming.':'Withheld from semantic export. '+flags.join(' · ')}</p>
+   <p>{blocker?'On hold. Review the flag on episode '+blocker.episode+' before using this recovery.':flagged?'A reviewer flagged this episode. Resolve the flag before confirming.':canUse(label)?'Review the instruction and footage before confirming.':'Withheld from semantic export. '+flags.join(' · ')}</p>
    <small>Saved Sarvam run · {field.annotations!.run.slice(0,12)}</small>
   </dialog>
  </>

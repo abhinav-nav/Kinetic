@@ -1,5 +1,6 @@
 import type {Dataset} from './desk.ts'
 import type {Field} from './field.ts'
+import {canUse} from './semantic.ts'
 
 // A flag is a local request to recheck a proposal. It never modifies model output.
 export const flagReasons={
@@ -11,6 +12,29 @@ export type FlagReason=keyof typeof flagReasons
 export type FlagInput={reason:FlagReason,frame:number,camera:number,suggestion:string,comment:string}
 export type LabelFlag=FlagInput&{
  episode:number,run:string,proposalId:string,proposalText:string,view:string,sha256:string,sourceFrame:number
+}
+
+// A pin locates the reviewer's evidence. The reason concerns the whole proposal.
+// Challenge the linked return only for disputes about the observed picks themselves.
+export const challengesGrip=(reason:FlagReason)=>reason==='object'||reason==='action'||reason==='evidence'
+export type RecoveryLink={episode:number,prior:number,confirmed:boolean}
+export function recoveryLink(data:Dataset,index:number):RecoveryLink|undefined{
+ const label=data.field?.annotations?.labels[index]
+ if(!label?.window||label.window.first===label.episode||label.proposed.kind!=='recovery'||!canUse(label))return
+ const own=data.checks[label.episode]
+ if(own?.decision==='flag'||own?.decision==='exclude'||data.report.episodes[index].status==='hold')return
+ return {episode:label.episode,prior:label.window.first,confirmed:!!own?.accepted}
+}
+
+export function priorChallenge(data:Dataset,index:number){
+ const label=data.field?.annotations?.labels[index]
+ if(!label?.window||label.window.first===label.episode||label.proposed.kind!=='recovery')return
+ const flag=data.checks[label.window.first]?.flag
+ return flag&&challengesGrip(flag.reason)?flag:undefined
+}
+export function linkedHold(data:Dataset,index:number){
+ const flag=priorChallenge(data,index)
+ return flag&&recoveryLink(data,index)?flag:undefined
 }
 
 const normalize=(s:string)=>s.trim().replace(/\s+/gu,' ').toLowerCase()
@@ -101,5 +125,14 @@ export function previewFlags(data:Dataset,text:string){
   }catch{throw Error('Flag '+(n+1)+' is duplicated or does not match the current recording, task and run. No flags were imported.')}
  })
  const affected=changes.filter(row=>row.prior!=='Pending').length
- return {changes,affected,next:{...data,checks,episode:changes[0].pos}}
+ const next={...data,checks,episode:changes[0].pos}
+ const paused:RecoveryLink[]=[],released:RecoveryLink[]=[]
+ for(const [i] of field.annotations.labels.entries()){
+  const link=recoveryLink(next,i)
+  if(!link)continue
+  const before=priorChallenge(data,i),after=priorChallenge(next,i)
+  if(!before&&after)paused.push(link)
+  if(before&&!after)released.push(link)
+ }
+ return {changes,affected,next,paused,released}
 }

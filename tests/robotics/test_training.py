@@ -25,7 +25,7 @@ class TrainingInterop(unittest.TestCase):
         for script in ('scripts/semantic/export.ts', 'tests/robotics/training-fixtures.ts'):
             subprocess.run(['node', '--import', 'tsx', script, str(cls.folder)], cwd=ROOT,
                            check=True, stdout=subprocess.DEVNULL)
-        for name in ['Kinetic-training-drafts', 'so101-fixture', 'ur5-fixture']:
+        for name in ['Kinetic-training-drafts', 'so101-fixture', 'ur5-fixture', 'prior-fixture']:
             with ZipFile(cls.folder / (name + '.zip')) as archive:
                 archive.extractall(cls.folder if name.startswith('Kinetic') else cls.folder / name)
 
@@ -107,6 +107,36 @@ class TrainingInterop(unittest.TestCase):
                 targets += int(a['action_is_pad'].sum())
                 padded += int((a['state_is_pad'].any(axis=1) | a['action_is_pad'].any(axis=1)).sum())
         self.assertEqual((count, targets, padded, would_cross), (56913, 16680, 2224, 2128))
+
+    def test_reviewed_split_cannot_keep_a_recovery_after_an_earlier_grip_dispute(self):
+        path = self.copy('prior-fixture')
+        file = path / 'review.json'
+        review = json.loads(file.read_text())
+        prior = review['episodes'][15]
+        self.assertEqual(prior['flag']['reason'], 'wording')
+        for reason in ('wording', 'destination', 'recovery', 'order', 'other'):
+            prior['flag']['reason'] = reason
+            file.write_text(json.dumps(review))
+            self.assertEqual(len(load_windows(path, 'validation')['episode_index']), 316)
+        for reason in ('object', 'action', 'evidence', 'unknown'):
+            prior['flag']['reason'] = reason
+            file.write_text(json.dumps(review))
+            with self.assertRaisesRegex(ValueError, 'Disputed earlier grip'):
+                load_windows(path, 'validation')
+        prior['decision'] = 'pending'
+        del prior['flag']
+        file.write_text(json.dumps(review))
+        with self.assertRaisesRegex(ValueError, 'Earlier review'):
+            load_windows(path, 'validation')
+
+    def test_held_manifest_item_cannot_be_used_for_training(self):
+        path = self.copy('ur5-fixture')
+        file = path / 'manifest.json'
+        manifest = json.loads(file.read_text())
+        manifest['items'][16]['blockedBy'] = {'episode': 15, 'camera': 1, 'frame': 337, 'reason': 'action'}
+        file.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, 'Recovery on hold'):
+            load_windows(path, 'validation')
 
     def test_return_evidence_survives_omitted_predecessor(self):
         # Only episode 16 is included. Earlier grip metadata stays available independently.

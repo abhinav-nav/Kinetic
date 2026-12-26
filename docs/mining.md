@@ -10,6 +10,10 @@ The triangle beside each wrist reference plays that grip in context. Playback st
 
 Choose **Review recoveries** to inspect the nine possible re-picks. One includes a one-frame pulse and stays withheld. **Keep** in Motion audit accepts the recording only. **Confirm label** in Training labels also accepts the exact wording. If you kept the motion first, return to **Training labels** to confirm its instruction directly. Reopen an episode to change a decision. **Prepare split** defaults to confirmed labels in this view. Explicitly enabling the draft checkbox can add eligible pending episodes. No draft includes holds, exclusions or flagged semantic labels. Each split includes original CSVs, training CSVs with remapped task indices, a task dictionary, evidence records, source offsets, checksums and review decisions. Video stays separate. Use the included Python reader on an extracted labelled ZIP.
 
+## Inspect the earlier grip
+
+In UR5 episode 16, open **Compare the cut → Compare wrist grips**. Clef identified blue at F337 of episode 15 and F155 of episode 16. The two buttons show those actual wrist frames. Selecting a frame opens its recording on that camera, including when the matching color was the second pick. An earlier segment outside the queue opens in **All**. A sustained grip and a matching scene change suggest a recovery. They cannot prove identity, physical contact or task completion.
+
 ## Check whether a return is supported
 
 In **Training labels**, select **Return conflicts**. Open UR5 episode 43 and choose **Compare the cut**. The proposed instruction says to return the red cylinder. Clef identified red at F128. Prism checked the current colors and box destination and marked them as supported. It had no earlier frames. Select the linked episode 42 button to see the only earlier sustained grip at F169. That object was blue.
@@ -30,6 +34,17 @@ For paired segments, `training/annotations.jsonl` includes `prior_grips` with th
 **Export flags** downloads one JSONL record per flagged episode. Each record includes the reason, suggested wording, flag comment, model evidence, dataset revision, inference run, camera digest and original and local frame numbers. Camera videos and general review notes are separate. Use **Import** with the same labelled dataset open. The preview shows the existing decisions that would change. Expand a row to inspect its comment or suggestion. Applying the file replaces decisions only on listed episodes and preserves general notes. A duplicate, mismatched or damaged record rejects the entire file. Kinetic checks consistency with local evidence. It does not authenticate the person who prepared the file.
 
 **Export review** retains the complete review, including flags. ZIPs also retain a review file covering omitted episodes. Treat both exports as private if they contain operator comments.
+
+## Review a recovery affected by an earlier flag
+
+If episode 15 is flagged for **Wrong object or color**, **Missing or extra action** or **Insufficient camera evidence**, the grip evidence supporting episode 16 is in dispute. Each flag applies to the earlier proposal as a whole. Its pin records where the reviewer saw the problem. The editor and import preview show the effect before you apply the flag.
+
+- **Linked holds** shows dependent recoveries separately from directly flagged episodes. Select **Open episode 15** inside a hold to revisit its exact camera and pin. Directly flagged episodes stay out of every split.
+- A linked hold blocks a new label confirmation and omits the dependent recovery from all semantic splits, even drafts. It leaves the later raw trajectory available for motion review and raw export. A saved confirmation remains in the review file and drops from the active count. The split manifest records the earlier episode, reason, camera and frame under `blockedBy` on the omitted recovery. The Python reader also checks the earlier decision when loading a recovery.
+- Resolve the upstream flag or change its reason if the issue concerns only wording, order, destination, recovery interpretation or another non-grip issue. Any saved confirmation applies again. A previously pending label stays pending. Simply leaving the earlier recording out of a split does not invalidate the grip.
+- Each time **Prepare split** opens, it starts with drafts off and follows the current review mode. Existing ZIPs stay unchanged. Export again to apply new decisions.
+
+A regression check using the eight eligible recoveries challenged one earlier wrist image at a time. All eight dependent proposals stayed out of the affected semantic splits, covering 2,997 rows across the separate tests. These were test decisions. They do not represent errors found in the source data or change the distributed drafts.
 
 ## Review a subset
 

@@ -78,6 +78,16 @@ def check_returns(lab, labels, items, decisions):
     text = lab['task'].lower()
     words = re.findall(r"\b(?:return(?:s|ed|ing)?|back|again|restor(?:e|es|ed|ing))\b", text)
     verbs = re.findall(r'\b(place|return)\s+(?:the\s+)?(red|blue)\b', text)
+    if kind == 'recovery':
+        source = decisions[window['first']]
+        dispute = source.get('flag')
+        if source['decision'] != items[window['first']]['decision']:
+            raise ValueError('Earlier review does not match manifest')
+        if (source['decision'] == 'flag' or dispute is not None) and (
+                source['decision'] != 'flag' or not isinstance(dispute, dict) or
+                dispute.get('episode') != window['first'] or
+                dispute.get('reason') not in ('order', 'destination', 'wording', 'recovery', 'other')):
+            raise ValueError('Disputed earlier grip in recovery episode ' + str(ep))
     if (kind != ann['proposed']['kind'] or len(words) != sum(v == 'return' for v, _ in expected) or
             (kind == 'recovery' and (verbs != expected or re.search(r"\b(?:not|never|avoid|don't|skip)\b", text)))):
         raise ValueError('Unsupported return wording in episode ' + str(ep))
@@ -124,6 +134,8 @@ def examples(folder, split='train', allow_draft=False):
         lab = labels[ep]
         ann = lab['annotation']
         r = decisions[ep]
+        if item.get('blockedBy') is not None:
+            raise ValueError('Recovery on hold in training data')
         if r.get('flag') is not None or r['decision'] == 'flag':
             raise ValueError('Flagged episode in training data')
         if (item['decision'] != r['decision'] or item['status'] != r['status'] or
@@ -143,7 +155,7 @@ def examples(folder, split='train', allow_draft=False):
                      item['decision'] == 'keep' and r.get('accepted') == lab['task'])
         if not confirmed and not (allow_draft and m['draft'] and lab['review'] == 'draft' and item['decision'] == 'pending'):
             raise ValueError('Label confirmation mismatch')
-    if rule:
+    if rule or any('prior_grips' in lab for lab in labels.values()):
         for lab in labels.values():
             check_returns(lab, labels, all_items, decisions)
     check_coverage(base, m, items, labels, tasks)

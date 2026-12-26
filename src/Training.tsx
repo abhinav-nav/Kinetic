@@ -24,6 +24,7 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
  const oversize=!!options.windows&&result.rows*bytesPerAnchor(p,{history,horizon})>maxArrayBytes
  const protectedCount=a.crossings+b.crossings
  const flagged=result.items.filter(i=>i.decision==='flag').length
+ const holds=result.items.filter(item=>item.blockedBy)
  const omitted=p.episodes.length-result.train-result.validation
  function save(){
   try{
@@ -35,7 +36,7 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
   }catch(e){fail(e instanceof Error?e.message:'Unable to create split. Reopen the recording folder and try again.')}
  }
  return <>
-  <button onClick={()=>{fail('');dialog.current?.showModal()}}><Split/>Prepare split</button>
+  <button onClick={()=>{fail('');setPending(false);setSemantic(labels);dialog.current?.showModal()}}><Split/>Prepare split</button>
   <dialog className="split-dialog" onChange={()=>fail('')} ref={dialog} aria-label="Prepare split">
    <div className="dk-line"><h2>Prepare split</h2><button onClick={()=>dialog.current?.close()} aria-label="Close split"><X/></button></div>
    <p>{p.name} · {p.frames.toLocaleString('en-US')} rows · {p.episodes.length} episodes</p>
@@ -50,6 +51,11 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
    <label><input type="checkbox" checked={pending} onChange={e=>setPending(e.target.checked)}/><span>Include unreviewed episodes as a draft <small>Held and excluded episodes always stay out.</small></span></label>
    <div className="split-counts">{[[result.train,'Train'],[result.validation,'Validation'],[omitted,'Omitted'],[result.rows.toLocaleString('en-US'),'Rows']].map(([n,s])=><div key={s}><b>{n}</b>{s}</div>)}</div>
    {flagged>0&&<p><strong>{flagged} flagged · omitted</strong> from both partitions. The review file in this ZIP retains flags and comments.</p>}
+   {!!holds.length&&<details className="split-windows ml-held-list">
+    <summary>{holds.length} linked {holds.length===1?'recovery':'recoveries'} on hold · omitted</summary>
+    <p>These returns depend on an earlier grip that a reviewer has flagged. Resolve the earlier evidence before including them in a semantic split.</p>
+    {holds.map(h=><p key={h.episode}>Episode {h.episode} · held by episode {h.blockedBy!.episode}, F{h.blockedBy!.frame}</p>)}
+   </details>}
    {coverage&&result.rows>0&&<details className="split-windows">
     <summary>Task coverage · {coverage.train.instructions} in train · {coverage.validationOnly.length} validation only</summary>
     <p>Recovery episodes · {coverage.train.recoveries} train and {coverage.validation.recoveries} validation.</p>

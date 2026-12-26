@@ -3,10 +3,17 @@ import {Flag,X} from 'lucide-react'
 import type {Field} from './field.ts'
 import type {Label} from './semantic.ts'
 import {EvidenceFrame} from './LabelPanel.tsx'
-import {flagReasons,makeFlag,type previewFlags,type FlagReason,type LabelFlag} from './labelFlags.ts'
+import {flagReasons,makeFlag,challengesGrip,type RecoveryLink,type previewFlags,type FlagReason,type LabelFlag} from './labelFlags.ts'
 
-export function FlagEditor({field,label,flag,frame,camera,stop,save}:{
- field:Field,label:Label,flag?:LabelFlag,frame:number,camera:number,stop:()=>void,save:(flag?:LabelFlag)=>void
+function RecoveryImpact({link,paused}:{link:RecoveryLink,paused:boolean}){
+ return <p className="ml-impact">
+  <strong>Recovery {link.episode} · {paused?'On hold':'Hold lifted'}</strong>
+  {paused?'This recovery relies on the earlier grip. Semantic splits will omit it, including drafts. ':'The earlier grip will no longer block this recovery. '}
+  {link.confirmed?(paused?'Its confirmation stays saved.':'Its saved confirmation will apply again.'):'It still needs its own confirmation.'}
+ </p>
+}
+export function FlagEditor({field,label,flag,frame,camera,dependent,stop,save}:{
+ field:Field,label:Label,flag?:LabelFlag,dependent?:RecoveryLink,frame:number,camera:number,stop:()=>void,save:(flag?:LabelFlag)=>void
 }){
  const dialog=useRef<HTMLDialogElement>(null)
  const [reason,setReason]=useState<FlagReason|''>('')
@@ -47,6 +54,7 @@ export function FlagEditor({field,label,flag,frame,camera,stop,save}:{
     </div>
    </div>}
    {clearing?<><p>This removes your flag and suggestion. The original label returns to review. If eligible, it can appear in a draft. It still needs confirmation for a reviewed split.</p>
+    {dependent&&flag&&challengesGrip(flag.reason)&&<RecoveryImpact link={dependent} paused={false}/>}
     <div className="dk-decide"><button onClick={()=>clear(false)}>Keep flag</button><button onClick={()=>finish()}>Remove and reopen</button></div></>:
     <form onSubmit={e=>{e.preventDefault();submit()}} onChange={()=>fail('')}>
      <label>Reason
@@ -55,6 +63,7 @@ export function FlagEditor({field,label,flag,frame,camera,stop,save}:{
        {Object.entries(flagReasons).map(([k,v])=><option value={k} key={k}>{v}</option>)}
       </select>
      </label>
+     {dependent&&reason&&(challengesGrip(reason)||flag&&challengesGrip(flag.reason))&&<RecoveryImpact link={dependent} paused={challengesGrip(reason)}/>}
      <label>What does this frame show?
       <textarea maxLength={600} rows={2} required={reason==='other'} placeholder={reason==='other'?'Describe the issue':'Optional evidence for the next reviewer'} value={comment} onChange={e=>setComment(e.target.value)}/>
      </label>
@@ -77,10 +86,12 @@ export function FlagPreview({preview,cancel,apply}:{
 }){
  const ref=useRef<HTMLDialogElement>(null)
  useEffect(()=>{ref.current?.showModal()},[])
- const {changes,affected}=preview
+ const {changes,affected,paused,released}=preview
  return <dialog className="ml-flag-editor" ref={ref} aria-label="Import label flags" onCancel={cancel}>
   <div className="ml-flag-head"><h2>Import label flags</h2><button aria-label="Close preview" onClick={cancel}><X/></button></div>
-  <p>Each listed episode will be blocked from all splits. Other episodes and your review notes stay unchanged.</p>
+  <p>Each listed episode will be blocked from all splits. Your notes and other review decisions stay saved.</p>
+  {paused.map(link=><RecoveryImpact key={link.episode} link={link} paused/>)}
+  {released.map(link=><RecoveryImpact key={link.episode} link={link} paused={false}/>)}
   {affected>0&&<p className="ml-flag">{affected===1?'One prior decision will be replaced.':affected+' prior decisions will be replaced.'} Cancel and export your current review first if you need a copy.</p>}
   <div className="ml-import-rows">{changes.map(({flag,prior})=><details key={flag.episode}>
    <summary>Episode {flag.episode} · {flag.view} F{flag.frame} · {prior}</summary>
