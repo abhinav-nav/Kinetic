@@ -1,0 +1,18 @@
+.prepare-local{margin:14px 0 10px;border:1px solid #ccd8e7;background:#f6f9fd;padding:16px 18px;border-radius:10px}
+.prepare-local h3{font:550 16px/1.4 var(--body);display:flex;gap:9px;align-items:center;letter-spacing:-.015em}
+.prepare-local h3 svg{flex-shrink:0}
+.prepare-local h3 span{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.prepare-local[data-kind=ready]{background:#f0f8f3;border-color:#c7dece}
+.prepare-local[data-kind=ready] h3{color:#1c583a}
+.prepare-local progress{display:block;width:100%;height:10px;accent-color:#245ea4;margin:16px 0 6px}
+.prepare-actions{display:flex;gap:8px 19px;align-items:center;flex-wrap:wrap}
+.prepare-actions span{font:400 13px/1.42 var(--body);color:#4a5664;flex:1 0 170px}
+.prepare-local button.prepare-primary{border-radius:7px;background:#122d53;color:#fff;padding:9px 15px;justify-content:center}
+.prepare-local button.prepare-primary:hover{background:#204d80;color:white;text-decoration:none}
+.prepare-local button:disabled,.raw-plan button:disabled{opacity:.6;cursor:default}
+@media(max-width:520px){
+ .prepare-local{padding:13px}
+ .prepare-actions{gap:5px 16px}
+ .prepare-local button.prepare-primary{width:100%}
+ .prepare-local h3{font-size:15px}
+}

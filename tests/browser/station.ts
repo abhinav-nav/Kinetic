@@ -34,7 +34,7 @@ export async function temporaryStation(t:TestContext,portable=false){
  }else symlinkSync(resolve('dist'),resolve(root,'dist'),'junction')
  const command=portable?['station.cjs']:['--import',import.meta.resolve('tsx'),resolve('server/start.ts')]
  const child=spawn(process.execPath,command,{
-  cwd:root,env:{PATH:process.env.PATH,PORT:String(port)},stdio:['ignore','pipe','pipe']
+  cwd:root,env:{PATH:process.env.PATH,PORT:String(port),TMPDIR:root},stdio:['ignore','pipe','pipe']
  })
  let browser:Awaited<ReturnType<typeof chromium.launch>>|undefined
  const errors:string[]=[]

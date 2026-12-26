@@ -458,6 +458,7 @@ test('raw LeRobot inspection plays a local camera, identifies missing episodes a
  assert.equal(await dialog.getByText('Build conversion command').count(),0)
  await dialog.getByLabel('Include global').uncheck()
  await dialog.getByText(/Motion review only/).waitFor()
+ assert.equal(await dialog.getByRole('button',{name:'Prepare on this computer'}).count(),0)
  assert.equal(await dialog.locator('code').filter({hasText:'--inspect'}).innerText(),'python3 field.py ./raw-arm --inspect --camera=wrist')
  assert.deepEqual(await download('Download field.py'),readFileSync('scripts/robotics/field.py'))
  await dialog.getByText('Build conversion command').click()

@@ -1,9 +1,15 @@
-import {useEffect,useRef,useState} from 'react'
+import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react'
+import type {FieldResult} from './field.ts'
 import {createPortal} from 'react-dom'
 import {ArrowRight,CameraOff,Check,Copy,Download,FolderOpen,X} from 'lucide-react'
 import {cameraPlan,commands,inventory,type Snapshot,type View} from './snapshot.ts'
 import converter from '../scripts/robotics/field.py?raw'
 import './snapshot.css'
+
+const Prepare=import.meta.env.MODE==='web'?null:lazy(()=>import('./PrepareLocal.tsx'))
+const canPrepare=!!Prepare&&document.documentElement.dataset.edition!=='review'&&
+ location.protocol==='http:'&&['127.0.0.1','localhost'].includes(location.hostname)
+type Ready=(data:FieldResult)=>void
 
 const count=(n:number)=>n.toLocaleString('en-US')
 export function downloadConverter(){
@@ -45,43 +51,21 @@ export function Command({value,label}:{value:string,label:string}){
  </div>
 }
 
-function Planner({source,open}:{source:Snapshot,open:()=>void}){
+function Planner({files,source,open,ready}:{files:File[],source:Snapshot,open:()=>void,ready:Ready}){
+ const [locked,lock]=useState(false)
  const [chosen,select]=useState(()=>source.views.map(v=>v.role))
  const [local,chooseLocal]=useState(true)
  const [repo,id]=useState(''),[revision,commit]=useState(''),[license,terms]=useState('')
- const {issue,calibrated,clips}=cameraPlan(source,chosen)
+ const {issue,calibrated,clips,views}=useMemo(()=>cameraPlan(source,chosen),[source,chosen])
  const {input,inspect,prepare}=commands(source,chosen,repo,revision,license,local)
- return <>
-  <div className="raw-stats">{[
-   [count(source.episodes),'Episodes'],[count(source.frames),'Rows'],[source.fps+' Hz','Sample rate'],
-   [source.actions.length+' / '+source.states.length,'Action / state']
-  ].map(([value,label])=><div key={label}><b>{value}</b><span>{label}</span></div>)}</div>
-  <div className="raw-sub"><h3>Choose cameras</h3><span>LeRobot {source.format} · {source.tables} data {source.tables===1?'file':'files'}</span></div>
-  <div className="raw-grid">
-   {source.views.map(view=>{
-    const selected=chosen.includes(view.role)
-    return <div className="raw-card" key={view.role} data-selected={selected}>
-     <RawView view={view}/>
-     <label><input type="checkbox" checked={selected} aria-label={'Include '+view.role} onChange={()=>
-       select(selected?chosen.filter(r=>r!==view.role):[...chosen,view.role])}/>
-      <b>{view.role}</b>
-      <span data-missing={!view.files||!!view.missing}>
-       {view.missing?view.missing+' missing':!view.files?'Missing':view.files+' MP4'+(view.files>1?'s':'')+' · '+(view.bytes/1048576).toFixed(1)+' MiB'}
-      </span>
-     </label>
-    </div>
-   })}
-  </div>
-  <p>First available file per view. Previews play independently. {source.format==='v3.0'?'The offline check reads the Parquet index to find any missing camera segments.':'File counts follow the episode index. The offline check validates the sample rows and timestamps.'}</p>
-  <div className="raw-result" data-invalid={!!issue} role="status">{issue||
-   <><b>{count(clips)} planned {clips===1?'clip':'clips'}</b> · {calibrated?'Channels and cameras match a Sarvam profile. Check the task and framing after conversion.':'Motion review only. These channels, views or sample rate fall outside the calibrated label profiles.'}</>}</div>
+ const manual=<>
   <div className="raw-sub"><h3>Check locally</h3><button onClick={downloadConverter}><Download/>Download field.py</button></div>
   <p>Place the converter next to your snapshot. Run this from their parent folder with Python 3.12, PyArrow 20 and NumPy. {input.slice(2)!==source.folder&&<strong>Replace ./snapshot with the quoted folder path. </strong>}This reads the index and samples without encoding video.</p>
   {!chosen.length&&<p>With no views selected, inspection reports on all cameras.</p>}
   <Command key={inspect} value={inspect} label="inspection command"/>
   {!issue&&<details>
    <summary>Build conversion command <ArrowRight size={16}/></summary>
-   <fieldset className="raw-choices">
+   <fieldset disabled={locked} className="raw-choices">
     <legend>Recording source</legend>
     <label><input type="radio" name="origin" checked={local} onChange={()=>chooseLocal(true)}/> Private recording</label>
     <label><input type="radio" name="origin" checked={!local} onChange={()=>chooseLocal(false)}/> Hugging Face</label>
@@ -98,11 +82,43 @@ function Planner({source,open}:{source:Snapshot,open:()=>void}){
     <p>Run after inspection passes with FFmpeg, libx264 and ffprobe. Use a new output folder. {input.slice(2)!==source.folder&&'Replace ./snapshot with the quoted folder path. '}The converter verifies the videos and writes the manifest and clips to ./prepared.</p></>:
     <p role="status">Use owner/dataset, a 40-character hexadecimal commit and a license ID without spaces.</p>}
   </details>}
-  <div className="raw-foot"><span>Already converted?</span><button onClick={open}><FolderOpen/> Open prepared folder</button></div>
+ </>
+ return <>
+  <div className="raw-stats">{[
+   [count(source.episodes),'Episodes'],[count(source.frames),'Rows'],[source.fps+' Hz','Sample rate'],
+   [source.actions.length+' / '+source.states.length,'Action / state']
+  ].map(([value,label])=><div key={label}><b>{value}</b><span>{label}</span></div>)}</div>
+  <div className="raw-sub"><h3>Choose cameras</h3><span>LeRobot {source.format} · {source.tables} data {source.tables===1?'file':'files'}</span></div>
+  <div className="raw-grid">
+   {source.views.map(view=>{
+    const selected=chosen.includes(view.role)
+    return <div className="raw-card" key={view.role} data-selected={selected}>
+     <RawView view={view}/>
+     <label><input type="checkbox" disabled={locked} checked={selected} aria-label={'Include '+view.role} onChange={()=>
+       select(selected?chosen.filter(r=>r!==view.role):[...chosen,view.role])}/>
+      <b>{view.role}</b>
+      <span data-missing={!view.files||!!view.missing}>
+       {view.missing?view.missing+' missing':!view.files?'Missing':view.files+' MP4'+(view.files>1?'s':'')+' · '+(view.bytes/1048576).toFixed(1)+' MiB'}
+      </span>
+     </label>
+    </div>
+   })}
+  </div>
+  <p>First available file per view. Previews play independently. {source.format==='v3.0'?'The offline check reads the Parquet index to find any missing camera segments.':'File counts follow the episode index. The offline check validates the sample rows and timestamps.'}</p>
+  <div className="raw-result" data-invalid={!!issue} role="status">{issue||
+   <><b>{count(clips)} planned {clips===1?'clip':'clips'}</b> · {calibrated?'Channels and cameras match a Sarvam profile. Check the task and framing after conversion.':'Motion review only. These channels, views or sample rate fall outside the calibrated label profiles.'}</>}</div>
+  {canPrepare&&Prepare&&!issue&&local&&<Suspense fallback={<p role="status">Checking local preparation…</p>}>
+   <Prepare key={chosen.join('.')} files={files} source={source} views={views} lock={lock} ready={ready}/>
+  </Suspense>}
+  {!locked&&(canPrepare?<details className="prepare-cli">
+   <summary>Command line &amp; dataset attribution <ArrowRight size={16}/></summary>
+   {manual}
+  </details>:manual)}
+  {!locked&&<div className="raw-foot"><span>Already converted?</span><button onClick={open}><FolderOpen/> Open prepared folder</button></div>}
  </>
 }
 
-export function SnapshotDialog({files,close,open}:{files:File[],close:()=>void,open:()=>void}){
+export function SnapshotDialog({files,close,open,ready}:{files:File[],close:()=>void,open:()=>void,ready:Ready}){
  const dialog=useRef<HTMLDialogElement>(null)
  const [source,show]=useState<Snapshot>(),[error,fail]=useState('')
  useEffect(()=>{
@@ -120,6 +136,6 @@ export function SnapshotDialog({files,close,open}:{files:File[],close:()=>void,o
     <h2 id="raw-title">{source?.folder??'LeRobot folder'}</h2></div>
    <button aria-label="Close snapshot inspection" onClick={close}><X/></button>
   </div>
-  {source?<Planner source={source} open={()=>{close();open()}}/>:error?<p role="alert">{error}</p>:<p role="status">Reading the folder index…</p>}
+  {source?<Planner files={files} source={source} ready={d=>{close();ready(d)}} open={()=>{close();open()}}/>:error?<p role="alert">{error}</p>:<p role="status">Reading the folder index…</p>}
  </dialog>,document.body)
 }

@@ -30,6 +30,13 @@ const server=http.createServer(async(req,res)=>{
  try{
   if(req.method==='GET'&&path==='/api/status')return json(200,{station:'kinetic-v1',edition,configured,usage:usage(),budget})
   if(req.method==='POST'&&path.startsWith('/api/')){
+   if(path==='/api/prepare'){
+    if(!same(req)||req.headers['content-type']!=='application/octet-stream')return json(403,{error:'Use the local application'})
+    if(edition!=='station')return json(404,{error:'Preparation requires the full local station.'})
+    if(!allow())return json(429,{error:'Station rate limit. Retry in one minute.'})
+    const {prepareRequest}=await import('./prepareRequest.ts')
+    return await prepareRequest(req,res)
+   }
    if(!same(req)||req.headers['content-type']!=='application/json')return json(403,{error:'Use the local application'})
    if(path.startsWith('/api/mining/')){
     if(edition!=='station')return json(404,{error:'Mining requires the full local station.'})

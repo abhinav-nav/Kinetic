@@ -167,6 +167,32 @@ class Snapshot(unittest.TestCase):
     def private(self, *options):
         return field.arguments([str(self.root),str(self.out),'--local','--camera','wrist',*options])
 
+    def test_station_reports_missing_shards_without_disclosing_names(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.inspect('--station')
+        self.files['wrist'].unlink()
+        result = io.StringIO()
+        with contextlib.redirect_stdout(result), contextlib.redirect_stderr(result):
+            self.assertEqual(field.run(self.private('--station')), 4)
+        self.assertFalse(self.out.exists())
+        self.assertEqual(result.getvalue(), '')
+
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'FFmpeg needed')
+    def test_station_emits_only_counts_and_identical_local_records(self):
+        shutil.copyfile(ROOT/'public/assets/field-ur5-16-1.mp4', self.files['wrist'])
+        self.info['robot_type'] = 'test\nencode 1 1'
+        self.write()
+        result = io.StringIO()
+        with contextlib.redirect_stdout(result):
+            self.assertEqual(field.run(self.private('--station')), 0)
+        self.assertEqual(result.getvalue().splitlines(),
+                         ['check 0 1','check 1 1','encode 0 2','encode 1 2','encode 2 2','verify 0 1'])
+        direct = self.private()
+        direct.output = self.base/'cli'
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(field.run(direct), 0)
+        self.assertEqual((direct.output/'field-arm.json').read_bytes(), (self.out/'field-arm.json').read_bytes())
+
     def test_local_requires_no_registry_and_never_embeds_input_paths(self):
         args = self.private()
         report, body, jobs = field.plan(args)

@@ -80,7 +80,7 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
   })
  }
  return <section className="intake" aria-label="Open my data">
-  {snapshot&&<SnapshotDialog files={snapshot} close={()=>inspect(undefined)} open={()=>directory.current?.click()}/>}
+  {snapshot&&<SnapshotDialog files={snapshot} ready={d=>void run(async()=>fromField(d))} close={()=>inspect(undefined)} open={()=>directory.current?.click()}/>}
   <div className="intake-label">01 &nbsp; / &nbsp; Robot data</div>
   <h1>Check your recordings</h1>
   <p>Find gaps, inspect motion and export review decisions. {privateStation?'You choose whether to share selected evidence for labelling.':'Your files stay on this device.'} Save a project here or export a review to keep your work.</p>
@@ -88,7 +88,7 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
   <input type="file" ref={directory} aria-label="Prepared LeRobot folder" hidden multiple {...{webkitdirectory:''}} onChange={e=>{folder(Array.from(e.target.files??[]));e.target.value=''}}/>
   <div className="intake-folder">
    <FolderOpen/><div><h2>Camera footage and actions</h2>
-   <p>Inspect cameras in a raw LeRobot snapshot or open a prepared folder to review grip events and labels.</p></div>
+   <p>{privateStation?'Prepare a private LeRobot snapshot on this computer or open a prepared folder to review grip events and labels.':'Inspect cameras in a raw LeRobot snapshot or open a prepared folder to review grip events and labels.'}</p></div>
    <button disabled={busy} onClick={()=>directory.current?.click()}>Open LeRobot folder</button>
   </div>
   <div className="intake-example">
@@ -121,6 +121,7 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
   </details>
   <details>
    <summary>Prepare a LeRobot folder</summary>
+   {privateStation&&<p>On macOS or Linux, open your snapshot, choose the cameras and select Prepare on this computer. The local station uses installed tools or an existing offline uv cache. Save up to 256 MiB per project. For published data, use the command line to retain attribution.</p>}
    <p>For a LeRobot v2.1 or v3.0 snapshot, run this converter locally with Python 3.12, PyArrow 20, NumPy, FFmpeg and ffprobe. For private recordings, select Private recording. For published data, supply the dataset ID, full 40-character revision and license. Choose the new folder above.</p>
    <button onClick={downloadConverter}><Download/> Download field.py</button>
    <p>Choose your raw folder above to preview cameras and build a command. Use a new output path outside the snapshot. The converter requires all views unless you select cameras explicitly, for example <code>--camera wrist</code>.</p>

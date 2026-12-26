@@ -1,6 +1,6 @@
 import {cameraRoles,robotChannels} from './recordingLayout.ts'
 
-export type View={role:string,files:number,bytes:number,missing?:number,first?:File}
+export type View={role:string,files:number,bytes:number,missing?:number,first?:File,clips:File[]}
 export type Snapshot={
  folder:string,robot:string,format:'v2.1'|'v3.0',episodes:number,frames:number,fps:number,
  actions:string[],states:string[],views:View[],tables:number,issues:string[]
@@ -73,7 +73,7 @@ export async function inventory(files:File[]):Promise<Snapshot>{
       a===key&&/^chunk-\d{3,}$/.test(b)&&/^file-\d{3,}\.mp4$/.test(c)
    }).map(path=>tree.get(path)!)
   }
-  return {role:roles[i],files:clips.length,first:clips[0],bytes:clips.reduce((sum,f)=>sum+f.size,0),missing:ids?ids.length-clips.length:undefined}
+  return {role:roles[i],clips,files:clips.length,first:clips[0],bytes:clips.reduce((sum,f)=>sum+f.size,0),missing:ids?ids.length-clips.length:undefined}
  })
  return {folder,format,robot,episodes,frames,fps,actions,states,views,tables,issues}
 }

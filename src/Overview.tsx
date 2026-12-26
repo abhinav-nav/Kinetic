@@ -475,7 +475,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  return <div className="dk" onDragOver={e=>{e.preventDefault();hover(true)}} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))hover(false)}}
   onDrop={e=>{e.preventDefault();hover(false);void inspect(e.dataTransfer.files)}}>
   {receipt&&field?.pack.local&&<LocalOrigin field={field} close={()=>showReceipt(false)}/>}
-  {snapshot&&<SnapshotDialog files={snapshot} close={()=>scan(undefined)} open={()=>folder.current?.click()}/>}
+  {snapshot&&<SnapshotDialog files={snapshot} ready={d=>void load(Promise.resolve(d))} close={()=>scan(undefined)} open={()=>folder.current?.click()}/>}
   {incoming&&<FlagPreview preview={incoming} cancel={()=>preview(undefined)} apply={()=>{
    open(incoming.next,true);setView(true);choose('flagged');preview(undefined)
    say('Flags imported · '+incoming.changes.length)

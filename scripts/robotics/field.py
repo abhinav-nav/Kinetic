@@ -4,12 +4,17 @@ Requires PyArrow and NumPy. Conversion also uses ffmpeg and ffprobe. No remote o
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from collections import Counter
+from threading import Event, Lock
 import argparse, csv, hashlib, io, json, math, re, struct, subprocess, sys, tempfile
 try:
     import numpy as np
     import pyarrow.parquet as pq
 except ImportError as error:
     raise SystemExit("Install NumPy and PyArrow 20 in your Python 3.12 environment before running field.py.") from error
+
+
+class StationOutputLimit(ValueError):
+    pass
 
 
 def checked_video(path, fps):
@@ -366,13 +371,31 @@ def describe(report):
     return '\n'.join(lines)
 
 
-def encode(folder, body, jobs):
+def encode(folder, body, jobs, station=False):
     sources = list(dict.fromkeys(j[0] for j in jobs))
     fps = body['fps']
-    print(f'Checking {len(sources)} video files', flush=True)
+    stop, lock, used = Event(), Lock(), 0
+    if station:
+        print('check', 0, len(sources), flush=True)
+    else:
+        print(f'Checking {len(sources)} video files', flush=True)
     with ThreadPoolExecutor(3) as pool:
-        hashes = dict(zip(sources, pool.map(lambda path: checked_video(path, fps), sources)))
+        hashes = {}
+        def check(path):
+            if not stop.is_set():
+                return checked_video(path, fps)
+        try:
+            for path, pixels in zip(sources, pool.map(check, sources)):
+                hashes[path] = pixels
+                if station:
+                    print('check', len(hashes), len(sources), flush=True)
+        except Exception:
+            stop.set()
+            raise
         def make(job):
+            nonlocal used
+            if stop.is_set():
+                return
             path, first, count, entry = job
             frames = hashes[path][first:first+count]
             if len(frames) != count:
@@ -382,8 +405,22 @@ def encode(folder, body, jobs):
             entry['sha256'] = preview(path, target, first, count, fps)
             if target.stat().st_size > 64 * 1024**2:
                 raise ValueError('A camera clip exceeds 64 MiB.')
-        print(f'Encoding {len(jobs)} aligned previews', flush=True)
-        list(pool.map(make, jobs))
+            if station:
+                with lock:
+                    used += target.stat().st_size
+                    if used > 256 * 1024**2:
+                        stop.set()
+                        raise StationOutputLimit('Prepared files exceed 256 MiB.')
+        if station:
+            print('encode', 0, len(jobs), flush=True)
+        else:
+            print(f'Encoding {len(jobs)} aligned previews', flush=True)
+        try:
+            for n, _ in enumerate(pool.map(make, jobs), 1):
+                if station:
+                    print('encode', n, len(jobs), flush=True)
+        finally:
+            stop.set()
 
 
 def run(args):
@@ -398,14 +435,21 @@ def run(args):
         print(json.dumps(report) if args.json else describe(report))
         return 0 if report['ready'] else 2
     if not report['ready']:
+        if args.station:
+            return 4
         print(describe(report), file=sys.stderr)
         return 2
-    print(describe(report), flush=True)
+    if not args.station:
+        print(describe(report), flush=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     manifest = f'field-{args.slug}.json'
     with tempfile.TemporaryDirectory(dir=args.output.parent, prefix='.kinetic-') as temp:
         folder = Path(temp)
-        encode(folder, body, jobs)
+        if args.station:
+            encode(folder, body, jobs, station=True)
+            print('verify 0 1', flush=True)
+        else:
+            encode(folder, body, jobs)
         if args.local:
             # Re-read the index, samples and source hashes before committing the result.
             _, fresh, current = plan(args)
@@ -426,7 +470,8 @@ def run(args):
             (folder / manifest).rename(args.output / manifest)
         except OSError as exc:
             raise OSError('Could not finish the new output folder. Check disk space and retry in another folder.') from exc
-    print(args.output / manifest, len(body['episodes']), body['frames'], 'repeats', sum(len(j[3]['repeats']) for j in jobs))
+    if not args.station:
+        print(args.output / manifest, len(body['episodes']), body['frames'], 'repeats', sum(len(j[3]['repeats']) for j in jobs))
     return 0
 
 
@@ -437,11 +482,14 @@ def arguments(argv=None):
     parser.add_argument('--inspect', action='store_true', help='Check rows, camera paths and spans without encoding or writing files')
     parser.add_argument('--local', action='store_true', help='Fingerprint an unpublished recording. No account or repository needed.')
     parser.add_argument('--verify', type=Path, metavar='PREPARED', help='Check a local folder against the original snapshot without encoding')
+    parser.add_argument('--station', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--json', action='store_true', help='Emit the inspection or verification as JSON')
     parser.add_argument('--camera', action='append', metavar='ROLE', help='Include this view. Repeat for more. Default: require every view.')
     for arg in ('slug','name','repo','revision','license'):
         parser.add_argument('--'+arg)
     args = parser.parse_args(argv)
+    if args.station and (not args.local or args.inspect or not args.output):
+        parser.error('Station progress requires local conversion')
     if args.verify and any(getattr(args, k) is not None for k in ('output','slug','camera','repo','revision','name','license')):
         parser.error('Use field.py SNAPSHOT --verify PREPARED [--json]')
     if args.verify and (args.inspect or args.local):
@@ -466,6 +514,8 @@ if __name__ == '__main__':
         message = f'Could not prepare the snapshot. {exc}'
         if isinstance(exc, subprocess.CalledProcessError):
             message = 'Could not decode or encode video. Check the MP4 files, ffprobe and FFmpeg with libx264.'
+        if args.station and isinstance(exc, StationOutputLimit):
+            raise SystemExit(3)
         if args.json:
             result = dict(version='kinetic.local-check.v1', verified=False) if args.verify else dict(version='kinetic.snapshot.v1', ready=False)
             print(json.dumps({**result, 'error':message}))

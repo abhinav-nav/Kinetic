@@ -200,7 +200,7 @@ Use Node 22.13 or newer and run `npm ci` in the source directory. Install FFmpeg
 
 ## Label a prepared folder
 
-Choose **Open my data → Open LeRobot folder**. For an example, **Open a real UR5 pair** loads two complete recorded segments without labels. **Download example folder** supplies the same field manifest, 745 rows and four camera files in a ZIP. Extract it before selecting the folder.
+Choose **Open my data → Open LeRobot folder**. For your own raw LeRobot snapshot, [prepare it in the full local station](field.md#prepare-on-this-computer) and choose **Open in review**. Keep a copy of the prepared ZIP for independent verification or offline labelling. For an example, **Open a real UR5 pair** loads two complete recorded segments without labels. **Download example folder** supplies the same field manifest, 745 rows and four camera files in a ZIP. Extract it before selecting the folder.
 
 Choose **Inspect evidence**. Check the image taken during each grip. Step through the scene comparisons, including the last and first frames across a cut. **Open frame** goes directly to that frame in the original camera. The gripper timing comes from the action trace. Check occlusion and the visibility of the jaws before using the crops.
 

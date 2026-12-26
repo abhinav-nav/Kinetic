@@ -41,6 +41,17 @@ Choose **Open my data → Open LeRobot folder** and select the snapshot root con
 
 Download **field.py** or use the copy in the source tree. Work on a local copy of a snapshot you have permission to process. Keep the metadata, segment tags, Parquet files and camera paths intact. Use ordinary files within the snapshot root. The converter rejects links outside it. Use Python 3.12, PyArrow 20 and NumPy for inspection. Conversion also needs FFmpeg with libx264 and ffprobe.
 
+### Prepare on this computer
+
+For unpublished recordings, use the full station on macOS or Linux. Open the folder, choose views and check the file count and size shown under **Private recording**. Review that selection before choosing **Prepare on this computer**. Previewing alone keeps the files in your browser. The website and portable reviewer support the command line instead.
+
+- Kinetic copies the index, optional segment tags, telemetry tables and MP4 files for selected camera streams to a private temporary directory on the same computer. The converter runs as a separate process. It uses installed Python tools or a cached offline uv environment. It makes no Sarvam requests, installs nothing from the network and never modifies the originals. Use a trusted machine and trusted recordings. This is local processing without a virtual machine or a container.
+- One preparation can run at a time. The station allows up to 1 GiB across 4,096 files, 500 episodes, 25,000 rows, 256 MiB of output and 15 minutes per job. Leave at least the input size plus 512 MiB of disk space free. Progress counts source files during timing checks and individual clips during encoding. **Cancel preparation** or close the dialog to stop. The station removes temporary copies after completion, cancellation or failure. A power loss or forced process termination may leave a `kinetic-prepare-*` folder in the system temporary directory.
+- The station compares the source hashes to the actual transferred bytes and checks the output manifest and camera digests. The browser verifies the returned preparation again. Choose **Download prepared ZIP** for a reusable copy. Extract it before using the desktop labeler or verification commands. The ZIP contains the manifest, action and state rows and aligned camera previews. Keep the original recordings separately.
+- Choose **Open in review** to inspect the motion audit and **Save project** to return later. For compatible recordings, open **Inspect evidence** to check the images selected for labelling. Sharing with Sarvam requires a separate choice.
+
+For published data, expand **Command line & dataset attribution** and choose **Build conversion command → Hugging Face**. Use the actual repository ID, full revision and license. Use the same command-line panel for the manual fallback if local dependencies are missing or the selection exceeds the station limits.
+
 ### Inspect without encoding
 
 ```sh
