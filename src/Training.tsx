@@ -4,7 +4,7 @@ import type {Dataset} from './desk.ts'
 import {fieldStats} from './field.ts'
 import {plan,exportSplit} from './training.ts'
 
-export function Training({data,labels=false}:{data:Dataset,labels?:boolean}){
+export function Training({data,labels=false,filtered=false}:{data:Dataset,labels?:boolean,filtered?:boolean}){
  const field=data.field!,p=field.pack
  const dialog=useRef<HTMLDialogElement>(null)
  const [trim,setTrim]=useState(false),[pending,setPending]=useState(false),[error,fail]=useState('')
@@ -27,6 +27,7 @@ export function Training({data,labels=false}:{data:Dataset,labels?:boolean}){
   <dialog className="split-dialog" ref={dialog} aria-label="Prepare split">
    <div className="dk-line"><h2>Prepare split</h2><button onClick={()=>dialog.current?.close()} aria-label="Close split"><X/></button></div>
    <p>{p.name} · {p.frames.toLocaleString('en-US')} rows · {p.episodes.length} episodes</p>
+   {filtered&&<p><strong>Entire dataset</strong> · The episode filter only affects the review queue. This split includes eligible decisions from all episodes.</p>}
    {stats.groups?<><h3>{stats.groups} original recordings</h3>
     <p>Splitting every fifth episode into validation would put {result.overlap} source recordings in both sets. Grouping by recording keeps all {stats.pairs} related groups together.</p></>:
     <p>Partitioned by episode ID. The source supplies no recording groups, so shared runs cannot be ruled out.</p>}

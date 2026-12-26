@@ -3,11 +3,12 @@ import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'
 import {unzipSync,strFromU8} from 'fflate'
 import {fieldData,type Key} from '../src/field.ts'
+import {readTabReview,saveTabReview} from '../src/reviewSession.ts'
 import {attach} from '../src/mining.ts'
 import {importLabels,validate} from '../src/sidecar.ts'
 import {canUse,type Label} from '../src/semantic.ts'
 import {context,guard,profile} from '../src/evidence.ts'
-import {decide,fromField,restoreReview,reviewFile} from '../src/desk.ts'
+import {decide,fromField,restoreReview,reviewFile,queue,reviewed} from '../src/desk.ts'
 import {plan,exportSplit} from '../src/training.ts'
 import {hash} from '../scripts/semantic/gateway.ts'
 import results from '../src/mined.json'
@@ -119,4 +120,63 @@ test('published benchmarks retain control errors, duplicates and all five model 
  assert.equal(rows.length,178)
  assert.equal(rows.filter(r=>r.clef===r.expected).length,177)
  assert.equal(rows.filter(r=>r.baseline===r.expected).length,175)
+})
+
+test('filtered decisions wrap within the review queue and retain withheld cases for inspection',async()=>{
+ const {d}=await recording()
+ let data=fromField(d,16)
+ assert.equal(queue(data,'subset',true).length,19)
+ assert.equal(queue(data,'eligible',true).length,45)
+ assert.equal(queue(data,'unresolved',true).length,8)
+ assert.equal(queue(data,'recovery',false).length,0)
+ assert.deepEqual(queue(data,'recovery',true).map(x=>x.n),[14,16,18,22,28,33,35,41,46])
+ for(const expected of [16,18,22,28,33,35,41,46,14]){
+  assert.equal(data.episode,expected)
+  data=decide(data,'exclude',false,'recovery',true)
+ }
+ assert.equal(data.episode,14)
+ assert.equal(queue(data,'pending',true).length,44)
+ assert(queue(data,'recovery',true).every(x=>reviewed(data.checks[x.n],true)))
+})
+test('keeping motion leaves a separate label decision pending',async()=>{
+ const {d}=await recording()
+ const raw=decide(fromField(d,16),'keep')
+ assert.equal(queue(raw,'pending',false).length,52)
+ assert.equal(queue(raw,'pending',true).length,53)
+ const confirmed=decide({...raw,episode:16},'keep',true,'subset',true)
+ assert.equal(confirmed.episode,17)
+ assert.equal(queue(confirmed,'pending',true).length,52)
+ assert.equal(plan(confirmed,opt).rows,316)
+})
+
+test('tab copies exclude private files and reject stale or altered decisions',async()=>{
+ const {d}=await recording()
+ const store=new Map<string,string>()
+ const tab={getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>{store.set(k,v)},removeItem:(k:string)=>{store.delete(k)}}
+ const source=fromField(d,16)
+ const reviewedData=decide(source,'keep',true)
+ reviewedData.checks[16].note='Checked release'
+ assert.equal(store.size,0)
+ assert(saveTabReview(reviewedData,true,tab))
+ assert.equal(store.size,1)
+ const [key,text]=[...store.entries()][0]
+ assert(!text.includes('issues')&&!text.includes('cameras')&&!text.includes('samples'))
+ const other=readTabReview(source,tab)
+ assert.deepEqual(other.checks[16],reviewedData.checks[16])
+ assert.equal(other.episode,16)
+ assert.equal(other.tabSave,'on')
+ assert(!saveTabReview({...source,field:{...d.field,files:new Map()}},true,tab))
+ assert(!saveTabReview({...source,field:{...d.field,key:undefined}},true,tab))
+ assert(!saveTabReview(source,true,{...tab,setItem(){throw Error('Quota')}}))
+ const modified=JSON.parse(text)
+ modified.semanticRun='another-run'
+ store.set(key,JSON.stringify(modified))
+ assert.equal(readTabReview(source,tab).tabSave,'unavailable')
+ assert.deepEqual(readTabReview(source,tab).checks,{})
+ modified.semanticRun=d.field.annotations!.run
+ modified.episodes[16].accepted='Move a red object'
+ store.set(key,JSON.stringify(modified))
+ assert.equal(readTabReview(source,tab).tabSave,'unavailable')
+ assert(saveTabReview(source,false,tab))
+ assert.equal(store.size,0)
 })

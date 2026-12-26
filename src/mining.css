@@ -39,3 +39,24 @@
 .ml-pair figure{aspect-ratio:420/192;border-radius:7px;overflow:hidden}
 .ml-pair video{width:152.380952%;max-width:none;position:absolute;left:-14.761905%;top:-50%;border-radius:0}
 @media(max-width:580px){.ml-pair{display:grid;grid-template-columns:1fr}}
+.dk-episode [data-kind=recovery]{color:#245e9d}
+.dk .ml-empty{min-height:290px;display:grid;place-content:center;text-align:center;gap:6px;color:#46566b}
+.dk .ml-empty p{margin:0;font-size:14px}
+.dk .ml-save{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;cursor:pointer;color:#333e49}
+.dk .ml-save input{accent-color:#171b21;width:15px;height:15px;margin:0}
+.dk .ml-grips{display:grid;gap:6px}
+.dk .ml-grips .ml-chips{display:grid;grid-template-columns:1fr 1fr 32px;gap:6px}
+.dk .ml-grips button{height:32px;padding:5px}
+.dk .ml-grips button svg{width:14px;height:14px}
+.dk .ml-preview{background:#171b24df;color:white;font:12px var(--code)}
+.dk .ml-compare{display:grid;grid-template-columns:104px 1fr;gap:10px 8px;margin:18px 0}
+.dk .ml-compare small{padding-top:2px}
+.dk .ml-compare mark{color:#863300;background:#ffebd6;border-radius:3px;padding:1px 2px}
+.dk .ml-dialog p.ml-change{color:#7b4219;margin-top:-6px;font-size:13px}
+@media(max-width:670px){
+ .dk:has(.ml-switch) .dk-episodes .dk-ep-head{display:flex;padding:3px 0 8px}
+ .dk .ml-compare{grid-template-columns:1fr;gap:4px}
+ .dk .ml-compare small:not(:first-child){margin-top:6px}
+ .dk .ml-grips .ml-chips{grid-template-columns:1fr 1fr 40px}
+ .dk .ml-grips button{height:40px}
+}

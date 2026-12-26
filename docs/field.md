@@ -11,7 +11,7 @@ Open **Try product**. The dataset title switches between three pinned LeRobot da
 
 ## Export and resume
 
-Keep, exclude, add notes or undo. Export review downloads local decisions. Import that JSON on the matching dataset to resume. Save before refreshing or replacing a dataset. Notes can contain sensitive information. The review and draft ZIP stay on your device unless you share them.
+Keep, exclude, add notes or undo. Export review downloads local decisions. Import that JSON on the matching dataset to resume. Use **Save review in this tab** on an installed dataset for reload recovery, or export before refreshing. Export before replacing a dataset or closing the tab. Imported folders and files stay in memory only. Notes can contain sensitive information. The review and draft ZIP stay on your device unless you share them.
 
 **Prepare split** exports only kept episodes unless you explicitly include pending ones. Holds and exclusions always stay out. No trim runs by default. The ZIP contains numeric train and validation CSVs, review JSON and a manifest with the pinned source, camera files, SHA-256 of the viewing copies, frame offsets and half-open intervals. Original frame numbers and timestamps survive trimming. To locate a source image, add its camera offset to the CSV frame number. Video is referenced separately. Where no source groups are supplied, Kinetic partitions by episode without a guarantee against related recordings. Check that both sets contain enough reviewed examples before training. The files are working inputs for a data pipeline, separate from signed-in team approvals.
 

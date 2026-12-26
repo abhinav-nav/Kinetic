@@ -1,13 +1,13 @@
 import {auditTrajectory,trajectoryDemo,type TrajectoryEpisode as Episode,type TrajectoryIssue as Issue,type TrajectoryReport as Report} from './trajectoryAudit.ts'
 
 export type Decision='keep'|'exclude'
-import {canUse} from './semantic.ts'
+import {canUse,omittedTargets} from './semantic.ts'
 export type Review={decision?:Decision,note?:string,accepted?:string}
 import type {Field,FieldResult} from './field.ts'
 export function fromField(d:FieldResult,episodeId=0):Dataset{
  return {...d,checks:{},name:d.field.pack.name,episode:Math.max(0,d.report.episodes.findIndex(e=>e.episodeIndex===episodeId))}
 }
-export type Dataset={field?:Field,report:Report,file?:File,name:string,checks:Record<number,Review>,episode:number}
+export type Dataset={field?:Field,tabSave?:'on'|'unavailable',report:Report,file?:File,name:string,checks:Record<number,Review>,episode:number}
 export function dataset(text=trajectoryDemo(),file?:File):Dataset{
  const report=auditTrajectory(text)
  const episode=report.episodes.findIndex(e=>e.status==='hold')
@@ -26,19 +26,36 @@ export function reviewFile(data:Dataset){
   })
  }
 }
-export function decide(data:Dataset,decision:Decision|undefined,accept=false):Dataset{
+export function reviewed(check:Review|undefined,semantic:boolean){
+ return !!check?.decision&&(!semantic||check.decision==='exclude'||!!check.accepted)
+}
+export function queue(data:Dataset,filter:string,semantic:boolean){
+ const {field,checks,report}=data
+ return report.episodes.map((v,n)=>({v,n})).filter(({v,n})=>{
+  const label=field?.annotations?.labels[n],clip=field?.pack.episodes[n]
+  switch(filter){
+   case 'all':return true
+   case 'recovery':return semantic&&label?.proposed.kind==='recovery'
+   case 'unresolved':return semantic&&!canUse(label)
+   case 'eligible':return semantic&&canUse(label)&&v.status!=='hold'
+   case 'subset':return semantic&&!!clip&&!!omittedTargets(clip.task,label).length
+   case 'paired':return clip?.part==='pre'||clip?.part==='post'
+   case 'wrap':return v.issues.some(x=>x.kind==='rotation_wrap')
+   case 'idle':return v.issues.some(x=>x.kind==='idle_edge')
+   case 'pending':return !reviewed(checks[v.episodeIndex],semantic)
+   default:return v.status===filter
+  }
+ })
+}
+export function decide(data:Dataset,decision:Decision|undefined,accept=false,filter='all',semantic=accept):Dataset{
  const id=data.report.episodes[data.episode].episodeIndex
  if(decision==='keep'&&data.report.episodes[data.episode].status==='hold')throw Error('Resolve the data integrity issue before keeping this episode.')
  const label=data.field?.annotations?.labels[data.episode]
  if(accept&&(decision!=='keep'||!canUse(label)))throw Error('Only a supported instruction can be confirmed.')
  const checks={...data.checks,[id]:{...data.checks[id],decision,accepted:accept?label!.proposed.instruction:undefined}}
- const rows=data.report.episodes
- let next=data.episode
- if(decision)for(let i=1;i<rows.length;i++){
-  const index=(data.episode+i)%rows.length
-  if(!checks[rows[index].episodeIndex]?.decision){next=index;break}
- }
- return {...data,checks,episode:next}
+ const pending=queue(data,filter,semantic).filter(({v})=>!reviewed(checks[v.episodeIndex],semantic))
+ const next=decision?(pending.find(x=>x.n>data.episode)??pending[0])?.n:data.episode
+ return {...data,checks,episode:next??data.episode}
 }
 export const names:Record<Issue['kind'],string>={
  rotation_step:'Orientation step',rotation_wrap:'Rotation wrap',idle_edge:'Stationary edge',missing_frames:'Missing frames',timing_gap:'Timing gap',time_order:'Clock order',frame_order:'Frame order',

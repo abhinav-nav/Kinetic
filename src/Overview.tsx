@@ -1,12 +1,13 @@
-import React,{lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react'
+import React,{lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {ArrowUpRight,ArrowUpFromLine,Box,ChartNoAxesCombined,Check,ChevronLeft,ChevronRight,ChevronsUpDown,CircleAlert,Download,FileUp,Flag,Info,MessageSquare,Pause,Play,RotateCcw,SkipBack,SkipForward,X} from 'lucide-react'
 import {trajectoryLimits,type TrajectoryEpisode as Episode} from './trajectoryAudit.ts'
 import {dataset,decide,issueRow,names,reviewFile,scale,series,type Dataset,type Decision} from './desk.ts'
 import {collections,sourceURL,loadField,importFolder,type Key,type Field,type Clip,type FieldResult} from './field.ts'
-import {fromField,command,restoreReview} from './desk.ts'
-import {Recording} from './Recording.tsx'
+import {fromField,command,restoreReview,queue,reviewed as isReviewed} from './desk.ts'
+import {Recording,type Excerpt} from './Recording.tsx'
 import {LabelPanel} from './LabelPanel.tsx'
-import {canUse,type Label} from './semantic.ts'
+import {canUse,omittedTargets,type Label} from './semantic.ts'
+import {readTabReview,saveTabReview} from './reviewSession.ts'
 import {Training} from './Training.tsx'
 import {download} from './archive.ts'
 import './desk.css'
@@ -62,7 +63,18 @@ function EpisodePlayer({ep,label,related,accepted,example,field,clip,sibling,onS
  annotate:(text:string)=>void,undo:()=>void,canUndo:boolean
 }){
  const [issueIndex,inspect]=useState(0),issue=ep.issues[issueIndex]
- const [row,setRow]=useState(()=>label?.events[0]?.frame??issueRow(ep,issue)),[playing,play]=useState(false)
+ const [row,setRow]=useState(()=>label?.events[0]?.frame??issueRow(ep,issue)),[playing,setPlaying]=useState(false)
+ const [excerpt,limit]=useState<Excerpt>()
+ const play=useCallback((next:boolean)=>{limit(undefined);setPlaying(next)},[])
+ function preview(i:number){
+  const ev=label?.events[i]
+  if(!ev||!field)return
+  const fps=field.pack.fps
+  const from=Math.max(0,ev.close-Math.round(.4*fps))
+  const through=Math.min(ep.frameCount-1,ev.open+Math.round(.6*fps))
+  // For a wrist-only dataset index zero is the wrist view.
+  watch(0);show('camera');setRow(from);limit({from,through,index:i});setPlaying(true)
+ }
  function displayAxis(v:typeof issue){return v?.source==='action'&&ep.actionByState&&v.axis!=null?Math.max(0,ep.actionByState.indexOf(v.axis)):v?.axis??0}
  const [axis,select]=useState(label?Math.max(0,(ep.stateWidth??1)-1):displayAxis(issue))
  const [camera,watch]=useState(label?.events.length&&field?field.pack.cameras.length-1:0)
@@ -128,9 +140,10 @@ function EpisodePlayer({ep,label,related,accepted,example,field,clip,sibling,onS
       <button title="Model details" aria-label="Model details" aria-expanded={info} onClick={()=>describe(!info)}><Info/></button>
      </div>}
     </div>
-    {mode==='camera'&&field&&cam?<Recording key={cam.file} file={cam.file} {...{field,row,last,playing,speed,setRow,play}}/>:mode==='signals'?channels:<Suspense fallback={<div className="dk-loading">Preparing 3D view…</div>}>
+    {mode==='camera'&&field&&cam?<Recording key={cam.file} file={cam.file} {...{field,row,last,playing,speed,setRow,play,excerpt}}/>:mode==='signals'?channels:<Suspense fallback={<div className="dk-loading">Preparing 3D view…</div>}>
       <Arm episode={ep} index={row} source={source} fallback={channels}/>
     </Suspense>}
+    {excerpt&&<div className="dk-stamp ml-preview" role="status">Grip {excerpt.index+1} · F{excerpt.from}–{excerpt.through}</div>}
     {mode==='arm'&&<div className="dk-stamp"><i/> Simulated path</div>}
     {info&&<div className="dk-help"><button onClick={()=>describe(false)} aria-label="Close model details"><X/></button>
      <strong>Reach model</strong><p>This illustrative arm uses the first three channels as joint offsets in radians. It assumes a fixed base and a vertical tool. Use Signals for other robots or units.</p>
@@ -166,7 +179,7 @@ function EpisodePlayer({ep,label,related,accepted,example,field,clip,sibling,onS
    </div>
   </div>
   <div className="dk-checks">
-   {label&&field?<LabelPanel field={field} label={label} go={related} jump={(n,k)=>{chooseCamera(k);seek(n)}}/>:<>
+   {label&&field?<LabelPanel field={field} label={label} go={related} preview={preview} active={excerpt?.index} stop={()=>play(false)} jump={(n,k)=>{chooseCamera(k);seek(n)}}/>:<>
    <div className="dk-line dk-inspector">
     <h3>{issue?field&&ep.status!=='hold'?'Advisories':'Findings':'Review'} {issue&&<span>{issueIndex+1} / {ep.issues.length}</span>}</h3>
     {ep.issues.length>1&&<div className="dk-row">
@@ -186,7 +199,10 @@ function EpisodePlayer({ep,label,related,accepted,example,field,clip,sibling,onS
     {canUndo&&<button onClick={undo}><RotateCcw/>Undo</button>}
    </div>
    {notes&&<textarea placeholder="Why keep or exclude this episode?" aria-label="Review note" maxLength={600} value={note} onChange={e=>annotate(e.target.value)}/>}
-   {reviewed?<button className="dk-reopen" onClick={()=>reportDecision(undefined)}>{reviewed==='keep'?accepted?'Label confirmed':'Kept':'Excluded'} · Reopen episode</button>:
+   {reviewed==='keep'&&label&&!accepted&&canUse(label)&&!hold?<div className="dk-decide">
+     <button onClick={()=>reportDecision(undefined)}>Reopen</button>
+     <button title="The motion is kept. Confirm this instruction separately." onClick={()=>reportDecision('keep',true)}><Check/>Confirm label</button>
+    </div>:reviewed?<button className="dk-reopen" onClick={()=>reportDecision(undefined)}>{reviewed==='keep'?accepted?'Label confirmed':'Kept':'Excluded'} · Reopen episode</button>:
     <div className="dk-decide">
      <button onClick={()=>reportDecision('exclude')}><X/>Exclude</button>
      <button onClick={()=>reportDecision('keep',!!label)} title={hold?'Held for a data integrity issue':undefined} disabled={hold||!!label&&!canUse(label)}><Check/>{label?'Confirm label':'Keep'}</button>
@@ -204,7 +220,7 @@ export function Overview(props:Props){
   if(params.get('practice')==='1'){setInitial(dataset());return}
   let active=true
   loadField(params.get('set')==='so101'?'so101':params.get('set')==='d1v1'?'d1v1':'ur5').then(d=>{
-   if(active)setInitial(fromField(d,Number(params.get('episode'))))
+   if(active)setInitial(readTabReview(fromField(d,Number(params.get('episode')))))
   }).catch(()=>{if(active)fail('Could not load the robot recordings.')})
   return ()=>{active=false}
  },[attempt,initial])
@@ -217,39 +233,71 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
  const field=data.field,pack=field?.pack,clip=pack?.episodes[data.episode]
  const [viewLabels,setView]=useState(()=>new URLSearchParams(location.search).has('labels'))
  const batch=field?.annotations,labels=!!batch&&viewLabels
+ const [filter,choose]=useState(()=>{
+  const name=new URLSearchParams(location.search).get('queue')??'all'
+  if(!field?.key||!['subset','recovery','eligible','unresolved','pending','hold','inspect','clean','wrap','idle','paired'].includes(name))return 'all'
+  return queue(initial,name,labels).some(item=>item.n===initial.episode)?name:'all'
+ })
  const sibling=clip?.source?pack?.episodes.find(c=>c.source===clip.source&&c.id!==clip.id):undefined
  useEffect(()=>{
   cache.current=data
   if(new URLSearchParams(location.search).get('station')!=='')return
-  if(field?.key)history.replaceState(null,'','/?station&set='+field.key+'&episode='+clip!.id+(labels?'&labels':''))
+  if(field?.key)history.replaceState(null,'','/?station&set='+field.key+'&episode='+clip!.id+(labels?'&labels':'')+(filter==='all'?'':'&queue='+filter))
   else if(!data.report.synthetic)history.replaceState(null,'','/?station')
- },[cache,data,field,clip,labels])
+ },[cache,data,field,clip,labels,filter])
  const [replace,ask]=useState<Dataset>()
  const [revision,bump]=useState(0)
  const [undo,remember]=useState<{index:number,prior?:Decision,accepted?:string}>()
  const [error,fail]=useState(''),[drag,hover]=useState(false),[busy,loading]=useState(false)
- const [status,say]=useState(''),[filter,choose]=useState('all')
+ const [status,say]=useState(initial.tabSave==='on'?'Restored this tab’s review':'')
  const input=useRef<HTMLInputElement>(null),token=useRef(0),list=useRef<HTMLDivElement>(null)
  const {episode,report,checks}=data
  const ep=report.episodes[episode],idx=ep.episodeIndex,review=checks[idx]
- const done=report.episodes.filter(e=>checks[e.episodeIndex]?.decision).length
- function update(next:Dataset){cache.current=next;set(next)}
+ const visible=queue(data,filter,labels)
+ const total=filter==='pending'?report.episodeCount:visible.length
+ const done=filter==='pending'?total-visible.length:visible.filter(({v})=>isReviewed(checks[v.episodeIndex],labels)).length
+ const hasSubset=batch?.labels.some((l,n)=>omittedTargets(pack!.episodes[n].task,l).length)
+ function filterBy(value:string,semantic=labels,first=false){
+  const subset=queue(data,value,semantic)
+  choose(value)
+  if(subset.length&&(first||!subset.some(x=>x.n===episode))){
+   const target=subset.find(({v})=>!isReviewed(checks[v.episodeIndex],semantic))??subset[0]
+   change(target.n)
+  }
+ }
+ function follow(index:number){
+  if(index<0)return
+  if(!visible.some(x=>x.n===index))choose('all')
+  change(index)
+ }
+ function update(next:Dataset){
+  if(next.tabSave==='on'&&next.checks!==data.checks&&!saveTabReview(next,true))next={...next,tabSave:'unavailable'}
+  cache.current=next;set(next)
+ }
+ function toggleTab(on:boolean){
+  if(saveTabReview(data,on)){
+   update({...data,tabSave:on?'on':undefined})
+   say(on?'Review saved in this tab':'Tab copy cleared')
+  }else fail('Tab storage unavailable. Export your review before closing. A previous copy may remain.')
+ }
  function open(next:Dataset,force=false){
   if(!force&&Object.values(checks).some(c=>c.decision||c.note?.trim())){ask(next);return}
   update(next);bump(n=>n+1);ask(undefined);choose('all');remember(undefined);say('');fail('')
  }
  function change(index:number){update({...data,episode:index})}
  function decision(d:Decision|undefined,accept=false){
-  const changed=decide(data,d,accept)
+  const changed=decide(data,d,accept,filter,labels)
   remember({index:episode,prior:review?.decision,accepted:review?.accepted})
-  update(changed);choose('all')
+  update(changed)
+  if(filter==='pending'&&!queue(changed,filter,labels).length)choose('all')
   say('Episode '+id(idx)+(d==='exclude'?' excluded':d==='keep'?accept?' label confirmed':' kept':' reopened'))
  }
  function revert(){
   if(!undo)return
   const n=report.episodes[undo.index].episodeIndex
   update({...data,episode:undo.index,checks:{...checks,[n]:{...checks[n],decision:undo.prior,accepted:undo.accepted}}})
-  choose('all');remember(undefined);say('Decision undone')
+  if(!visible.some(v=>v.n===undo.index)&&filter!=='pending')choose('all')
+  remember(undefined);say('Decision undone')
  }
  useEffect(()=>{
   const panel=list.current,btn=panel?.querySelector<HTMLElement>('[aria-pressed="true"]')
@@ -273,7 +321,7 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
   loading(true);fail('')
   try{
    const d=await job
-   if(ticket===token.current)open(fromField(d))
+   if(ticket===token.current)open(readTabReview(fromField(d)))
   }catch(e){
    if(ticket===token.current)fail(e instanceof Error?e.message:'Could not load dataset.')
   }finally{if(ticket===token.current)loading(false)}
@@ -306,7 +354,6 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
   }catch(e){if(ticket===token.current)fail((e instanceof TypeError?'Choose a UTF-8 log.':e instanceof Error?e.message:'Could not read this file.')+' The current dataset is unchanged.')}
   finally{if(ticket===token.current)loading(false)}
  }
- const visible=report.episodes.map((v,n)=>({v,n})).filter(({v,n})=>filter==='all'||(filter==='recovery'?batch?.labels[n].proposed.kind==='recovery':filter==='unresolved'?!canUse(batch?.labels[n]):filter==='paired'?['pre','post'].includes(pack?.episodes[n].part??''):filter==='wrap'?v.issues.some(x=>x.kind==='rotation_wrap'):filter==='idle'?v.issues.some(x=>x.kind==='idle_edge'):filter==='pending'?!checks[v.episodeIndex]?.decision:v.status===filter))
  function advanced(){
   if(data.file)go(data.file,'Trajectories')
   else go(undefined,'Trajectories')
@@ -335,14 +382,16 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
     <input type="file" hidden ref={input} aria-label="Station input" accept={fileTypes} onChange={e=>{void inspect(e.target.files);e.target.value=''}}/>
     <button disabled={busy||!!replace} onClick={()=>input.current?.click()}><ArrowUpFromLine/>{busy?'Opening…':'Import'}</button>
     <button onClick={()=>{download('kinetic-'+(report.synthetic?'synthetic-':'')+'decisions.json',JSON.stringify(reviewFile(data),null,2));say('JSON export requested')}}><Download/>Export review</button>
-    {field&&<Training key={revision+':'+labels} data={data} labels={labels}/>}
+    {field&&<Training key={revision+':'+labels} data={data} labels={labels} filtered={filter!=='all'}/>}
    </div>
   </div>
   {batch&&<div className="ml-switch">
    <div><button aria-pressed={!labels} onClick={()=>{setView(false);choose('all')}}>Motion audit</button><button aria-pressed={labels} onClick={()=>{setView(true);choose('all')}}>Training labels</button></div>
    <span>{labels?<>{batch.labels.filter(canUse).length} eligible · {Object.values(checks).filter(x=>x.accepted).length} confirmed</>:<>{batch.labels.filter(l=>l.proposed.kind==='recovery').length||'No'} recovery candidates</>}</span>
-   {batch.labels.some(l=>l.proposed.kind==='recovery'&&canUse(l))&&<button className="ml-jump" onClick={()=>{setView(true);choose('recovery');change(batch.labels.findIndex(l=>l.proposed.kind==='recovery'&&canUse(l)))}}>Review recoveries <ArrowUpRight/></button>}
+   {filter!=='all'?<button className="ml-jump" onClick={()=>choose('all')}>Show all episodes <X/></button>:
+   batch.labels.some(l=>l.proposed.kind==='recovery')&&<button className="ml-jump" onClick={()=>{setView(true);filterBy('recovery',true,true)}}>Review recoveries <ArrowUpRight/></button>}
   </div>}
+  {data.tabSave==='unavailable'&&<div className="dk-warn" role="alert">Tab copy unavailable. Export your review before leaving. Turn on tab saving to replace any old copy.</div>}
   {error&&<div className="dk-warn" role="alert">{error}<button aria-label="Dismiss" onClick={()=>fail('')}><X/></button></div>}
   {replace&&<div className="dk-warn" role="alert">Replace this dataset? Export your current review first to keep its notes and decisions.
    <button onClick={()=>ask(undefined)}>Cancel</button>
@@ -350,9 +399,9 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
   </div>}
   <div className="dk-layout" inert={!!replace||busy}>
    <div className="dk-episodes">
-    <div className="dk-line dk-ep-head"><h3>Episodes <span>{report.episodeCount}</span></h3>
-     <label><select aria-label="Filter episodes" value={filter} onChange={e=>choose(e.target.value)}>
-      <option value="all">All</option>{labels&&<><option value="recovery">Recovery</option><option value="unresolved">Withheld</option></>}{field?.key==='ur5'&&<><option value="paired">Paired</option><option value="wrap">Wraps</option></>}{field?.key==='so101'&&<option value="idle">Dwell</option>}<option value="pending">Pending</option><option value="hold">Hold</option><option value="inspect">Inspect</option><option value="clean">Clean</option>
+    <div className="dk-line dk-ep-head"><h3>Episodes <span>{visible.length}</span></h3>
+     <label><select aria-label="Filter episodes" value={filter} onChange={e=>filterBy(e.target.value)}>
+      <option value="all">All</option>{labels&&<>{batch?.labels.some(l=>l.proposed.kind==='recovery')&&<option value="recovery">Recovery</option>}{hasSubset&&<option value="subset">Fewer targets</option>}<option value="eligible">Eligible</option><option value="unresolved">Withheld</option></>}{field?.key==='ur5'&&<><option value="paired">Paired</option><option value="wrap">Wraps</option></>}{field?.key==='so101'&&<option value="idle">Dwell</option>}<option value="pending">Pending</option><option value="hold">Hold</option><option value="inspect">Inspect</option><option value="clean">Clean</option>
      </select><ChevronsUpDown/></label>
     </div>
     <div className="dk-choices" ref={list}>
@@ -360,24 +409,28 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
       const reviewed=checks[v.episodeIndex]?.decision
       return <button key={v.episodeIndex} className="dk-episode" aria-pressed={n===episode} onClick={()=>change(n)}>
        <span>Episode {id(v.episodeIndex)}</span><Spark ep={v}/>
-       <span data-kind={reviewed??v.status}>{reviewed?reviewed==='keep'?labels&&checks[v.episodeIndex].accepted?'Confirmed':'Kept':'Excluded':labels?!canUse(batch?.labels[n])?'Withheld':batch?.labels[n].proposed.kind==='recovery'?'Recovery':'Transfer':v.status==='clean'?'Clean':v.status==='hold'?'Hold':field?v.issues.length+' '+(v.issues.length===1?'flag':'flags'):'Inspect'}</span>
+       <span data-kind={reviewed??(labels?!canUse(batch?.labels[n])?'hold':batch?.labels[n].proposed.kind==='recovery'?'recovery':'transfer':v.status)}>{reviewed?reviewed==='keep'?labels&&checks[v.episodeIndex].accepted?'Confirmed':'Kept':'Excluded':labels?!canUse(batch?.labels[n])?'Withheld':batch?.labels[n].proposed.kind==='recovery'?'Recovery':'Transfer':v.status==='clean'?'Clean':v.status==='hold'?'Hold':field?v.issues.length+' '+(v.issues.length===1?'flag':'flags'):'Inspect'}</span>
       </button>
      })}
      {!visible.length&&<button className="dk-no-match" onClick={()=>choose('all')}>No matches · Show all episodes</button>}
     </div>
-    <div className="dk-meter"><progress aria-label="Reviewed episodes" value={done} max={report.episodeCount}/>{done===report.episodeCount?'Review complete':done+' / '+report.episodeCount+' reviewed'}</div>
+    {!!total&&<div className="dk-meter"><progress aria-label="Reviewed episodes" value={done} max={total}/>{done===total?filter==='all'?'Review complete':'Selection reviewed':done+' / '+total+' reviewed'}</div>}
    </div>
-   <EpisodePlayer key={revision+':'+idx+':'+labels} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} related={n=>{choose('all');change(pack!.episodes.findIndex(c=>c.id===n))}} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>change(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
-    note={review?.note??''} annotate={note=>update({...data,checks:{...checks,[idx]:{...review,note}}})}/>
+   {!!visible.length&&<EpisodePlayer key={revision+':'+idx+':'+labels} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} related={n=>follow(pack!.episodes.findIndex(c=>c.id===n))} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
+    note={review?.note??''} annotate={note=>update({...data,checks:{...checks,[idx]:{...review,note}}})}/>}
+   {!visible.length&&<div className="dk-review ml-empty"><h3>No episodes match this filter</h3><p>Choose another filter to continue reviewing.</p></div>}
   </div>
-  <div className="dk-bottom">
+  {!!visible.length&&<div className="dk-bottom">
    <div><b>Episode {id(idx)}</b> · {ep.frameCount} samples · {ep.fps?Number(ep.fps.toPrecision(4))+' Hz':'Unknown cadence'}</div>
    {clip?.part&&<span>{clip.part.replaceAll('_',' ')} · {clip.source}</span>}
    <span role="status">{status}</span>
    <button onClick={advanced}>Detailed audit <ArrowUpRight/></button>
-  </div>
-  {pack&&<div className="dk-origin"><strong>{clip?.task}</strong> <span>Adapted from <a href={sourceURL(pack)} target="_blank" rel="noreferrer">{pack.repo} ↗</a> · {pack.license==='CC-BY-4.0'?<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>:pack.license} · CSV &amp; resized video</span></div>}
-  <div className="dk-more"><FileUp/>{pack?'Import a review JSON to resume. Export before replacing data or reloading.':'Drop CSV, JSONL or video. Export before replacing data or reloading.'}
+  </div>}
+  {pack&&!!visible.length&&<div className="dk-origin"><strong>{clip?.task}</strong> <span>Adapted from <a href={sourceURL(pack)} target="_blank" rel="noreferrer">{pack.repo} ↗</a> · {pack.license==='CC-BY-4.0'?<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>:pack.license} · CSV &amp; resized video</span></div>}
+  <div className="dk-more">
+    {field?.key&&batch?<><label className="ml-save"><input type="checkbox" checked={data.tabSave==='on'} onChange={e=>toggleTab(e.target.checked)}/>Save review in this tab</label>
+      <span>{data.tabSave==='on'?'Decisions and notes survive reloads. Uncheck to erase the tab copy. Export to keep a file.':'Export to keep decisions and notes after closing this tab.'}</span></>:
+      <><FileUp/>{pack?'Import a review JSON to resume. Export before replacing data or reloading.':'Drop CSV, JSONL or video. Export before replacing data or reloading.'}</>}
     <button disabled={busy||!!replace} title="Choose a folder prepared with scripts/robotics/field.py" onClick={()=>folder.current?.click()}>Open LeRobot folder</button>
     {data.file&&<button onClick={()=>void load(loadField('ur5'))}>Return to UR5</button>}
   </div>

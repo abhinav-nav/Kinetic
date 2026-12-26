@@ -1,6 +1,6 @@
 import {useEffect,useRef} from 'react'
-import {ArrowUpRight,ChevronRight,ScanLine,X} from 'lucide-react'
-import {canUse,type Label} from './semantic.ts'
+import {ArrowUpRight,ChevronRight,Pause,Play,ScanLine,X} from 'lucide-react'
+import {canUse,omittedTargets,type Label} from './semantic.ts'
 import type {Field} from './field.ts'
 import './mining.css'
 
@@ -15,23 +15,38 @@ function EvidenceFrame({field,file,frame}:{field:Field,file:string,frame:number}
  return <video ref={ref} muted playsInline preload="auto" onLoadedMetadata={ev=>ev.currentTarget.currentTime=(frame+.1)/field.pack.fps}/>
 }
 const pct=(x:number)=>Math.round(x*100)+'%'
-export function LabelPanel({field,label,jump,go}:{field:Field,label:Label,jump:(n:number,k:number)=>void,go:(n:number)=>void}){
+export function LabelPanel({field,label,jump,go,preview,active,stop}:{
+ field:Field,label:Label,jump:(n:number,k:number)=>void,go:(n:number)=>void,preview:(index:number)=>void,active?:number,stop:()=>void
+}){
  const inspect=useRef<HTMLDialogElement>(null)
  const {window:w,proposed:p,check,events,flags}=label
  const pack=field.pack,last=pack.cameras.length-1
  const paired=w&&w.first!==w.last
+ const task=pack.episodes.find(c=>c.id===label.episode)!.task
+ const omitted=omittedTargets(task,label)
+ const shorten=omitted.length>0
+ const missing=new Set(omitted.map(c=>task.includes('cylinder')&&c==='red'?'red cylinder':c+' cube'))
  const title=p.kind==='recovery'?'Recovery':p.kind==='inspect'?'Needs review':'Transfer'
  return <>
   <div className="ml-title"><strong>{title}</strong><span>{p.instruction?p.repair?'105B Conversations':'Sarvam 105B':'Withheld'}</span></div>
   <p className="ml-copy">{p.instruction||'No instruction proposed. Check the camera frames and gripper trace.'}</p>
-  <div className="ml-chips">{events.map(e=><button key={e.close} onClick={()=>jump(e.frame,last)}>
-    <i data-color={e.color}/>{e.color} · F{e.frame}</button>)}</div>
+  {events.length>0&&<div className="ml-grips">{events.map((e,i)=>
+   <div className="ml-chips" key={e.close}>
+    <button onClick={()=>jump(e.frame,last)} title="Inspect the wrist image"><i data-color={e.color}/>{e.color} · F{e.frame}</button>
+    <button onClick={()=>jump(e.open,0)} title="Inspect the gripper opening command">Open F{e.open}</button>
+    <button aria-label={(active===i?'Pause':'Play')+' grip '+(i+1)} title="Play from just before closing to just after opening"
+      onClick={()=>active===i?stop():preview(i)}>{active===i?<Pause/>:<Play/>}</button>
+   </div>
+  )}</div>}
   {!!flags.length&&<div className="ml-flag">{flags.join(' · ')}</div>}
-  <button className="ml-detail" onClick={()=>inspect.current?.showModal()}><ScanLine/>{paired?'Compare the cut':'Inspect evidence'}<ChevronRight/></button>
+  <button className="ml-detail" onClick={()=>{stop();inspect.current?.showModal()}}><ScanLine/>{paired?'Compare the cut':'Inspect evidence'}<ChevronRight/></button>
   <dialog ref={inspect} className="ml-dialog" aria-label="Label evidence">
    <div className="ml-heading"><h2>Episode {label.episode} · {title}</h2><button onClick={()=>inspect.current?.close()} aria-label="Close evidence"><X/></button></div>
-   <p><small>Source task</small> {pack.episodes.find(c=>c.id===label.episode)?.task}</p>
-   <p><small>Proposed label</small> {p.instruction||'Proposal withheld'}</p>
+   <div className="ml-compare">
+    <small>Source task</small><span>{task.split(/(red cylinder|blue cube|red cube)/gi).map((word,i)=>missing.has(word.toLowerCase())?<mark key={i}>{word}</mark>:word)}</span>
+    <small>Proposed label</small><span>{p.instruction||'Proposal withheld'}</span>
+   </div>
+   {shorten&&<p className="ml-change">The highlighted target belongs to the full task. Check whether this segment should include it.</p>}
    {w&&<><div className="ml-pair">
     {[[w.first,w.left],[w.last,w.right]].map(([id,f])=>{
      const file=pack.episodes.find(c=>c.id===id)!.cameras[0].file

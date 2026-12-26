@@ -28,6 +28,12 @@ export function concerns(e:Evidence,p:Proposal,check?:Score){
 }
 
 export type AnnotationSet={run:string,labels:Label[],models:string[]}
+// Only compare explicitly named targets in the two supported object-color profiles.
+export function omittedTargets(task:string,label?:Label){
+ if(!label?.proposed.instruction)return []
+ const mentioned=new Set(task.toLowerCase().match(/\b(?:red|blue)\b/g)??[])
+ return [...mentioned].filter(c=>!label.proposed.targets.includes(c))
+}
 export function canUse(label?:Label){
  return Boolean(label&&!label.flags.length&&label.proposed.kind!=='inspect'&&label.proposed.instruction.trim()&&label.check?.choice==='supported'&&label.events.length)
 }
