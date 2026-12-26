@@ -4,25 +4,28 @@ import {zipSync,unzipSync,strToU8} from 'fflate'
 import {fromField} from '../../src/desk.ts'
 import {fieldData} from '../../src/field.ts'
 import {attach} from '../../src/mining.ts'
-import {plan,exportSplit} from '../../src/training.ts'
+import {plan,exportSplit,taskCoverage} from '../../src/training.ts'
 import {keys} from './evidence.ts'
+import {defaultWindows,countWindows} from '../../src/actionWindows.ts'
 
 const out=process.argv[2]??'.runtime/robotics'
 mkdirSync(out,{recursive:true})
 const files:Record<string,Uint8Array>={}
 const summary=[]
-const options={semantic:true,trim:false,pending:true}
+const options={semantic:true,trim:false,pending:true,windows:defaultWindows}
 for(const key of keys){
  const bytes=readFileSync('public/assets/field-'+key+'.json')
  const d=fieldData(JSON.parse(bytes.toString('utf8')),key)
  await attach(d,new Uint8Array(bytes).buffer,key)
  const data=fromField(d)
- const {train,validation,pending,rows,items}=plan(data,options)
+ const report=plan(data,options)
+ const {train,validation,pending,rows,items}=report
  const groups=new Set(items.filter(x=>x.split==='train').map(x=>x.group))
  if(items.some(x=>x.split==='validation'&&groups.has(x.group)))throw Error('Shared recording across splits.')
  const zip=exportSplit(data,options)
  for(const [name,file] of Object.entries(unzipSync(zip)))files[key+'/'+name]=file
- summary.push({key,train,validation,pending,withheld:items.length-train-validation,rows,
+ summary.push({key,train,validation,pending,withheld:items.length-train-validation,rows,coverage:taskCoverage(data,report),
+  windows:{...defaultWindows,train:countWindows(items,'train',defaultWindows),validation:countWindows(items,'validation',defaultWindows)},
   source:d.field.pack.repo,revision:d.field.pack.revision,license:d.field.pack.license})
 }
 files['summary.json']=strToU8(JSON.stringify(summary,null,2))
@@ -35,6 +38,24 @@ All proposals in this archive are **unreviewed**. Review the evidence before usi
 ## Read an export
 
 Run \`python3 read_training.py ur5 --allow-draft\` in this extracted directory to validate and count the examples. Substitute so101 or d1v1 to read the other datasets. Without --allow-draft the reader refuses pending labels. Import the examples function from Python to iterate one sample at a time. Pass a single extracted station export directory as the first argument.
+
+## Inspect action windows
+
+The training folder also includes train.npz, validation.npz and windows.json. Each row anchors two observed states ending at the current sample and sixteen action targets beginning at it. Indices stop at retained episode boundaries. Read with NumPy and keep the padding masks.
+
+\`\`\`python
+from read_training import load_windows
+data = load_windows("ur5", "train", allow_draft=True)
+indices = slice(0, 8)
+states = data["state"][data["state_row"][indices]]
+actions = data["action"][data["action_row"][indices]]
+valid_states = ~data["state_is_pad"][indices]
+valid_actions = ~data["action_is_pad"][indices]
+\`\`\`
+
+Exclude padded actions from loss. The arrays come from unreviewed drafts. The examples are for checking your pipeline. Run \`python3 read_training.py ur5 --allow-draft --arrays\` to compare both partitions against the source CSVs and verify the boundaries. This optional check requires NumPy.
+
+Check training/coverage.json for exact instruction text found only in validation and the recovery counts on each side. Task IDs index text within one export. They are not a guarantee that a training example exists for every label.
 
 Each dataset has its own task vocabulary and numeric channels. Use training/tasks.jsonl with training/train.csv and training/validation.csv. Each training/annotations.jsonl record links a label to its original task, review status and evidence frames. The root CSVs retain the original task indices. The manifest includes source offsets, viewing file checksums, the dataset revision and group assignments. Source recordings with known links stay together. The SO-101 sources provide no session IDs.
 

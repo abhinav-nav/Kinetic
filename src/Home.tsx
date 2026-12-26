@@ -192,9 +192,10 @@ function Benchmarks(){
 }
 
 const paths=[
- ['Trajectory audit','Find missing frames, time gaps and sudden changes in robot actions. Load a CSV or JSONL file and export the flagged intervals.','trajectories'],
- ['Demonstration review','Sarvam turns an operator’s words into a task. Kinetic checks both objects against it, frame by frame, on a fixed tabletop.','capture'],
- ['Recorder alignment','Match a captured incident to its original robot episode. Inspect the timing error before using the frame numbers.','recorder']
+ ['Training exports','Review Sarvam’s proposed labels and open Prepare split. Export NumPy arrays with padding masks so action targets stop at each episode boundary.',example],
+ ['Trajectory audit','Find missing frames, time gaps and sudden changes in robot actions. Load a CSV or JSONL file and export the flagged intervals.','/?station=trajectories'],
+ ['Demonstration review','Sarvam turns an operator’s words into a task. Kinetic checks both objects against it, frame by frame, on a fixed tabletop.','/?station=capture'],
+ ['Recorder alignment','Match a captured incident to its original robot episode. Inspect the timing error before using the frame numbers.','/?station=recorder']
 ]
 export default function Home(){
  return <div id="overview" className="kh">
@@ -217,7 +218,7 @@ export default function Home(){
     <Sarvam/>
     <section className="section-block" id="station">
      <div className="section-id"><span>03</span> Inside the station</div>
-     {paths.map(([title,desc,path])=><a className="path" key={path} href={'/?station='+path}>
+     {paths.map(([title,desc,path])=><a className="path" key={path} href={path}>
         <h3>{title}</h3><p>{desc}</p><ArrowUpRight/></a>)}
     </section>
     <Benchmarks/>

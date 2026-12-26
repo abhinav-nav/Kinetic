@@ -3,7 +3,8 @@ import {reviewFile,type Dataset} from './desk.ts'
 import {boundaries,sourceURL} from './field.ts'
 
 import {canUse} from './semantic.ts'
-export type Options={pending:boolean,trim:boolean,semantic?:boolean}
+import {buildWindows,type WindowShape} from './actionWindows.ts'
+export type Options={pending:boolean,trim:boolean,semantic?:boolean,windows?:WindowShape}
 export function plan(data:Dataset,{pending,trim,semantic}:Options){
  const p=data.field!.pack
  // Assign entire recording groups before filtering, so reviewing or
@@ -30,7 +31,29 @@ export function plan(data:Dataset,{pending,trim,semantic}:Options){
   pending:items.filter(i=>i.rows&&i.decision==='pending').length,
   rows:items.reduce((n,x)=>n+x.rows,0),removed:items.reduce((n,x)=>n+x.removed,0)}
 }
-export function exportSplit(data:Dataset,options:Options){
+export function taskCoverage(data:Dataset,report:ReturnType<typeof plan>){
+ const labels=data.field?.annotations?.labels
+ if(!labels)throw Error('Missing training labels')
+ function part(split:'train'|'validation'){
+  const tasks=new Map<string,{episodes:number[],rows:number}>()
+  let recoveries=0
+  for(const [i,row] of report.items.entries()){
+   if(row.split!==split)continue
+   const {kind,instruction}=labels![i].proposed
+   if(kind==='recovery')recoveries++
+   const record=tasks.get(instruction)??{episodes:[],rows:0}
+   record.episodes.push(row.episode)
+   record.rows+=row.rows
+   tasks.set(instruction,record)
+  }
+  return {tasks,counts:{instructions:tasks.size,recoveries}}
+ }
+ const train=part('train'),validation=part('validation')
+ const validationOnly=[...validation.tasks].filter(([text])=>!train.tasks.has(text)).map(([instruction,rows])=>({instruction,...rows}))
+ return {version:'kinetic.coverage.v1',train:train.counts,validation:validation.counts,validationOnly}
+}
+export function exportSplit(data:Dataset,options:Options,reader?:string){
+ if(options.windows&&!options.semantic)throw Error('Action windows require a semantic export.')
  if(!data.field||data.report.synthetic)throw Error('A recorded field dataset is required.')
  const p=data.field.pack,report=plan(data,options)
  if(!report.rows)throw Error('No eligible rows in this selection.')
@@ -68,6 +91,9 @@ export function exportSplit(data:Dataset,options:Options){
    }
    cursor+=p.episodes[i].frames
   }
+  semanticFiles['training/coverage.json']=strToU8(JSON.stringify(taskCoverage(data,report),null,2))
+  if(options.windows)Object.assign(semanticFiles,buildWindows(p,report.items,options.windows,splits))
+  if(reader)semanticFiles['read_training.py']=strToU8(reader)
   const jsonLines=(rows:unknown[])=>strToU8(rows.map(x=>JSON.stringify(x)).join('\n')+'\n')
   semanticFiles['training/tasks.jsonl']=jsonLines(tasks.map((task,task_index)=>({task_index,task})))
   semanticFiles['training/annotations.jsonl']=jsonLines(evidence)

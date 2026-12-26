@@ -16,6 +16,30 @@ Choose **Review recoveries** to inspect the nine possible re-picks. One includes
 
 Turn on **Save review in this tab** to retain decisions and notes across reloads for an installed dataset. Reopening the same dataset checks the exact source and model run before restoring confirmations. Uncheck it to remove the tab copy for that dataset. Imported customer folders and raw logs never use this feature. Export the review JSON for a durable copy.
 
+## Train with masked action windows
+
+In **Prepare split** expand **Task coverage** before exporting. In the full UR5 draft, six recovery proposals land in train and two in validation. Episode 16 has the only validation instruction absent from training as an exact string. This is a vocabulary check. The same skill can appear under different wording. Keep recordings together when collecting more examples.
+
+Expand **NumPy** to choose the number of observed states and target actions. The default uses the current and prior state with sixteen actions beginning at the current frame. The training folder contains `train.npz`, `validation.npz`, `windows.json` and `coverage.json`. Uncheck the array option for a smaller CSV export. The array data budget is 64 MiB per dataset. Each recording stays in one partition where group metadata is available. Keep robots with different joint layouts separate.
+
+Extract a confirmed ZIP, install NumPy and run `python3 read_training.py . --arrays` there. The bundled reader checks the review, CSV, dimensions, masks, camera offsets and every gather index. From that directory, use the following to assemble a batch.
+
+```python
+from read_training import load_windows
+
+data = load_windows(".", "train")
+batch = slice(0, 32)
+observed = data["state"][data["state_row"][batch]]
+targets = data["action"][data["action_row"][batch]]
+state_mask = ~data["state_is_pad"][batch]
+loss_mask = ~data["action_is_pad"][batch]
+task_ids = data["task_index"][batch]
+```
+
+Indices are local to one partition and repeat the nearest retained sample at either end. Ignore padded states and compute loss only where `loss_mask` is true. Normalize over valid entries. Fit any normalization statistics on the training partition alone. Read channel names from `manifest.json`, instruction text from `training/tasks.jsonl` and per-episode camera files from the manifest. `camera_frame` already includes the original frame offset. Keep future actions, release outcomes and review evidence out of model observations.
+
+For the combined drafts, substitute `"ur5"`, `"so101"` or `"d1v1"` for `"."` and explicitly set `allow_draft=True` for offline inspection. Run `npm run test:training` from source with NumPy installed to reproduce the boundary comparison. Across six partitions the default settings give 56,947 complete windows and 2,304 with some padding. Padding only the outer edges of each flat partition would mix episodes in 2,208 windows. Checking every exported row showed zero crossings. The masks exclude 17,280 action positions and 144 state positions. These results measure data integrity and do not estimate policy performance.
+
 ## Reproduce in the source edition
 
 Use Node 22.13 or newer and run `npm ci` in the source directory. Install FFmpeg for crop extraction. The portable station includes the saved results, the offline reader and the field converter. Fresh inference requires the source edition.

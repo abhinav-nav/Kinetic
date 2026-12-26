@@ -198,3 +198,13 @@
 .dk .split-dialog>button:disabled{opacity:.4}
 .dk .dk-switch select{z-index:1}
 .dk .dk-origin,.dk .dk-more{line-height:1.55}
+.dk .split-windows{border:1px solid var(--edge);border-radius:8px;padding:10px 12px;font-size:13px;margin:4px 0 13px}
+.dk .split-windows summary{cursor:pointer;font-weight:540;color:#1f436c;white-space:normal}
+.dk .split-windows label{align-items:center;font-weight:440;font-size:13px;border:0;padding-top:12px}
+.dk .split-missing{border-top:1px solid var(--edge);padding:9px 0 4px;line-height:1.4}
+.dk .split-missing strong{color:#935010;font-weight:540}
+.dk .split-shape{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.dk .split-shape label{justify-content:space-between;flex-wrap:wrap;gap:5px}
+.dk .split-windows p{margin:12px 0 6px}
+.dk .split-windows code{font:11px/1.55 var(--code);color:#285377;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:415px){.dk .split-shape label{flex-direction:column;align-items:stretch}}

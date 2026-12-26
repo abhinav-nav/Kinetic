@@ -9,7 +9,8 @@ import {importLabels,validate} from '../src/sidecar.ts'
 import {canUse,type Label} from '../src/semantic.ts'
 import {context,guard,profile} from '../src/evidence.ts'
 import {decide,fromField,restoreReview,reviewFile,queue,reviewed} from '../src/desk.ts'
-import {plan,exportSplit} from '../src/training.ts'
+import {countWindows,defaultWindows} from '../src/actionWindows.ts'
+import {plan,exportSplit,taskCoverage} from '../src/training.ts'
 import {hash} from '../scripts/semantic/gateway.ts'
 import results from '../src/mined.json'
 import bench from '../src/mining-bench.json'
@@ -179,4 +180,27 @@ test('tab copies exclude private files and reject stale or altered decisions',as
  assert.equal(readTabReview(source,tab).tabSave,'unavailable')
  assert(saveTabReview(source,false,tab))
  assert.equal(store.size,0)
+})
+
+test('padding counts cover single-frame episodes, overlapping edges and invalid horizons',()=>{
+ const items=[1,2,1].map((rows,episode)=>({episode,rows,split:'train',first:0,cameras:[]}))
+ assert.deepEqual(countWindows(items,'train',{history:3,horizon:4}),{anchors:4,full:0,padded:4,crossings:4,maskedStates:7,maskedActions:11})
+ assert.deepEqual(countWindows(items,'validation',defaultWindows),{anchors:0,full:0,padded:0,crossings:0,maskedStates:0,maskedActions:0})
+ assert.equal(countWindows(items,'train',{history:1,horizon:1}).full,4)
+ for(const [history,horizon] of [[0,1],[9,1],[1,65],[1,0],[1.5,16],[1,NaN]])
+  assert.throws(()=>countWindows(items,'train',{history,horizon}),/action steps/)
+})
+test('recording holdout exposes a validation-only instruction and counts recoveries by partition',async()=>{
+ const {d,labels}=await recording()
+ const data=fromField(d)
+ const draft=plan(data,{...opt,pending:true})
+ const coverage=taskCoverage(data,draft)
+ assert.deepEqual(coverage.train,{instructions:12,recoveries:6})
+ assert.equal(coverage.validation.recoveries,2)
+ assert.deepEqual(coverage.validationOnly,[{instruction:labels[16].proposed.instruction,episodes:[16],rows:316}])
+ const confirmed=decide({...data,episode:16},'keep',true)
+ const csv=unzipSync(exportSplit(confirmed,opt))
+ assert('training/coverage.json' in csv&&!('training/windows.json' in csv)&&!('training/train.npz' in csv))
+ assert.deepEqual(JSON.parse(strFromU8(csv['training/coverage.json'])).validationOnly,coverage.validationOnly)
+ assert.throws(()=>exportSplit(confirmed,{...opt,semantic:false,windows:defaultWindows}),/semantic export/)
 })

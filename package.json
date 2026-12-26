@@ -32,6 +32,7 @@
     "export:labels": "tsx scripts/semantic/export.ts",
     "audit:field": "tsx scripts/audit-field.ts",
     "audit:video": "tsx scripts/video/audit.ts",
+    "test:training": "python3 -B tests/robotics/test_training.py -v",
     "test:robotics": "python3 -B tests/robotics/test_alignment.py",
     "bench:language": "tsx scripts/language.ts"
   },
