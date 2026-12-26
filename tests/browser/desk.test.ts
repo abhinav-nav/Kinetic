@@ -7,8 +7,7 @@ test('a guest can investigate the missing samples, undo, annotate, and export a 
  const {page,base,click}=await temporaryStation(t)
  const post:string[]=[]
  page.on('request',r=>{if(r.method()!=='GET')post.push(r.url())})
- await page.goto(base)
- await page.getByRole('link',{name:'Try product'}).click()
+ await page.goto(base+'/?station&practice=1')
  const current=page.getByLabel('Episode playhead')
  const keep=page.getByRole('button',{name:'Keep',exact:true})
  assert.equal(await current.getAttribute('aria-valuetext'),'Frame 23')
@@ -59,7 +58,7 @@ test('Log in is optional and the centered trial opens without owner setup',async
  await page.getByLabel('Member name').waitFor()
  await click('Continue without signing in')
  await page.locator('.dk').waitFor()
- assert.equal(await page.locator('.dk-episode').count(),4)
+ assert.equal(await page.locator('.dk-episode').count(),53)
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  await page.getByRole('button',{name:/Episode 00/}).click()
  await click('Keep')

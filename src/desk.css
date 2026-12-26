@@ -12,8 +12,8 @@
 .dk-tag{border:1px solid #dcdfe4;border-radius:6px;color:#565f6b;font-size:12px;padding:4px 8px}
 .dk-tools{flex-shrink:0;gap:9px}
 .dk-tools button,.dk-decide button,.dk-reopen{background:white;border:1px solid #d9dce1;min-height:38px;padding:0 15px;box-shadow:0 1px 2px #1010100a}
-.dk-tools button:last-child,.dk-decide button:last-child,.dk .dk-play,.dk-reopen{background:#131519;color:white;border-color:#131519}
-.dk .dk-tools button:last-child:hover:not(:disabled),.dk .dk-decide button:last-child:hover:not(:disabled),.dk .dk-play:hover:not(:disabled),.dk .dk-reopen:hover:not(:disabled){background:#343841}
+.dk-tools>button:last-of-type,.dk-decide button:last-child,.dk .dk-play,.dk-reopen{background:#131519;color:white;border-color:#131519}
+.dk .dk-tools>button:last-of-type:hover:not(:disabled),.dk .dk-decide button:last-child:hover:not(:disabled),.dk .dk-play:hover:not(:disabled),.dk .dk-reopen:hover:not(:disabled){background:#343841}
 .dk-layout{display:grid;grid-template-columns:minmax(0,1fr) var(--size);grid-template-rows:auto 1fr;gap:16px}
 .dk-review,.dk-episodes,.dk-checks{border-radius:12px;border:1px solid var(--edge);overflow:hidden;background:white;box-shadow:0 2px 4px #12182604}
 .dk-episodes{grid-area:1/2/2/3}
@@ -161,3 +161,40 @@
 .dk-choices{scrollbar-width:thin}
 .dk-channels .dk-grid{isolation:isolate}
 @media(max-width:670px){.dk-meter{justify-content:space-between}.dk-heading{margin-bottom:13px}.dk .dk-choices{max-height:none}.dk .dk-stage{min-height:clamp(265px,72vw,395px)}}
+.dk-film{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#16191d}
+.dk-origin{display:flex;justify-content:space-between;flex-wrap:wrap;gap:7px 14px;margin:0 0 14px;font-size:12px;line-height:1.5;color:#565f69;overflow-wrap:anywhere}
+.dk-origin strong{font-weight:500;color:#343b44}
+.dk-origin a{text-decoration:underline;text-underline-offset:3px}
+.dk-switch{position:relative;display:grid;place-items:center;border:1px solid var(--edge);border-radius:6px;width:26px;height:27px;flex-shrink:0}
+.dk-switch select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.dk-switch:focus-within{outline:2px solid #376cc0}
+.dk-heading,.dk-tools{flex-wrap:wrap}
+.dk-tools{max-width:100%}
+.dk-tools button{padding-inline:12px}
+.dk .dk-repeat{justify-content:space-between;color:#355f85;font-size:12px;padding:2px 0}
+.dk .dk-loading{z-index:1}
+.dk .dk-issue,.dk .dk-issue>span{white-space:normal}
+.dk .split-dialog{margin:auto;background:white;border:1px solid #d8dbdf;box-shadow:0 15px 80px #0e131926;border-radius:15px;width:min(490px,94vw);max-height:90svh;padding:23px;color:#1b2026;white-space:normal}
+.split-dialog::backdrop{background:#0b11175c}
+.split-dialog .dk-line{justify-content:space-between;margin-bottom:8px}
+.split-dialog .dk-line button{background:white;color:#222;border:none;padding:6px}
+.split-dialog h2{font-size:24px;letter-spacing:-.03em}
+.split-dialog :is(p,small){display:block;font-size:13px;line-height:1.45;color:#555f69;margin:6px 0 14px}
+.split-dialog label{display:flex;align-items:flex-start;gap:9px;border-top:1px solid var(--edge);padding-top:14px;font-size:14px;font-weight:510;cursor:pointer}
+.split-dialog label small{font-weight:400}
+.split-dialog input{accent-color:#151a21;width:16px;height:16px;margin:0;flex-shrink:0}
+.split-counts{display:flex;justify-content:space-between;background:#f4f5f6;padding:15px 14px;border-radius:9px;margin:4px 0 12px;font-size:12px;color:#57616b}
+.split-counts b{display:block;font-weight:540;font-size:22px;letter-spacing:-.04em;margin-bottom:5px;color:#141a20}
+.dk .split-dialog>button{width:100%}
+@media(max-width:1100px){.dk-heading{gap:12px}.dk-tools{gap:5px}.dk-tools button{padding-inline:8px;font-size:12px}}
+@media(max-width:500px){.dk .dk-tools button svg{display:none}.dk .dk-tools{flex-wrap:wrap;gap:5px}.dk .dk-tools button{padding-inline:8px}.dk .dk-traces select{max-width:120px}.dk .dk-tools .split-dialog button svg{display:block}}
+.dk-title{position:relative;width:fit-content;max-width:100%;gap:10px}
+.dk-title .dk-switch{position:static}
+.dk-title .dk-switch select{width:100%;max-width:none}
+.dk-title:hover .dk-switch{background:var(--light)}
+.dk-title .dk-switch:focus-within{outline-offset:2px}
+.dk .split-dialog>button{background:#171b21;color:white}
+.dk .split-dialog>button:hover:not(:disabled){background:#353c46}
+.dk .split-dialog>button:disabled{opacity:.4}
+.dk .dk-switch select{z-index:1}
+.dk .dk-origin,.dk .dk-more{line-height:1.55}

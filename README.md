@@ -1,18 +1,18 @@
 # Kinetic
 
-**Which demonstrations should a robot learn from?** A red block ends in the blue bin. The label looks correct. Two seconds earlier the operator moved the wrong block, put it back and tried again. A dataset that retains the whole demonstration also retains the mistake.
+**Which demonstrations should a robot learn from?** Kinetic lets robotics data teams inspect robot telemetry alongside recorded camera frames, keep related episodes together during train and validation splits, and decide whether to keep or trim a demonstration.
 
-Kinetic is a quality-control station for robotics data teams. It connects a spoken instruction to the objects that moved, the first moment the action went wrong and the corresponding robot recorder frames. Operators can collect a replacement while the setup is still in place. Reviewers can see the evidence behind each hold and freeze a verified list of accepted recordings.
+**[Explore Kinetic](http://127.0.0.1:4173/)**. The homepage plays three physical SO-101 transfers when the Method section is visible. Scrub, pause or jump to the frame where a stationary interval ends. Reduced motion starts paused.
 
-**[Explore Kinetic](http://127.0.0.1:4173/)**. The Method section automatically plays all three transfers, including their endings. It stops when you scrub or select a take. Reduced motion starts paused.
+**[Try product](http://127.0.0.1:4173/?station)** opens 53 UR5 episodes without an account. Step from frame 20 to 21, switch to Wrist, then select Prepare split. Select the dataset title to open 50 SO-101 episodes. Export a review JSON and import it again to resume. Only reviewed, kept episodes are included in exports by default. Read [dataset credits, measurement assumptions, offline import and export formats](docs/field.md).
 
-**[Try product](http://127.0.0.1:4173/?station)** opens a synthetic reach dataset without an account. Rotate the three-axis model, step across a gap from frame 19 to 23, or switch to Signals. Decide which episodes to keep and download the JSON review. Use **Log in** on the homepage for optional local team access.
+**Run the audits** with `npm run audit:field`. The full source includes 103 episodes with two camera views and a separate 50-episode log-only dataset. Dataset inputs from EvntCN, Z0217 and Luc Salommez are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kinetic extracts numeric CSVs and silent viewing copies, calculates findings and writes drafts to `.runtime/robotics`. The optional Sarvam speech workflow is separate.
 
 **Import your own data.** Drop a single camera clip or a robot action log onto Overview. Kinetic previews a video before recording and checks JSONL or CSV logs in memory.
 
-**[Audit a trajectory](http://127.0.0.1:4173/?station=trajectories&example=1)**. Locate three missing frames, inspect the controller commands and export the findings. Open **File format and limits** to download the synthetic JSONL example. See [supported fields, limits and checks](docs/trajectory-audit.md).
+**[Audit a synthetic trajectory](http://127.0.0.1:4173/?station=trajectories&example=1)**. Locate three missing frames, inspect the controller commands and export the findings. Open **File format and limits** to download the synthetic JSONL example. See [supported fields, limits and checks](docs/trajectory-audit.md).
 
-**Try a sample review** on the [running full station](http://127.0.0.1:4173/?sample) or the [portable reviewer](http://127.0.0.1:4174/?sample). Three transfers put red in blue. Which one would you keep? Inspect the motion beside the ending, claim a take, then approve or exclude it. The temporary review needs no login, credits or device access.
+**Try a simulated sample review** on the [running full station](http://127.0.0.1:4173/?sample) or the [portable reviewer](http://127.0.0.1:4174/?sample). Three transfers put red in blue. Which one would you keep? Inspect the motion beside the ending, claim a take, then approve or exclude it. The temporary review needs no login, credits or device access.
 
 In **Replay → Hidden detour**, select a saved Sarvam word to inspect its timing and choose **Compare ending** to examine the motion. **Exit and return** shows a different failure where both the initial placement and the ending look right. The speech example and synthetic scenes have independent clocks.
 

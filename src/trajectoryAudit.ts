@@ -6,11 +6,12 @@ type Vector=(number|null)[]
 export type TrajectorySample={frame:number,time:number,action:Vector,state:Vector|null,taskIndex?:number}
 export type TrajectoryIssue={
   episodeIndex:number,kind:'missing_frames'|'frame_order'|'time_order'|'timing_gap'|'invalid_vector'|
-    'width_change'|'stuck_action'|'action_jump'|'state_jump',
+    'width_change'|'rotation_step'|'rotation_wrap'|'idle_edge'|'stuck_action'|'action_jump'|'state_jump',
   severity:'inspect'|'hold',startFrame:number,endFrame:number,startSec:number,endSec:number,
   axis:number|null,source?:'action'|'state',message:string
 }
 export type TrajectoryEpisode={
+  actionByState?:(number|null)[],
   episodeIndex:number,frameCount:number,firstFrame:number,lastFrame:number,durationSec:number,
   fps:number|null,cadence:'provided'|'median'|'unknown',actionWidth:number,stateWidth:number|null,
   status:'clean'|'inspect'|'hold',issues:TrajectoryIssue[],samples:TrajectorySample[]
@@ -99,6 +100,16 @@ function modalWidth(samples:TrajectorySample[],key:'action'|'state'){
 const short=(x:number)=>Number(x.toPrecision(5)).toString()
 const near=(a:number,b:number)=>Math.abs(a-b)<=32*Number.EPSILON*Math.max(1,Math.abs(a),Math.abs(b))
 
+// Robust comparison of active changes. Quantized zeros carry no motion scale.
+export function motionThreshold(steps:number[],floor:number,range:number){
+ const active=steps.filter(x=>x>floor).sort((a,b)=>a-b)
+ const typical=active.length>=8?median(active):0
+ const mad=typical?median(active.map(delta=>Math.abs(delta-typical))):0
+ const upper=active.length>=20?active[Math.floor(.90*(active.length-1))]:0
+ const limit=Math.max(8*typical,typical+8*1.4826*mad,2*upper,.10*range,floor)
+ return {count:active.length,typical,limit}
+}
+
 function episode(episodeIndex:number,samples:TrajectorySample[],configured:number|undefined,all:TrajectoryIssue[]):TrajectoryEpisode {
   const issues:TrajectoryIssue[]=[]
   const add=(kind:TrajectoryIssue['kind'],severity:TrajectoryIssue['severity'],a:TrajectorySample,b:TrajectorySample,
@@ -154,6 +165,21 @@ function episode(episodeIndex:number,samples:TrajectorySample[],configured:numbe
       'Observed '+short(dt)+' s between rows, expected about '+short(period)+' s.')
     connected.push(good&&valid[i-1]&&df===1&&dt>0&&dt>=0.5*period&&dt<=1.6*period&&a.taskIndex===b.taskIndex)
   }
+  // Do not infer stillness from an unchanged command alone. Only count
+  // adjacent, valid, task-consistent rows with an exact match on BOTH vectors.
+  if(stateWidth&&samples.length>=6){
+    const same=(i:number)=>connected[i]&&(['action','state'] as const).every(key=>
+      samples[i][key]!.every((v,j)=>v===samples[i-1][key]![j]))
+    const last=samples.length-1
+    let left=0,right=last
+    while(left<last&&same(left+1))left++
+    while(right>left&&same(right))right--
+    for(const [i,j] of [[0,left],[right,last]]){
+      const a=samples[i],b=samples[j]
+      if((i===0?connected[j+1]:connected[i])&&j-i>=5&&b.time-a.time>=.5-1e-6)add('idle_edge','inspect',a,b,
+        'Action and state are identical for '+short(b.time-a.time)+' s at the '+(i===0?'start':'end')+'. Check whether this dwell matters.',null)
+    }
+  }
   // Use absolute adjacent changes in each channel's own units. Never combine
   // position, rotation and grip channels into an uncalibrated vector norm.
   for(const key of ['action','state'] as const){
@@ -173,9 +199,14 @@ function episode(episodeIndex:number,samples:TrajectorySample[],configured:numbe
         steps.push(change);indexes.push(i)
       }
       if(steps.length<8)continue
-      const typical=median(steps.slice())
-      const mad=median(steps.map(delta=>Math.abs(delta-typical)))
-      const limit=Math.max(8*typical,typical+8*1.4826*mad,32*Number.EPSILON*scale)
+      // Stationary/quantized joints can have a zero median and zero MAD.
+      // Compare motion to motion. For sparse channels only flag an isolated
+      // excursion, never treat a normal binary open/close command as a spike.
+      const floor=32*Number.EPSILON*scale
+      let low=Infinity,high=-Infinity
+      for(const row of samples){const v=row[key]?.[axis];if(v!=null){low=Math.min(low,v);high=Math.max(high,v)}}
+      const {count,limit,typical}=motionThreshold(steps,floor,high-low)
+      if(!count)continue
       for(let j=0;j<steps.length;j++){
         if(steps[j]<=limit)continue
         const start=indexes[j]-1
@@ -183,9 +214,10 @@ function episode(episodeIndex:number,samples:TrajectorySample[],configured:numbe
         while(j+1<steps.length&&indexes[j+1]===indexes[j]+1&&steps[j+1]>limit){
           peak=Math.max(peak,steps[++j])
         }
+        if(count<8&&(indexes[j]-start!==2||!near(samples[start][key]![axis]!,samples[indexes[j]][key]![axis]!)))continue
         add(key==='action'?'action_jump':'state_jump','inspect',samples[start],samples[indexes[j]],
           (key==='action'?'Action':'State')+' axis '+axis+' changed by '+short(peak)+
-          ' per step. Median change '+short(typical)+', review threshold '+short(limit)+'.',axis,key)
+          ' per step. Active median '+short(typical)+', review threshold '+short(limit)+'.',axis,key)
       }
     }
   }

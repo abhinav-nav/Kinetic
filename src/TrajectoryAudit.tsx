@@ -14,6 +14,9 @@ const seconds=(n:number)=>number(n)+' s'
 const title=(kind:string)=>kind[0].toUpperCase()+kind.slice(1).replaceAll('_',' ')
 const frames=(i:Issue)=>i.startFrame===i.endFrame?'Frame '+i.startFrame:'Frames '+i.startFrame+'–'+i.endFrame
 const guidance:Record<string,string>={
+ rotation_step:'Compare the tool orientation before and after this step against the intended trajectory.',
+ rotation_wrap:'Compare the orientation change on SO(3) against the scalar log before removing a frame.',
+ idle_edge:'Verify the dwell against the task before shortening an episode.',
  missing_frames:'Check the recorder for dropped rows. Recover the original samples before using this segment.',
  frame_order:'Check for duplicate IDs and merged logs. Verify the original recording order before sorting.',
  time_order:'Check for clock resets or merged sessions. Verify timestamp units and recording order.',
@@ -242,7 +245,7 @@ function Illustration(){
   <figcaption>Frame index<span>Missing samples</span></figcaption>
  </figure>
 }
-export default function TrajectoryAudit({initialFile}:{initialFile?:File}={}){
+export default function TrajectoryAudit({initialFile,linked}:{initialFile?:File,linked?:{report:Report,name:string}}={}){
  const [data,setData]=useState<Data>(),[error,fail]=useState(''),[busy,wait]=useState(false)
  const [fps,rate]=useState(''),[drag,hover]=useState(false)
  const revision=useRef(0),file=useRef<HTMLInputElement>(null)
@@ -267,8 +270,9 @@ export default function TrajectoryAudit({initialFile}:{initialFile?:File}={}){
  useEffect(()=>{
   if(initialFile)void load(initialFile,'')
   else if(exampleRoute())void load(null,'')
+  else if(linked)setData({report:linked.report,name:linked.name,example:false,revision:++revision.current})
   return ()=>{revision.current++}
- },[initialFile])
+ },[initialFile,linked])
  function reset(){clearExample();revision.current++;setData(undefined);fail('');wait(false);rate('')}
  return <section className={'kta'+(drag?' kta-drag':'')} aria-label="Trajectory quality checks"
   onDragOver={e=>{e.preventDefault();hover(true)}} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))hover(false)}}

@@ -1,0 +1,38 @@
+# Review physical robot data in Kinetic
+
+Open **Try product**. The dataset title switches between two pinned LeRobot datasets. Each has a fixed and a wrist camera. One row and one frame in each view share the same episode index and frame slot. The camera follows the media clock while playing. Pause and use the sample buttons to inspect individual frames. The viewer follows the timing supplied by the publisher. It cannot measure physical capture latency.
+
+## What to inspect
+
+1. **UR5 → Episode 00 → frames 20–21.** The measured TCP rotation vector changes by 6.279 rad in component space. Under the [UR rotation-vector convention](https://www.universal-robots.com/articles/ur/programming/axis-angle-representation/) the change in orientation is 0.40°. The same orientation has multiple representations. Check the encoding before dropping a motion. Only the pinned UR5 profile interprets channels 3–5 this way. It converts each rotation vector to a unit quaternion, calculates twice the arccosine of the absolute clamped dot product and flags component distances above π with angular change at most 5°. We found 42 measured and 57 target transitions, which may overlap in time. These are advisory. For the remaining rotation transitions, the UR5 check compares angular change against a robust per-episode threshold in degrees, using the active median, median absolute deviation and upper percentile. It replaces separate spike checks on the three rotation components. The traces retain original components. The gripper command is binary and the measured opening is continuous. Joint angles q1–q6 have no paired command.
+2. **Filter episodes → Paired → Episode 13 → Same run.** Episode 14 follows a human intervention omitted by the publisher. The 53 published episodes include 19 pairs and 15 full recordings. EvntCN supplies training data only. A hypothetical validation selection of every fifth episode would share six original recordings with training. Kinetic first assigns every fifth distinct recording to validation, then excludes individual episodes based on review. With everything pending included as draft, this gives 44 training and 9 validation episodes with zero shared source IDs. This check cannot establish independence across subjects, scenes or adjacent sessions.
+3. **SO-101 → Episode 27.** Inspect the opening dwell and the ending from frame 349 to 421. Both the six commands and six observed channels stay constant in each interval. Optional trimming keeps six samples of context plus the boundary pose. Across this dataset, 74 intervals in 48 episodes yield 1,964 candidate rows out of 19,178. Keep pauses needed by the task. The publisher describes these demonstrations as successful.
+4. **Repeated frames** cycles through consecutive identical decoded images in the source wrist stream. Of 703 such pairs, 695 have unchanged logged state. These are observations, with no automatic exclusion. Re-encoded viewing copies can have slightly different pixels.
+
+## Export and resume
+
+Keep, exclude, add notes or undo. Export review downloads local decisions. Import that JSON on the matching dataset to resume. Save before refreshing or replacing a dataset. Notes can contain sensitive information. The review and draft ZIP stay on your device unless you share them.
+
+**Prepare split** exports only kept episodes unless you explicitly include pending ones. Holds and exclusions always stay out. No trim runs by default. The ZIP contains numeric train and validation CSVs, review JSON and a manifest with the pinned source, camera files, SHA-256 of the viewing copies, frame offsets and half-open intervals. Original frame numbers and timestamps survive trimming. To locate a source image, add its camera offset to the CSV frame number. Video is referenced separately. Where no source groups are supplied, Kinetic partitions by episode without a guarantee against related recordings. Check that both sets contain enough reviewed examples before training. The files are working inputs for a data pipeline, separate from signed-in team approvals.
+
+These runs use local motion analysis and source metadata. There is no speech annotation or Sarvam inference on these recordings. No policy was trained or evaluated, no robot was controlled and these counts measure neither task accuracy nor robot safety.
+
+## Prepare a local LeRobot snapshot
+
+Use Python 3.12, PyArrow 20, NumPy, FFmpeg with libx264 and ffprobe. Use snapshots you have permission to process. From this folder's parent directory run
+
+```sh
+python3 scripts/robotics/field.py /path/to/snapshot /path/to/new-folder \
+  --repo OWNER/DATASET --revision FULL_40_CHARACTER_COMMIT_SHA \
+  --slug arm --name 'Arm recordings' --license CC-BY-4.0
+```
+
+Supply the actual license. Select **Open LeRobot folder** and choose the newly prepared directory, one manifest per folder. The browser verifies video digests. The converter expects standard LeRobot v2.1 episode MP4s or v3.0 indexed camera chunks, contiguous zero-based frame numbers, regular 1–120 Hz timing, one to six cameras and numeric action and state arrays. Current limits include 25,000 telemetry rows, 500 episodes, 64 channels per vector, 8 MiB CSV, 15 MiB manifest and 64 MiB per proxy. Use the raw log importer to inspect incomplete trajectories. In the full source package, run `npm run audit:field` to reproduce the bundled audit summaries and draft ZIPs.
+
+## Attribution and changes
+
+- [EvntCN, UR5 Pick-and-Place](https://huggingface.co/datasets/EvntCN/ur5-pickplace-2obj/tree/cf97f1fe4c89049a58195ff6ef3c95fbaf079f39) · LeRobot v2.1 · 20,613 rows at 30 Hz. Source and segment relationships come from the publisher’s segment tags.
+- [Z0217, SO101 Pick Cube Dataset](https://huggingface.co/datasets/Z0217/so101-pick-cube-dataset/tree/b9561855e37f51239ef81539744063e2039aacea) · LeRobot v3.0 · 19,178 rows at 30 Hz. See also Zhao et al., [Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware](https://arxiv.org/abs/2304.13705), 2023, and the [LeRobot team](https://github.com/huggingface/lerobot), 2024.
+- [Luc Salommez, SO-101 cube pick-and-place D1 v1](https://huggingface.co/datasets/lsalomme/so101-d1v1-cube-pick-place/tree/e1f5a9e312bcef6686021c386e0b5eab6c61f32c), 2026 · 21,601 rows across 50 episodes for an additional log-only check. The station includes no cameras from this source.
+
+All three datasets are licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Kinetic flattened selected Parquet columns into numeric CSV, split camera streams by episode, encoded silent H.264 viewing copies at up to 640 pixels wide, and generated independent annotations and suggested partitions. Preserve credit, source links, license and change notices when sharing. No publisher endorsement is implied.

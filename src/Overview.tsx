@@ -2,13 +2,17 @@ import React,{lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react'
 import {ArrowUpRight,ArrowUpFromLine,Box,ChartNoAxesCombined,Check,ChevronLeft,ChevronRight,ChevronsUpDown,CircleAlert,Download,FileUp,Flag,Info,MessageSquare,Pause,Play,RotateCcw,SkipBack,SkipForward,X} from 'lucide-react'
 import {trajectoryLimits,type TrajectoryEpisode as Episode} from './trajectoryAudit.ts'
 import {dataset,decide,issueRow,names,reviewFile,scale,series,type Dataset,type Decision} from './desk.ts'
+import {collections,sourceURL,loadField,importFolder,type Key,type Field,type Clip,type FieldResult} from './field.ts'
+import {fromField,command,restoreReview} from './desk.ts'
+import {Recording} from './Recording.tsx'
+import {Training} from './Training.tsx'
 import {download} from './archive.ts'
 import './desk.css'
 
 const Arm=lazy(()=>import('./Arm.tsx').catch(()=>({default:({fallback}:{fallback:React.ReactNode})=><>{fallback}</>})))
 const id=(n:number)=>String(n).padStart(2,'0')
 const fmt=(v:number|null|undefined)=>v==null?'—':Math.abs(v)>99999?v.toExponential(2):v.toFixed(3)
-const fileTypes='.jsonl,.ndjson,.csv,.mov,.webm,.m4v,.mp4,video/*'
+const fileTypes='.json,.jsonl,.ndjson,.csv,.mov,.webm,.m4v,.mp4,video/*'
 type Props={cache:React.MutableRefObject<Dataset|undefined>,go:(file:File|undefined,kind:'Capture'|'Trajectories')=>void}
 
 function Spark({ep}:{ep:Episode}){
@@ -45,21 +49,30 @@ function Channels({ep,row,axis,seek,select}:PlotProps&{select:(n:number)=>void})
   <div><b>Channel</b><span>Action</span><span>State</span><span>Signal</span></div>
   {Array.from({length:total},(_,i)=><div key={i} className={axis===i?'active-channel':''}>
    <button onClick={()=>select(i)} aria-pressed={i===axis}>Axis {i}</button>
-   <span>{fmt(r.action[i])}</span><span>{fmt(r.state?.[i])}</span>
+   <span>{fmt(command(ep,row,i))}</span><span>{fmt(r.state?.[i])}</span>
    {i<5||i===axis?<Plot {...{ep,row,seek,axis:i}}/>:<button onClick={()=>select(i)}>Show trace</button>}
   </div>)}
  </div>
 }
 
-function EpisodePlayer({ep,example,reportDecision,reviewed,note,annotate,undo,canUndo}:{
- ep:Episode,example:boolean,reportDecision:(d:Decision|undefined)=>void,reviewed?:Decision,note:string,
+function EpisodePlayer({ep,example,field,clip,sibling,onSibling,reportDecision,reviewed,note,annotate,undo,canUndo}:{
+ ep:Episode,example:boolean,field?:Field,clip?:Clip,sibling?:Clip,onSibling:()=>void,reportDecision:(d:Decision|undefined)=>void,reviewed?:Decision,note:string,
  annotate:(text:string)=>void,undo:()=>void,canUndo:boolean
 }){
  const [issueIndex,inspect]=useState(0),issue=ep.issues[issueIndex]
  const [row,setRow]=useState(()=>issueRow(ep,issue)),[playing,play]=useState(false)
- const [axis,select]=useState(issue?.axis??0)
+ function displayAxis(v:typeof issue){return v?.source==='action'&&ep.actionByState&&v.axis!=null?Math.max(0,ep.actionByState.indexOf(v.axis)):v?.axis??0}
+ const [axis,select]=useState(displayAxis(issue))
+ const [camera,watch]=useState(0)
+ const cam=clip?.cameras[camera]
+ const repeats=useMemo(()=>clip?.cameras.flatMap((c,k)=>c.repeats.map(n=>({n,k}))).sort((a,b)=>a.n-b.n)??[],[clip])
+ function chooseCamera(k:number){play(false);watch(k);show('camera')}
+ function nextRepeat(){
+  const next=repeats.find(x=>x.n>row)??repeats[0]
+  chooseCamera(next.k);seek(next.n)
+ }
  const [source,setSource]=useState<'action'|'state'>('action')
- const [mode,show]=useState<'arm'|'signals'>(example?'arm':'signals')
+ const [mode,show]=useState<'arm'|'signals'|'camera'>(field?'camera':example?'arm':'signals')
  const [notes,write]=useState(!!note),[info,describe]=useState(false)
  const [speed,rate]=useState(1)
  const samples=ep.samples,r=samples[row],last=samples.length-1
@@ -73,16 +86,16 @@ function EpisodePlayer({ep,example,reportDecision,reviewed,note,annotate,undo,ca
  function focus(i:number){
   const v=ep.issues[i]
   inspect(i);seek(issueRow(ep,v))
-  if(v.axis!=null)select(v.axis)
+  if(v.axis!=null)select(displayAxis(v))
   if(v.source)setSource(v.source)
  }
  useEffect(()=>{
-  if(!playing)return
+  if(!playing||mode==='camera')return
   if(row===last){play(false);return}
   const dt=samples[row+1].time-r.time
   const handle=setTimeout(()=>setRow(row+1),Math.min(1500,Math.max(16,dt>0?dt*1000/speed:100)))
   return ()=>clearTimeout(handle)
- },[row,speed,playing,last,samples,r.time])
+ },[row,speed,playing,last,samples,r.time,mode])
  useEffect(()=>{
   function key(e:KeyboardEvent){
    if(e.metaKey||e.altKey||e.ctrlKey||e.defaultPrevented||(e.target instanceof Element&&e.target.closest('input,textarea,select,button,a,summary,canvas,[contenteditable]')))return
@@ -101,19 +114,19 @@ function EpisodePlayer({ep,example,reportDecision,reviewed,note,annotate,undo,ca
    <div className="dk-stage">
     <div className="dk-camera">
      <div className="dk-view">
-      <button aria-pressed={mode==='arm'} disabled={!compatible} title={compatible?'Fixed reach model. Three joint offsets in radians':'Needs at least three channels'} onClick={()=>{if(!example)describe(true);show('arm')}}><Box/>3D view</button>
-      <button aria-pressed={mode==='signals'} onClick={()=>{show('signals');describe(false)}}><ChartNoAxesCombined/>Signals</button>
+      {field?field.pack.cameras.map((name,i)=><button key={i} aria-pressed={mode==='camera'&&camera===i} onClick={()=>chooseCamera(i)}>{name==='handeye'?'Wrist':name[0].toUpperCase()+name.slice(1)}</button>):<button aria-pressed={mode==='arm'} disabled={!compatible} title={compatible?'Fixed reach model. Three joint offsets in radians':'Needs at least three channels'} onClick={()=>{if(!example)describe(true);show('arm')}}><Box/>3D view</button>}
+      <button aria-pressed={mode==='signals'} onClick={()=>{play(false);show('signals');describe(false)}}><ChartNoAxesCombined/>Signals</button>
      </div>
-     <div className="dk-select">
+     {!field&&<div className="dk-select">
       <select aria-label="Pose source" value={source} onChange={e=>{
        const s=e.target.value==='action'?'action':'state'
        if((s==='action'?ep.actionWidth:ep.stateWidth??0)<3)show('signals')
        setSource(s)
       }}><option value="action">Action</option><option value="state" disabled={!ep.stateWidth}>State</option></select>
       <button title="Model details" aria-label="Model details" aria-expanded={info} onClick={()=>describe(!info)}><Info/></button>
-     </div>
+     </div>}
     </div>
-    {mode==='signals'?channels:<Suspense fallback={<div className="dk-loading">Preparing 3D view…</div>}>
+    {mode==='camera'&&field&&cam?<Recording key={cam.file} file={cam.file} {...{field,row,last,playing,speed,setRow,play}}/>:mode==='signals'?channels:<Suspense fallback={<div className="dk-loading">Preparing 3D view…</div>}>
       <Arm episode={ep} index={row} source={source} fallback={channels}/>
     </Suspense>}
     {mode==='arm'&&<div className="dk-stamp"><i/> Simulated path</div>}
@@ -136,8 +149,8 @@ function EpisodePlayer({ep,example,reportDecision,reviewed,note,annotate,undo,ca
    </div>
    <div className="dk-traces">
     <div className="dk-line">
-     <select aria-label="Axis" value={axis} onChange={e=>select(+e.target.value)}>{Array.from({length:maxAxis},(_,i)=><option key={i} value={i}>Axis {i}</option>)}</select>
-     <span><i/>Action <b>{fmt(r.action[axis])}</b></span>
+     <select aria-label="Axis" value={axis} onChange={e=>select(+e.target.value)}>{Array.from({length:maxAxis},(_,i)=><option key={i} value={i}>{field?.pack.states[i]?.replace('.pos','').replace('robot_','')??'Axis '+i}</option>)}</select>
+     <span><i/>Action <b>{fmt(command(ep,row,axis))}</b></span>
      {ep.stateWidth!==null&&<span><i/>State <b>{fmt(r.state?.[axis])}</b></span>}
     </div>
     <div className="dk-timeline">
@@ -151,7 +164,7 @@ function EpisodePlayer({ep,example,reportDecision,reviewed,note,annotate,undo,ca
   </div>
   <div className="dk-checks">
    <div className="dk-line dk-inspector">
-    <h3>{issue?'Findings':'Review'} {issue&&<span>{issueIndex+1} / {ep.issues.length}</span>}</h3>
+    <h3>{issue?field&&ep.status!=='hold'?'Advisories':'Findings':'Review'} {issue&&<span>{issueIndex+1} / {ep.issues.length}</span>}</h3>
     {ep.issues.length>1&&<div className="dk-row">
      <button aria-label="Previous finding" onClick={()=>focus((issueIndex+ep.issues.length-1)%ep.issues.length)}><ChevronLeft/></button>
      <button aria-label="Next finding" onClick={()=>focus((issueIndex+1)%ep.issues.length)}><ChevronRight/></button>
@@ -161,6 +174,8 @@ function EpisodePlayer({ep,example,reportDecision,reviewed,note,annotate,undo,ca
     <span><CircleAlert/>{names[issue.kind]}</span><small>F{issue.startFrame}{issue.endFrame!==issue.startFrame?'–'+issue.endFrame:''}</small>
     <span>{issue.message}</span>
    </button>:<p className="dk-clean"><Check/>No data issues detected. Verify the motion before keeping it.</p>}
+   {!!repeats.length&&<button className="dk-repeat" onClick={nextRepeat} title="Adjacent images have identical decoded pixels in the source. Step back to compare the log.">{repeats.some(x=>x.n===row&&x.k===camera)?'Repeat at F'+row+' · Next pair':repeats.length+' repeated frames · Inspect'}<ChevronRight/></button>}
+   {sibling&&<button className="dk-repeat" onClick={onSibling}>Same run · Episode {id(sibling.id)}<ChevronRight/></button>}
    <div className="dk-note">
     <button onClick={()=>write(!notes)} aria-expanded={notes}><MessageSquare/>{notes?'Hide note':note?'View note':'Add note'}</button>
     {canUndo&&<button onClick={undo}><RotateCcw/>Undo</button>}
@@ -175,8 +190,33 @@ function EpisodePlayer({ep,example,reportDecision,reviewed,note,annotate,undo,ca
  </>
 }
 
-export function Overview({cache,go}:Props){
- const [data,set]=useState(()=>cache.current??dataset())
+export function Overview(props:Props){
+ const [initial,setInitial]=useState(()=>props.cache.current)
+ const [error,fail]=useState(''),[attempt,retry]=useState(0)
+ useEffect(()=>{
+  if(initial)return
+  const params=new URLSearchParams(location.search)
+  if(params.get('practice')==='1'){setInitial(dataset());return}
+  let active=true
+  loadField(params.get('set')==='so101'?'so101':'ur5').then(d=>{
+   if(active)setInitial(fromField(d,Number(params.get('episode'))))
+  }).catch(()=>{if(active)fail('Could not load the robot recordings.')})
+  return ()=>{active=false}
+ },[attempt,initial])
+ return initial?<Desk {...props} initial={initial}/>:error?<div role="alert">{error} <button onClick={()=>{fail('');retry(attempt+1)}}>Retry</button></div>:<p role="status">Checking robot trajectories…</p>
+}
+
+function Desk({cache,go,initial}:Props&{initial:Dataset}){
+ const [data,set]=useState(initial)
+ const folder=useRef<HTMLInputElement>(null)
+ const field=data.field,pack=field?.pack,clip=pack?.episodes[data.episode]
+ const sibling=clip?.source?pack?.episodes.find(c=>c.source===clip.source&&c.id!==clip.id):undefined
+ useEffect(()=>{
+  cache.current=data
+  if(new URLSearchParams(location.search).get('station')!=='')return
+  if(field?.key)history.replaceState(null,'','/?station&set='+field.key+'&episode='+clip!.id)
+  else if(!data.report.synthetic)history.replaceState(null,'','/?station')
+ },[cache,data,field,clip])
  const [replace,ask]=useState<Dataset>()
  const [revision,bump]=useState(0)
  const [undo,remember]=useState<{index:number,prior?:Decision}>()
@@ -214,6 +254,16 @@ export function Overview({cache,go}:Props){
   if(b.right>a.right)panel.scrollLeft+=b.right-a.right
  },[episode,filter])
  useEffect(()=>()=>{token.current++},[])
+ async function load(job:Promise<FieldResult>){
+  const ticket=++token.current
+  loading(true);fail('')
+  try{
+   const d=await job
+   if(ticket===token.current)open(fromField(d))
+  }catch(e){
+   if(ticket===token.current)fail(e instanceof Error?e.message:'Could not load dataset.')
+  }finally{if(ticket===token.current)loading(false)}
+ }
  async function inspect(files:FileList|null){
   if(!files?.length||busy||replace)return
   fail('');say('')
@@ -221,6 +271,17 @@ export function Overview({cache,go}:Props){
   const file=files[0]
   if(!file.size){fail('That file is empty. Choose a recording or a robot action log.');return}
   if(file.type.startsWith('video/')||/\.(webm|mp4|mov|m4v)$/i.test(file.name)){go(file,'Capture');return}
+  if(/\.json$/i.test(file.name)){
+   if(file.size>trajectoryLimits.maxBytes){fail('Review exceeds 8 MiB.');return}
+   const ticket=++token.current
+   loading(true)
+   try{
+    const body=await file.text()
+    if(ticket===token.current)open(restoreReview(data,body))
+   }catch{if(ticket===token.current)fail('Open the matching dataset first, then import its exported review JSON.')}
+   finally{if(ticket===token.current)loading(false)}
+   return
+  }
   if(!/\.(jsonl|ndjson|csv)$/i.test(file.name)){fail('Choose a JSONL or CSV log, or a video in MP4, MOV or WebM format.');return}
   if(file.size>trajectoryLimits.maxBytes){fail('File exceeds 8 MiB. Split it between episodes.');return}
   const ticket=++token.current
@@ -231,7 +292,7 @@ export function Overview({cache,go}:Props){
   }catch(e){if(ticket===token.current)fail((e instanceof TypeError?'Choose a UTF-8 log.':e instanceof Error?e.message:'Could not read this file.')+' The current dataset is unchanged.')}
   finally{if(ticket===token.current)loading(false)}
  }
- const visible=report.episodes.map((v,n)=>({v,n})).filter(({v})=>filter==='all'||(filter==='pending'?!checks[v.episodeIndex]?.decision:v.status===filter))
+ const visible=report.episodes.map((v,n)=>({v,n})).filter(({v,n})=>filter==='all'||(filter==='paired'?['pre','post'].includes(pack?.episodes[n].part??''):filter==='wrap'?v.issues.some(x=>x.kind==='rotation_wrap'):filter==='idle'?v.issues.some(x=>x.kind==='idle_edge'):filter==='pending'?!checks[v.episodeIndex]?.decision:v.status===filter))
  function advanced(){
   if(data.file)go(data.file,'Trajectories')
   else go(undefined,'Trajectories')
@@ -240,13 +301,27 @@ export function Overview({cache,go}:Props){
   onDrop={e=>{e.preventDefault();hover(false);void inspect(e.dataTransfer.files)}}>
   <div className="dk-heading">
    <div className="dk-name">
-    <div className="dk-bread">Datasets <ChevronRight/> {data.file?'Local import':'Example dataset'}</div>
-    <div className="dk-line"><h1 title={data.name}>{data.name}</h1>{report.synthetic&&<span className="dk-tag">Synthetic</span>}</div>
+    <div className="dk-bread">{pack&&!field?.files?'Hugging Face':'Datasets'} <ChevronRight/> {pack?'LeRobot '+pack.format+' · '+pack.frames.toLocaleString('en-US')+' rows':data.file?'Local import':'Example dataset'}</div>
+    <div className="dk-line dk-title">
+     <h1 title={data.name}>{data.name}</h1>
+     <label className="dk-switch" title="Switch dataset"><ChevronsUpDown/><select aria-label="Dataset" disabled={busy||!!replace} value={field?.key??'other'}
+       onChange={e=>void load(loadField(e.target.value as Key))}>
+       {!field?.key&&<option disabled value="other">{data.name}</option>}
+       {Object.entries(collections).map(([k,c])=><option value={k} key={k}>{c.name}</option>)}
+     </select></label>
+     {report.synthetic&&<span className="dk-tag">Synthetic</span>}
+    </div>
    </div>
    <div className="dk-tools">
+    <input type="file" hidden ref={folder} aria-label="LeRobot directory" {...{webkitdirectory:''}} multiple onChange={e=>{
+     const files=Array.from(e.target.files??[])
+     if(files.length)void load(importFolder(files))
+     e.target.value=''
+    }}/>
     <input type="file" hidden ref={input} aria-label="Station input" accept={fileTypes} onChange={e=>{void inspect(e.target.files);e.target.value=''}}/>
     <button disabled={busy||!!replace} onClick={()=>input.current?.click()}><ArrowUpFromLine/>{busy?'Opening…':'Import'}</button>
     <button onClick={()=>{download('kinetic-'+(report.synthetic?'synthetic-':'')+'decisions.json',JSON.stringify(reviewFile(data),null,2));say('JSON export requested')}}><Download/>Export review</button>
+    {field&&<Training key={revision} data={data}/>}
    </div>
   </div>
   {error&&<div className="dk-warn" role="alert">{error}<button aria-label="Dismiss" onClick={()=>fail('')}><X/></button></div>}
@@ -258,7 +333,7 @@ export function Overview({cache,go}:Props){
    <div className="dk-episodes">
     <div className="dk-line dk-ep-head"><h3>Episodes <span>{report.episodeCount}</span></h3>
      <label><select aria-label="Filter episodes" value={filter} onChange={e=>choose(e.target.value)}>
-      <option value="all">All</option><option value="pending">Pending</option><option value="hold">Hold</option><option value="inspect">Inspect</option><option value="clean">Clean</option>
+      <option value="all">All</option>{field?.key==='ur5'&&<><option value="paired">Paired</option><option value="wrap">Wraps</option></>}{field?.key==='so101'&&<option value="idle">Dwell</option>}<option value="pending">Pending</option><option value="hold">Hold</option><option value="inspect">Inspect</option><option value="clean">Clean</option>
      </select><ChevronsUpDown/></label>
     </div>
     <div className="dk-choices" ref={list}>
@@ -266,23 +341,26 @@ export function Overview({cache,go}:Props){
       const reviewed=checks[v.episodeIndex]?.decision
       return <button key={v.episodeIndex} className="dk-episode" aria-pressed={n===episode} onClick={()=>change(n)}>
        <span>Episode {id(v.episodeIndex)}</span><Spark ep={v}/>
-       <span data-kind={reviewed??v.status}>{reviewed?reviewed==='keep'?'Kept':'Excluded':v.status==='clean'?'Clean':v.status==='hold'?'Hold':'Inspect'}</span>
+       <span data-kind={reviewed??v.status}>{reviewed?reviewed==='keep'?'Kept':'Excluded':v.status==='clean'?'Clean':v.status==='hold'?'Hold':field?v.issues.length+' '+(v.issues.length===1?'flag':'flags'):'Inspect'}</span>
       </button>
      })}
      {!visible.length&&<button className="dk-no-match" onClick={()=>choose('all')}>No matches · Show all episodes</button>}
     </div>
     <div className="dk-meter"><progress aria-label="Reviewed episodes" value={done} max={report.episodeCount}/>{done===report.episodeCount?'Review complete':done+' / '+report.episodeCount+' reviewed'}</div>
    </div>
-   <EpisodePlayer key={revision+':'+idx} ep={ep} example={!data.file} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
+   <EpisodePlayer key={revision+':'+idx} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>change(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
     note={review?.note??''} annotate={note=>update({...data,checks:{...checks,[idx]:{...review,note}}})}/>
   </div>
   <div className="dk-bottom">
    <div><b>Episode {id(idx)}</b> · {ep.frameCount} samples · {ep.fps?Number(ep.fps.toPrecision(4))+' Hz':'Unknown cadence'}</div>
+   {clip?.part&&<span>{clip.part.replaceAll('_',' ')} · {clip.source}</span>}
    <span role="status">{status}</span>
    <button onClick={advanced}>Detailed audit <ArrowUpRight/></button>
   </div>
-  <div className="dk-more"><FileUp/>Drop CSV, JSONL or video anywhere here. Reviews stay in memory until you replace the data or reload.
-    {data.file&&<button onClick={()=>open(dataset())}>Return to example</button>}
+  {pack&&<div className="dk-origin"><strong>{clip?.task}</strong> <span>Adapted from <a href={sourceURL(pack)} target="_blank" rel="noreferrer">{pack.repo} ↗</a> · {pack.license==='CC-BY-4.0'?<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>:pack.license} · CSV &amp; resized video</span></div>}
+  <div className="dk-more"><FileUp/>{pack?'Import a review JSON to resume. Export before replacing data or reloading.':'Drop CSV, JSONL or video. Export before replacing data or reloading.'}
+    <button disabled={busy||!!replace} title="Choose a folder prepared with scripts/robotics/field.py" onClick={()=>folder.current?.click()}>Open LeRobot folder</button>
+    {data.file&&<button onClick={()=>void load(loadField('ur5'))}>Return to UR5</button>}
   </div>
   {drag&&<div className="dk-drop"><FileUp/>Drop one robot log or video</div>}
  </div>

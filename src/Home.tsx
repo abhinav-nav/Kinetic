@@ -2,95 +2,81 @@ import {useEffect,useRef,useState} from 'react'
 import {ArrowUpRight,ArrowRight,Menu,X,Play,Pause} from 'lucide-react'
 import {Brand} from './Brand.tsx'
 import {Orbit} from './Orbit.tsx'
-import {draw,simulate,offscreen} from './scene.ts'
-import {evaluate,finalFrame} from './engine.ts'
-import {continuity} from './continuity.ts'
-import {time} from './domain.ts'
+import {loadField,boundaries,type FieldResult} from './field.ts'
 import './home.css'
 
-const cases=[
- {scene:'detour',at:3000,label:'Wrong block'},
- {scene:'return',at:5100,label:'Late exit'},
- {scene:'clean',at:4000,label:'Clean transfer'}
-] as const
-const task={object:'red',bin:'blue'} as const
-function measure(i:number){
- const example=cases[i]
- const samples=simulate(offscreen(),example.scene,task)
- const result=evaluate(samples,task,true)
- const issue=continuity(samples,task,result)
- const pass=finalFrame(samples.at(-1)!,task)
- const held=result.status!=='ready'||!!issue
- return {i,samples,pass,held,reason:issue?.reason??result.reason,onset:issue?.at??result.onset}
-}
-
+const cases=[32,27,34]
 function Demonstration(){
- const ref=useRef<HTMLCanvasElement>(null)
+ const ref=useRef<HTMLVideoElement>(null)
  const [current,pick]=useState(0)
  const [running,run]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches)
- const [at,seek]=useState<number>(running?0:cases[0].at)
- const [visible,see]=useState(false)
- const cache=useRef(new Map<number,ReturnType<typeof measure>>())
- const [result,report]=useState<ReturnType<typeof measure>>()
- const deadline=useRef(0)
- const example=cases[current]
- function go(t:number){run(false);seek(t)}
+ const [at,seek]=useState(0),[visible,see]=useState(false),[end,ended]=useState(false)
+ const [data,set]=useState<FieldResult>(),[error,fail]=useState('')
+ const n=cases[current],ep=data?.report.episodes[n]
+ const edge=ep?.issues.filter(x=>x.kind==='idle_edge').at(-1)
+ const last=(ep?.frameCount??1)-1
+ const fps=data?.field.pack.fps??30
+ const time=(i:number)=>(i/fps).toFixed(2)+'s'
+ const point=edge?(edge.startFrame===0?edge.endFrame:edge.startFrame):last
+ const cut=ep&&boundaries(ep)
+ const src='/assets/field-so101-'+n+'-0.mp4'
+ function go(t:number){run(false);ended(false);seek(t);ref.current!.currentTime=(t+.1)/fps}
+ function choose(i:number){pick(i);seek(0);ended(false);if(i===current)ref.current!.currentTime=0}
  useEffect(()=>{
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
-  let inView=false
+  let inView=false,requested=false,active=true
   const update=()=>see(inView&&!document.hidden)
-  const observer=new IntersectionObserver(([e])=>{inView=e.intersectionRatio>=.34;update()},{threshold:[0,.34]})
+  const observer=new IntersectionObserver(([e])=>{
+   inView=e.intersectionRatio>=.34;update()
+   if(inView&&!requested){
+    requested=true
+    loadField('so101').then(d=>{if(active)set(d)}).catch(()=>{if(active)fail('Recording index unavailable. Reload to retry.')})
+   }
+  },{threshold:[0,.34]})
   observer.observe(ref.current!)
   const pause=()=>{if(reduce.matches)run(false)}
   reduce.addEventListener('change',pause)
   document.addEventListener('visibilitychange',update)
-  return ()=>{observer.disconnect();document.removeEventListener('visibilitychange',update);reduce.removeEventListener('change',pause)}
+  return ()=>{active=false;observer.disconnect();document.removeEventListener('visibilitychange',update);reduce.removeEventListener('change',pause)}
  },[])
  useEffect(()=>{
-  const ctx=ref.current?.getContext('2d')
-  if(ctx)draw(ctx,example.scene,at,task)
- },[at,example])
- useEffect(()=>{
-  if(!visible&&running)return
-  if(!cache.current.has(current))cache.current.set(current,measure(current))
-  report(cache.current.get(current))
- },[current,visible,running])
- useEffect(()=>{
-  if(!visible||!running||result?.i!==current){deadline.current=0;return}
-  // Keep the 10 Hz clock independent of render time. Display every sample
-  // and hold the decisive moment and the final frame for comparison.
-  const now=performance.now()
-  const dwell=at===6000?1450:at===example.at?1000:100
-  deadline.current=dwell>100?now+dwell:Math.max(now+24,deadline.current?deadline.current+dwell:now+dwell)
-  const advance=()=>{if(at===6000){pick((current+1)%cases.length);seek(0)}else seek(at+100)}
-  const handle=window.setTimeout(advance,deadline.current-now)
-  return ()=>clearTimeout(handle)
- },[running,visible,at,example,result,current])
- const ready=result?.i===current?result:null
+  const v=ref.current!
+  if(!visible||!running||!ep){v.pause();return}
+  if(end){
+   const timer=setTimeout(()=>{pick((current+1)%cases.length);seek(0);ended(false)},1350)
+   return ()=>clearTimeout(timer)
+  }
+  let active=true,handle=0
+  const tick=()=>{if(active){seek(Math.min(last,Math.floor(v.currentTime*fps)));handle=requestAnimationFrame(tick)}}
+  v.play().then(tick).catch(()=>{if(active)run(false)})
+  return ()=>{active=false;cancelAnimationFrame(handle);v.pause()}
+ },[ep,visible,running,current,end,fps,last])
  return <div className="study">
    <figure>
     <div className="study-screen">
-     <canvas ref={ref} width="960" height="540" role="img" aria-label={example.label+' simulation at '+time(at)}/>
-     <span>Take 0{current+1} {at===6000?' · Final frame':at===example.at?' · '+example.label:''}</span>
+     <video ref={ref} src={src} muted playsInline preload="metadata" aria-label={'SO-101 episode '+n}
+       onEnded={()=>{ended(true);seek(last)}} onError={()=>{fail('Camera unavailable. Open the trace to inspect the robot log.');run(false)}}/>
+     <span>SO-101 &nbsp; / &nbsp; Episode {n} {ep&&at===last?' · Final frame':edge&&at>=edge.startFrame&&at<=edge.endFrame?' · Stationary':''}</span>
     </div>
     <figcaption>
-     <button className="study-play" onClick={()=>run(!running)} aria-label={running?'Pause transfers':'Play transfers'}>{running?<Pause/>:<Play/>}</button>
-     <span>{time(at)}</span><input aria-label="Example time" type="range" min={0} max={6000} step={100} value={at}
-      aria-valuetext={time(at)} onPointerDown={()=>run(false)} onChange={e=>go(+e.target.value)}/><span>6.00s</span>
+     <button className="study-play" onClick={()=>{if(!running&&at===last)choose(current);run(!running)}} aria-label={running?'Pause transfers':'Play transfers'}>{running?<Pause/>:<Play/>}</button>
+     <span>{time(at)}</span><input aria-label="Example time" type="range" min={0} max={last} value={at} disabled={!ep}
+      aria-valuetext={time(at)} onPointerDown={()=>run(false)} onChange={e=>go(+e.target.value)}/><span>{time(last)}</span>
     </figcaption>
-    <div className="study-jump"><button onClick={()=>go(example.at)} aria-pressed={at===example.at}>{ready?.held?'See incident':'See placement'}</button>
-    <button onClick={()=>go(6000)} aria-pressed={at===6000}>See final frame</button></div>
+    <div className="study-jump"><button disabled={!ep} onClick={()=>go(edge?point:0)}>{edge?'See motion boundary':'Back to start'}</button>
+    <button disabled={!ep} onClick={()=>go(last)} aria-pressed={at===last}>See final frame</button></div>
    </figure>
    <section>
-    <span className="micro">Simulated transfers &nbsp; / &nbsp; 10 Hz</span>
-    <h3>“Move red into blue.”</h3>
-    <div className="study-switch" aria-label="Choose demonstration">{cases.map(({label,at},i)=><button key={label} aria-pressed={i===current} onClick={()=>{pick(i);go(at)}}>Take 0{i+1}</button>)}</div>
-    {ready?<div aria-live={running?'off':'polite'} className="study-result">
-     <div><span>Final frame</span><b>{ready.pass?'Pass':'Hold'}</b></div>
-     <div><span>All {ready.samples.length} frames</span><b className={ready.held?'held':''}>{ready.held?'Hold':'Eligible for review'}</b></div>
-     <p>{ready.reason}</p>
-    </div>:<p role="status">Measuring the motion…</p>}
-    <a className="text-link" href={'/?station=replay&scene='+example.scene}>Inspect full trace <ArrowUpRight/></a>
+    <span className="micro">SO-101 &nbsp; / &nbsp; 30 Hz &nbsp; / &nbsp; Fixed camera</span>
+    <h3>“Place the cube in the box.”</h3>
+    <div className="study-switch" aria-label="Choose demonstration">{cases.map((id,i)=><button key={id} aria-pressed={i===current} onClick={()=>choose(i)}>Take 0{i+1}</button>)}</div>
+    {error?<p role="alert">{error}</p>:ep&&cut?<div aria-live={running?'off':'polite'} className="study-result">
+     <div><span>Recorded frames</span><b>{ep.frameCount}</b></div>
+     <div><span>Suggested range</span><b>F{cut.a} – {cut.b-1}</b></div>
+     <p>{edge?('The commands and joint positions stay unchanged for '+time(edge.endFrame-edge.startFrame)+' at the '+(edge.startFrame===0?'start':'end')+'. Check whether the pause is intentional.'):'No long pause at either end. Keep the full sequence for review.'}</p>
+    </div>:<p role="status">Checking motion…</p>}
+    <a className="text-link" href={'/?station&set=so101&episode='+n}>Inspect full trace <ArrowUpRight/></a>
+    <small className="study-credit">Resized from <a href="https://huggingface.co/datasets/Z0217/so101-pick-cube-dataset">Z0217 on Hugging Face</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
    </section>
  </div>
 }
@@ -115,26 +101,23 @@ function Top(){
    <a href="#overview" className="home-logo" onClick={()=>toggle(false)} aria-label="Kinetic home"><Brand/></a>
    <nav aria-label="Main" id="home-nav" className={menu?'shown':''} onClick={()=>toggle(false)}>
     {sections.map(k=><a key={k} href={'#'+k.toLowerCase()} aria-current={current===k?'location':undefined}>{k}</a>)}
-    <a href="/?station=trajectories&example=1">Trajectory audit <ArrowUpRight/></a>
+    <a href="/?station&set=ur5">Trajectory audit <ArrowUpRight/></a>
    </nav>
    {document.documentElement.dataset.edition==='review'?<a className="login" href="/?sample">Sample review <ArrowUpRight/></a>:<a className="login" href="/?station=workspace">Log in <ArrowUpRight/></a>}
    <button className="home-menu" ref={button} onClick={()=>toggle(!menu)} aria-label={menu?'Close menu':'Open menu'} aria-controls="home-nav" aria-expanded={menu}>{menu?<X/>:<Menu/>}</button>
  </header>
 }
 
-type BenchStats={total:number,correct:number,unsafe:number,baselineFalseReady:number}
 function Benchmarks(){
- const [stats,set]=useState<BenchStats>()
- useEffect(()=>{fetch('/bench.json').then(r=>r.json()).then(v=>set(v.stats)).catch(()=>{})},[])
  return <section id="benchmarks" className="section-block">
   <div className="section-id"><span>03</span> Benchmarks</div>
-  <h2>What an ending misses</h2>
+  <h2>What the logs reveal</h2>
   <div className="numbers">
-   {stats&&<><div><strong>{stats.baselineFalseReady} <i>/</i> {stats.unsafe}</strong><p>Invalid takes that passed a check of the final frame alone.</p></div>
-   <div><strong>{stats.correct} <i>/</i> {stats.total}</strong><p>Expected motion labels matched by the full trajectory check.</p></div></>}
+   <div><strong>48 <i>/</i> 50</strong><p>SO-101 episodes begin or end with at least half a second of identical commands and joint readings.</p></div>
+   <div><strong>53 <i>→</i> 34</strong><p>UR5 episodes trace back to 34 recordings. Keep segments from the same run together when splitting the dataset.</p></div>
   </div>
-  <p className="limitations">These are controlled simulations of six movements, four tasks and eight camera conditions on a fixed tabletop. Performance on physical stations remains unmeasured.</p>
-  <a className="text-link" href="/?station=validation">Explore the test results <ArrowUpRight/></a>
+  <p className="limitations">Kinetic checked 39,791 rows from <a href="https://huggingface.co/datasets/Z0217/so101-pick-cube-dataset">Z0217</a> and <a href="https://huggingface.co/datasets/EvntCN/ur5-pickplace-2obj">EvntCN</a>. These counts describe the recordings. Task success still needs human review.</p>
+  <a className="text-link" href="/?station&set=ur5">Inspect the UR5 data <ArrowUpRight/></a>
  </section>
 }
 
@@ -157,7 +140,7 @@ export default function Home(){
     <section id="method" className="section-block">
      <div className="section-id"><span>01</span> Method</div>
      <h2>Which take should a robot learn from?</h2>
-     <p className="lead">All three clips end with the red block in the blue bin. Only one follows the instruction from start to finish. Compare the motion with the last frame.</p>
+     <p className="lead">Three recorded transfers, one task. Compare the camera footage with the joint readings to decide where each training sequence should start and end.</p>
      <Demonstration/>
     </section>
     <section className="section-block" id="station">
@@ -166,13 +149,13 @@ export default function Home(){
         <h3>{title}</h3><p>{desc}</p><ArrowUpRight/></a>)}
     </section>
     <Benchmarks/>
-    <section className="home-end"><h2>Make the call.</h2><p>Review three simulated takes. No account, camera or API key needed.</p>
-     <a className="launch" href="/?sample">Try a sample review <ArrowRight/></a>
+    <section className="home-end"><h2>Make the call.</h2><p>Review 103 physical robot episodes. No account, camera or API key needed.</p>
+     <a className="launch" href="/?station&set=so101">Open SO-101 <ArrowRight/></a>
     </section>
    </div>
   </main>
   <footer><a href="#overview" aria-label="Back to top"><Brand/></a>
-   <span>Robot data quality</span><a href="/?station">Open station <ArrowUpRight/></a>
+   <span>Robot data quality</span><a href="/?sample">Try a sample review</a><a href="/?station">Open station <ArrowUpRight/></a>
   </footer>
  </div>
 }

@@ -2,7 +2,11 @@ import {auditTrajectory,trajectoryDemo,type TrajectoryEpisode as Episode,type Tr
 
 export type Decision='keep'|'exclude'
 export type Review={decision?:Decision,note?:string}
-export type Dataset={report:Report,file?:File,name:string,checks:Record<number,Review>,episode:number}
+import type {Field,FieldResult} from './field.ts'
+export function fromField(d:FieldResult,episodeId=0):Dataset{
+ return {...d,checks:{},name:d.field.pack.name,episode:Math.max(0,d.report.episodes.findIndex(e=>e.episodeIndex===episodeId))}
+}
+export type Dataset={field?:Field,report:Report,file?:File,name:string,checks:Record<number,Review>,episode:number}
 export function dataset(text=trajectoryDemo(),file?:File):Dataset{
  const report=auditTrajectory(text)
  const episode=report.episodes.findIndex(e=>e.status==='hold')
@@ -12,7 +16,7 @@ export function dataset(text=trajectoryDemo(),file?:File):Dataset{
 export function reviewFile(data:Dataset){
  const {report,checks}=data
  return {
-  version:'kinetic.decisions.v1',synthetic:report.synthetic,source:data.file?'local':'reach-example',
+  version:'kinetic.decisions.v1',synthetic:report.synthetic,source:data.field?{repo:data.field.pack.repo,revision:data.field.pack.revision,license:data.field.pack.license}:data.file?'local':'reach-example',
   frameCount:report.frameCount,episodeCount:report.episodeCount,
   episodes:report.episodes.map(e=>{
    const review=checks[e.episodeIndex]
@@ -34,7 +38,7 @@ export function decide(data:Dataset,decision:Decision|undefined):Dataset{
  return {...data,checks,episode:next}
 }
 export const names:Record<Issue['kind'],string>={
- missing_frames:'Missing frames',timing_gap:'Timing gap',time_order:'Clock order',frame_order:'Frame order',
+ rotation_step:'Orientation step',rotation_wrap:'Rotation wrap',idle_edge:'Stationary edge',missing_frames:'Missing frames',timing_gap:'Timing gap',time_order:'Clock order',frame_order:'Frame order',
  action_jump:'Action spike',state_jump:'State spike',width_change:'Vector width',invalid_vector:'Invalid vector',stuck_action:'Repeated action'
 }
 export function issueRow(e:Episode,issue?:Issue){
@@ -62,9 +66,13 @@ export function connected(e:Episode,i:number){
  if(!a||b.frame!==a.frame+1||b.time<=a.time||a.taskIndex!==b.taskIndex)return false
  return !e.fps||(e.cadence==='median'&&e.frameCount<4)||(b.time-a.time)*e.fps<=1.6
 }
+export function command(e:Episode,row:number,axis:number){
+ const index=e.actionByState?e.actionByState[axis]:axis
+ return index==null?null:e.samples[row].action[index]??null
+}
 export function series(e:Episode,axis:number){
  const {fraction}=scale(e)
- const values=e.samples.map(s=>[s.action[axis]??null,s.state?.[axis]??null])
+ const values=e.samples.map((s,i)=>[command(e,i,axis),s.state?.[axis]??null])
  let min=Infinity,max=-Infinity
  for(const pair of values)for(const v of pair)if(v!==null){min=Math.min(min,v);max=Math.max(max,v)}
  if(min===Infinity){min=0;max=1}
@@ -92,4 +100,23 @@ export function pose(v:(number|null)[]|null){
  const radius=rig.upper*Math.cos(shoulder)+rig.fore*Math.cos(shoulder+elbow)
  const tip=[Math.cos(yaw)*radius,rig.base+rig.upper*Math.sin(shoulder)+rig.fore*Math.sin(shoulder+elbow)-rig.tool,-Math.sin(yaw)*radius] as const
  return {yaw,shoulder,elbow,tip}
+}
+
+export function restoreReview(data:Dataset,body:string):Dataset{
+ const wrong=()=>{throw Error('Choose a Kinetic review exported from this exact dataset revision.')}
+ const p=data.field?.pack
+ let json
+ try{json=JSON.parse(body)}catch{return wrong()}
+ if(!p||json?.version!=='kinetic.decisions.v1'||json.source?.repo!==p.repo||json.source?.revision!==p.revision||
+   json.synthetic!==false||json.frameCount!==p.frames||!Array.isArray(json.episodes)||json.episodes.length!==p.episodes.length)return wrong()
+ const checks:Dataset['checks']={}
+ for(const [i,e] of data.report.episodes.entries()){
+  const r=json.episodes[i]
+  if(!r||r.episode!==e.episodeIndex||r.frames!==e.frameCount||r.firstFrame!==e.firstFrame||r.lastFrame!==e.lastFrame||
+    !['keep','exclude','pending'].includes(r.decision)||(r.decision==='keep'&&e.status==='hold')||
+    (r.note!==undefined&&(typeof r.note!=='string'||r.note.length>600)))return wrong()
+  checks[e.episodeIndex]={decision:r.decision==='pending'?undefined:r.decision,note:r.note}
+ }
+ // Recompute all findings from the active data. Only reviewer input can be restored.
+ return {...data,checks,episode:Math.max(0,data.report.episodes.findIndex(e=>!checks[e.episodeIndex].decision))}
 }

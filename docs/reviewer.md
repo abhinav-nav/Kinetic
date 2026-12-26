@@ -1,6 +1,6 @@
 # Kinetic · Offline review station
 
-Kinetic checks whether tabletop demonstration footage matches a confirmed sorting instruction. The first decision, stored pictures and independent checks are available for inspection. All included examples are synthetic.
+Kinetic connects physical robot recordings to action and state traces. The separate Sample review, Replay and Validation tools use controlled simulations.
 
 ## Start here
 
@@ -12,13 +12,13 @@ There is no npm install, cloud account or device permission needed for this walk
 
 ## Try the product
 
-Select **Try product** to open the [reach dataset](http://127.0.0.1:4174/?station). The 3D arm shows the commands in a four-episode synthetic log. Rotate the arm or choose Signals. In Episode 01, step back from frame 23 to see the last sample before the gap. Add a note and exclude the episode. You can undo and reopen decisions. **Export review** downloads a JSON decision record with notes and findings. It omits raw samples and filenames. The record is separate from an approved dataset release.
+Select **Try product** to open the [UR5 dataset](http://127.0.0.1:4174/?station). Inspect the rotation change between frames 20 and 21. Toggle Wrist, open Prepare split and see how the source groups affect the holdout. Select the title to switch to the SO-101 cube transfers. Use **Export review** to save notes and decisions, and **Import** on the matching dataset to resume. See [dataset sources, credits, methods and limits](docs/field.md).
 
 Imported CSV and JSONL logs open in Signals. The optional three-axis model is illustrative. Use it only for matching joint offsets in radians. Overview keeps your work in memory as you switch station tools. Export before you replace the data, reload or leave the station.
 
 ## Inspect a robot log
 
-Choose **Trajectory audit** on the homepage or [open the example](http://127.0.0.1:4174/?station=trajectories&example=1). Episode 1 has a gap between frames 19 and 23. Select another action or state channel to see the same interval. Choose **Export report** for JSON or **Export issues** for CSV. The example has four generated episodes. You can download its input under **File format and limits**.
+For synthetic practice, [open the example](http://127.0.0.1:4174/?station=trajectories&example=1). Episode 1 has a gap between frames 19 and 23. Select another action or state channel to see the same interval. Choose **Export report** for JSON or **Export issues** for CSV. The example has four generated episodes. You can download its input under **File format and limits**.
 
 To examine your own data, choose **Try product** on the homepage, then drop a JSONL or CSV file onto Overview. In the detailed Trajectories tool, the analysis clears when you leave that view. Export before switching tools. Choose **Kinetic** in the sidebar to return to the homepage.
 
@@ -52,4 +52,4 @@ This portable edition runs on 127.0.0.1 port 4174 with a separate browser queue 
 
 Device capture is optional and requires an operator. Only use consented material. Browser storage is temporary. Exported evidence can contain private images, transcripts and notes. Simulation takes stay out of the accepted recording index. Clear local test takes after a shared demo.
 
-This is a controlled single-station pilot. A stable overhead view, two colored blocks and fixed zones are required. The system cannot verify a physical grasp, robot safety or events outside the captured interval. Results on synthetic data do not establish real-world accuracy.
+The separate spoken-instruction capture tool is a controlled single-station pilot. A stable overhead view, two colored blocks and fixed zones are required. The system cannot verify a physical grasp, robot safety or events outside the captured interval. Results on synthetic data do not establish real-world accuracy.

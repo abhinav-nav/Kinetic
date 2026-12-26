@@ -27,6 +27,7 @@
     "verify:team": "tsx scripts/verify-team.ts",
     "team:backup": "tsx scripts/team-backup.ts",
     "test:video": "tsx --test scripts/video/*.test.ts",
+    "audit:field": "tsx scripts/audit-field.ts",
     "audit:video": "tsx scripts/video/audit.ts",
     "test:robotics": "python3 -B tests/robotics/test_alignment.py",
     "bench:language": "tsx scripts/language.ts"

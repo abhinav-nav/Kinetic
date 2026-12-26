@@ -196,7 +196,7 @@ function App(){
   <nav aria-label="Station">
    {nav.filter(n=>n!=='Workspace'||teamAvailable).map(n=>{
     const Glyph=icon[n]
-    const category=n==='Overview'?'Analysis':n==='Capture'?'Collection':n==='Replay'?'Tools':n==='Workspace'?'Team':''
+    const category=n==='Overview'?'Analysis':n==='Capture'?'Collection':n==='Replay'?'Simulation':n==='Workspace'?'Team':''
     return <React.Fragment key={n}>{category&&<span className="station-category">{category}</span>}<button onClick={()=>pick(n)} aria-current={route===n?'page':undefined}>
      <Glyph aria-hidden="true"/>{n}{n==='Review'&&takes.length>0&&<em>{takes.length}</em>}
     </button></React.Fragment>
@@ -220,10 +220,10 @@ function App(){
  {message&&<p className="notice" role="alert">{message}</p>}
  {route==='Overview'&&<Suspense fallback={<p role="status">Opening dataset…</p>}><Overview cache={desk} go={(file,kind)=>{
    pick(kind)
-   if(!file&&kind==='Trajectories')history.replaceState(null,'','/?station=trajectories&example=1')
+   if(!file&&kind==='Trajectories'&&!desk.current?.field)history.replaceState(null,'','/?station=trajectories&example=1')
    importFile(file)
  }}/></Suspense>}
- {route==='Trajectories'&&<Suspense fallback={<p role="status">Opening trajectory audit…</p>}><TrajectoryAudit initialFile={input}/></Suspense>}
+ {route==='Trajectories'&&<Suspense fallback={<p role="status">Opening trajectory audit…</p>}><TrajectoryAudit initialFile={input} linked={desk.current?.field?desk.current:undefined}/></Suspense>}
  {route==='Replay'&&<Demo {...{scene,change,enabled,save,select}} live={()=>pick('Capture')}/>}
  {route==='Capture'&&<Suspense fallback={<p role="status">Opening capture…</p>}><Live initialVideo={input} enabled={enabled} parent={parent} save={t=>update(()=>saveTake(t,!t.batch))} open={select} reviewBatch={reviewBatch}
   returnToProject={(projectId,takeId)=>{pick('Workspace');prepareRetry({projectId,takeId})}}/></Suspense>}

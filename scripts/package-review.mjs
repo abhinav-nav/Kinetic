@@ -68,10 +68,22 @@ for(const name of publicFiles){
  else copy('dist/'+name)
 }
 for(const name of readdirSync('dist/assets').sort()){
- if(!/^[\w-]+\.(mp4|css|js|woff2)$/.test(name))throw Error('Unexpected built asset.')
+ if(!/^[\w-]+\.(mp4|css|js|woff2)$/.test(name)&&!/^field-(so101|ur5)\.json$/.test(name))throw Error('Unexpected built asset.')
  copy('dist/assets/'+name)
 }
-if([...files.keys()].filter(k=>k.endsWith('.mp4')).length!==3)throw Error('Demo recordings missing.')
+const recordings=new Set()
+for(const key of ['ur5','so101']){
+ const pack=JSON.parse(files.get('dist/assets/field-'+key+'.json').toString())
+ for(const e of pack.episodes)for(const c of e.cameras){
+  const path='dist/assets/'+c.file
+  if(createHash('sha256').update(files.get(path)).digest('hex')!==c.sha256)throw Error('Camera mismatch.')
+  recordings.add(path)
+ }
+}
+if(recordings.size!==206)throw Error('Incomplete camera index.')
+copy('docs/field.md')
+copy('scripts/robotics/field.py')
+if([...files.keys()].filter(k=>k.endsWith('.mp4')&&!recordings.has(k)).length!==3)throw Error('Demo recordings missing.')
 copy('src/type/OFL.txt','licenses/questrial.txt')
 copy('scripts/launch.mjs','launch.mjs')
 copy('scripts/robotics/align.py')
@@ -95,7 +107,7 @@ const manifest=Object.fromEntries([...files].map(([name,data])=>[name,createHash
 put('files.json',JSON.stringify(manifest,null,2)+'\n')
 const tree={}
 for(const [path,data] of files){
- tree['Kinetic-review/'+path]=[data,{os:3,attrs:(path.endsWith('.command')?0o100755:0o100644)*65536,mtime:new Date(2020,0,1)}]
+ tree['Kinetic-review/'+path]=[data,{level:path.endsWith('.mp4')?0:6,os:3,attrs:(path.endsWith('.command')?0o100755:0o100644)*65536,mtime:new Date(2020,0,1)}]
 }
 const archive=zipSync(tree,{level:6})
 const checked=unzipSync(archive)
