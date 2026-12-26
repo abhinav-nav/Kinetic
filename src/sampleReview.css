@@ -1,0 +1,86 @@
+/* Rehearsal-specific styles. The shared detail player uses workspace.css. */
+.ksample{min-width:0;padding:22px 0 28px;scroll-margin-top:4px}
+.ksample .ks-header{margin-bottom:19px}
+.ksample .ks-header h1{font-size:clamp(24px,2.5vw,32px)}
+.ksample .ks-header .kw-actions:first-child{gap:15px}
+.ksample .ks-clock,.ksample .ks-progress,.ksample .ks-id,.ksample .ks-action,.ksample .ks-badge{display:inline-flex;align-items:center;gap:7px}
+.ksample .ks-progress{border-radius:30px;background:#e0ece0;color:#175440;padding:7px 12px;font-size:13px;font-weight:620}
+.ksample .ks-clock{font:540 12px var(--mono);color:#435e57;margin-right:8px;font-variant-numeric:tabular-nums}
+.ksample .ks-urgent{color:#973919}
+.ksample .ks-reset,.ksample .ks-error{border:1px solid #ead6b7;border-radius:12px;padding:12px 16px;background:#fff8ea;color:#82411c;margin:0 0 15px;font-size:14px;overflow-wrap:anywhere}
+.ksample .ks-reset p{color:inherit}
+.ksample .ks-error{background:#fff1e9;color:#81320e}
+.ksample .ks-hero{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(340px,1fr);align-items:center;gap:clamp(24px,4vw,60px);padding:clamp(22px,2.3vw,31px);background:#122f31;color:white;border-radius:16px}
+.ksample .ks-hero>*{min-width:0}
+.ksample .ks-hero h2{font-size:clamp(24px,2.3vw,33px);line-height:1.15;margin:10px 0}
+.ksample .ks-hero small,.ksample .ks-hero .ks-totals{color:var(--mint)}
+.ksample .ks-hero p{color:#d7e6df;max-width:58ch;line-height:1.5}
+.ksample .ks-hero .ks-note{font-size:12px;margin-top:7px;color:#b2cdc3}
+.ksample .ks-totals{display:block;font-size:16px;line-height:1.25;margin-bottom:7px}
+.ksample .ks-comparison{border-collapse:separate;table-layout:fixed;white-space:normal;border-spacing:6px}
+.ksample .ks-comparison td,.ksample .ks-comparison th{text-align:center;padding:0;border:0;font-size:13px;background:transparent;color:white}
+.ksample .ks-comparison th:first-child{width:29%;text-align:left;line-height:1.25;font-weight:500}
+.ksample .ks-comparison thead th{font:600 12px var(--mono);color:#afc9c0;letter-spacing:.06em;padding-bottom:2px;text-transform:uppercase}
+.ksample .ks-comparison span{display:block;padding:10px 2px;font-size:12px;line-height:1.2;font-weight:630;border-radius:7px}
+.ksample .ks-pass{color:#bef3c6;background:#254d42}
+.ksample .ks-held{color:#ffdfc6;background:#64432f}
+.ksample .ks-wait{color:#c1d5d2;box-shadow:inset 0 0 0 1px #436360}
+.ksample .ks-accepted{color:#102e2d;background:var(--mint)}
+.ksample .ks-excluded{color:#102e2d;background:#dae6e4}
+.ksample .ks-list{margin-top:17px;padding:4px clamp(16px,2.2vw,30px) 6px}
+.ksample .ks-list-head{padding:12px 0 15px}
+.ksample .ks-list-head .taskline{gap:7px}
+.ksample .ks-list-head .taskline span{padding:6px 10px}
+.ksample .ks-case{display:grid;grid-template-columns:77px minmax(0,1fr) 105px 110px;gap:12px 18px;text-align:left;width:100%;font-size:14px;border-top:1px solid var(--line);padding:17px 5px}
+.ksample .ks-case:hover:not(:disabled){background:#f3f8f1}
+.ksample .ks-case:hover:not(:disabled) .ks-action{text-decoration:underline}
+.ksample .ks-id{font:580 12px var(--mono);color:#536962;text-transform:uppercase;letter-spacing:.035em}
+.ksample .ks-description{min-width:0;line-height:1.4;overflow-wrap:anywhere}
+.ksample .ks-description strong{display:block;font-size:15px;margin:0 0 3px}
+.ksample .ks-description>span{color:#536864;font-size:13px}
+.ksample .ks-badge{background:#e4f4e8;color:#12624c;border-radius:22px;padding:6px 11px;justify-self:start;font-size:12px;font-weight:610}
+.ksample .ks-badge svg{width:14px;height:14px}
+.ksample .ks-badge.ks-hold{background:var(--kw-peach);color:var(--kw-amber)}
+.ksample .ks-action{justify-self:end;color:#12624c;font-size:13px;font-weight:620}
+.ksample .ks-foot{padding-top:10px}
+.ksample .ks-foot p{font-size:12px;color:#556d66}
+@media(max-width:930px){
+ .ksample .ks-hero{gap:18px;padding:21px}
+ .ksample .ks-case{grid-template-columns:65px minmax(0,1fr) 96px 90px;column-gap:12px}
+}
+@media(max-width:790px){
+ .ksample{padding-top:16px}
+ .ksample .ks-hero{grid-template-columns:minmax(0,1fr);gap:13px}
+ .ksample .ks-hero p{max-width:100%}
+ .ksample .ks-hero h2{margin:7px 0}
+ .ksample .ks-hero .kw-focus{margin-top:12px}
+ .ksample .ks-comparison{border-spacing:4px}
+ .ksample .ks-comparison span{padding:8px 0}
+ .ksample .ks-header .kw-actions{width:100%;justify-content:space-between}
+ .ksample .ks-header{gap:12px;margin-bottom:12px}
+ .ksample .ks-header .ks-clock{margin-right:auto}
+ .ksample .ks-header .secondary{min-height:36px;padding:7px 10px}
+}
+@media(max-width:620px){
+ .ksample .ks-case{grid-template-columns:auto 1fr auto;gap:10px;padding:14px 0}
+ .ksample .ks-description{grid-row:2;grid-column:1/-1}
+ .ksample .ks-badge{font-size:11px;padding:5px 9px}
+ .ksample .ks-list-head{padding:11px 0;gap:9px}
+ .ksample .ks-list-head .taskline span{padding:5px 6px;font-size:12px}
+ .ksample .ks-list{margin-top:12px}
+ .ksample .ks-hero{padding:17px}
+ .ksample .ks-hero small{font-size:10px}
+ .ksample .ks-comparison th,.ksample .ks-comparison span{font-size:11px}
+ .ksample .ks-foot{gap:0}
+ .ksample .ks-header .kw-actions{gap:5px}
+ .ksample .ks-header .sub{padding:8px 5px}
+ .ksample .ks-progress{font-size:12px;padding:6px 10px}
+}
+@media(max-width:390px){
+ .ksample .ks-header .kw-actions:first-child{gap:6px}
+ .ksample .ks-header .sub,.ksample .ks-header .secondary,.ksample .ks-clock{font-size:11px;gap:5px}
+ .ksample .ks-header .kw-actions button svg{width:14px;height:14px}
+ .ksample .ks-comparison{border-spacing:3px}
+ .ksample .ks-comparison span{font-size:10px}
+ .ksample .ks-hero{padding:14px}
+}

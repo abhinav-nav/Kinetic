@@ -113,6 +113,16 @@ export function Compare({c,result,hold}:{c:Capture,result:Result,hold?:string}){
  return <div className="compare"><div className="row"><h3>Why check the full take?</h3><span className="mono muted">{c.samples.length} frames</span></div>
  <div className="contrast"><div><small>FINAL FRAME ONLY</small><strong>{passes?'Pass':'Hold'}</strong><p>{passes?'The correct block ends inside the target.':'No confirmed target placement in the last frame.'}</p></div><ChevronsRight/><div><small>KINETIC · FULL TRACE</small><strong>{!hold&&result.status==='ready'?'Ready':'Hold'}</strong><p>{hold||result.reason}</p></div></div></div>
 }
+export function EvidenceComparison({c,t,hidden,state,lastPass}:{
+ c:Capture,t:number,hidden:boolean,state:'Ready'|'Inspect'|'Hold',lastPass:boolean
+}){
+ const end=c.samples.at(-1)!.t
+ return <div className="split-evidence">
+  <div><Evidence c={c} t={t} hidden={hidden}/><div><small>Full take</small><strong className={state==='Ready'?'pass':''}>{state}</strong></div></div>
+  <div><Evidence c={c} t={end} hidden/><div><small>Final frame alone</small><strong className={lastPass?'pass':''}>{lastPass?'Pass':'Hold'}</strong></div></div>
+  <p>Scrub the motion while the last frame stays fixed. {lastPass&&state==='Hold'?'The target finishes in the right bin. The full sequence still requires a hold.':lastPass?'The last image shows placement. Check which block moved and how long it stayed.':'The final image cannot confirm a successful placement.'}</p>
+ </div>
+}
 export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capture,stored?:Take,enabled:boolean,save:(t:Take)=>Promise<void>,change?:(s:Scene)=>void,scene?:Scene,retry:()=>void,select:(t:Take)=>void}){
  const alive=useRef(true)
  useEffect(()=>{alive.current=true;return ()=>{alive.current=false}},[])
@@ -195,11 +205,7 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
     }}><Columns2/> {compare?'Single view':'Compare ending'}</button>
     <button aria-pressed={!hide} className={'sub '+(!hide?'active':'')} onClick={()=>toggle(!hide)}><ScanLine size={16}/> {hide?'Show tracks':'Tracks on'}</button>
    </div></div>
-   {compare?<div className="split-evidence">
-    <div><Evidence c={c} t={t} hidden={hide}/><div><small>Full take</small><strong className={ok&&!issue?'pass':''}>{ok?issue?'Inspect':'Ready':'Hold'}</strong></div></div>
-    <div><Evidence c={c} t={dur} hidden/><div><small>Final frame alone</small><strong className={lastPass?'pass':''}>{lastPass?'Pass':'Hold'}</strong></div></div>
-    <p>Scrub the motion while the last frame stays fixed. {lastPass&&!ok?'The target finishes in the right bin. The full sequence still requires a hold.':lastPass?'The last image shows placement. Check which block moved and how long it stayed.':'The final image cannot confirm a successful placement.'}</p>
-   </div>:<Evidence c={c} t={t} hidden={hide}/>}
+   {compare?<EvidenceComparison c={c} t={t} hidden={hide} state={ok?issue?'Inspect':'Ready':'Hold'} lastPass={lastPass}/>:<Evidence c={c} t={t} hidden={hide}/>}
    <div className="controls"><button className="icon play" disabled={!dur} aria-label={play?'Pause':'Play take'} onClick={togglePlay}>{play?<Pause/>:<Play fill="currentColor"/>}</button>
    <button className="icon" aria-label="Restart" onClick={()=>at(0)}><RotateCcw size={17}/></button>
    <input ref={slider} type="range" aria-label="Playback" aria-valuetext={description} aria-keyshortcuts="ArrowLeft ArrowRight Space O D L Home End" min={0} max={dur||1} value={t} onKeyDown={keyboard} onChange={e=>at(+e.target.value)}/>

@@ -10,6 +10,16 @@ Kinetic checks whether tabletop demonstration footage matches a confirmed sortin
 
 There is no npm install, cloud account or device permission needed for this walkthrough. Run `node launch.mjs --check` to check Node, the local port, bundled file checksums and optional Python support. The checksums detect accidental edits and do not authenticate the publisher.
 
+## Make three decisions
+
+Choose **Try a sample review** or open the [temporary review](http://127.0.0.1:4174/?sample). You asked for a single move from red to blue. Each final frame passes. Which entire sequence would you keep?
+
+1. Choose **Inspect next take**. The moving view opens beside the ending. Green moved first. Select **Incident**, then **Loop at ½×**. Choose **Claim review → Exclude**.
+2. Inspect the next take. Red settled, moved out and came back. The initial placement check and the ending both missed that movement. Use the timeline to check the later change and exclude this take.
+3. Inspect the stable transfer. Check that only red moved and it stayed in blue. **Claim review → Approve** records your choice. The summary compares the ending, full motion and your decisions.
+
+The portable edition uses pixel reports measured from these three simulations at packaging time. The server keeps each practice project in memory for up to 15 minutes. **Reset sample** clears your choices. **Exit sample** closes the project. Practice decisions cannot enter a release. The sample never opens a camera, uses a microphone or reads a personal review queue.
+
 ## See why time matters
 
 **Start in Replay.** Choose **Compare ending**. Red ends in blue, but green moved first. Click **Loop decision**. The endpoint stays fixed while the operator’s extra move repeats. Use the word buttons to inspect the saved speech timing. Speech and motion have separate clocks.

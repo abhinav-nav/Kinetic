@@ -22,10 +22,14 @@ function missingSection(){
 }
 const Live=lazy(()=>import('./Capture.tsx').catch(missingSection))
 const Workspace=lazy(()=>import('./Workspace.tsx').then(m=>({default:m.Workspace})).catch(missingSection))
+const SampleStation=lazy(()=>import('./SampleStation.tsx').catch(missingSection))
 const Recorder=lazy(()=>import('./Recorder.tsx').then(m=>({default:m.Recorder})).catch(missingSection))
 const nav=['Replay','Capture','Review','Workspace','Recorder','Validation'] as const
 type Route=typeof nav[number]
 const command={...fixture,task:{object:'red',bin:'blue'},source:'Fixture'} as const
+function Brand(){
+ return <><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">{[0,9,18].map(n=><path key={n} d={'M'+(n+1)+' 28L'+(n+11)+' 4'} stroke="currentColor" strokeWidth={5}/>)}</svg>Kinetic</>
+}
 function Demo({scene,change,enabled,save,select,live}:{scene:Scene,change:(s:Scene)=>void,enabled:boolean,save:(t:Take)=>Promise<void>,select:(t:Take)=>void,live:()=>void}){
  const c=useMemo(()=>({scene,origin:'fixture' as const,command,samples:simulate(offscreen(),scene,command.task)}),[scene])
  return <Player key={scene} c={c} scene={scene} change={change} enabled={enabled} save={save} select={select} retry={()=>scene==='clean'?live():change('clean')}/>
@@ -157,7 +161,7 @@ function App(){
  const next=nextBatchTake(takes,stored)
  return <>
  <header><div className="wrap bar">
- <button className="logo" onClick={()=>pick('Replay')}><svg width="32" height="32" viewBox="0 0 32 32">{[0,9,18].map(n=><path key={n} d={'M'+(n+1)+' 28L'+(n+11)+' 4'} stroke="currentColor" strokeWidth={5}/>)}</svg>Kinetic</button>
+ <button className="logo" onClick={()=>pick('Replay')}><Brand/></button>
  <nav>{nav.filter(n=>n!=='Workspace'||teamAvailable).map(n=><button key={n} onClick={()=>pick(n)} aria-current={route===n?'page':undefined}>{n}{n==='Review'&&takes.length>0&&<em>{takes.length}</em>}</button>)}</nav>
  <div className="connection"><b className={enabled?'up':''}/>{enabled?'Sarvam configured':'Local mode'}</div>
  </div></header>
@@ -166,7 +170,10 @@ function App(){
  <div className="eyebrow">STATION 01 <ChevronRight size={12}/> TABLETOP SORTING</div>
  <h1>{{Replay:'Robot demonstration QA',Capture:'Capture a take',Review:stored?'Review evidence':'Review queue',Workspace:'Team workspace',Recorder:'Recorder sync',Validation:'Validation lab'}[route]}</h1>
  {route==='Replay'&&<p className="replay-intro">Check the operator’s instruction against the full motion before a take enters a training dataset.</p>}</div>
- {route==='Review'&&stored?<button className="secondary" onClick={()=>pick('Review')}><ArrowLeft/> {scope?'Batch queue':'All takes'}</button>:route!=='Capture'?<button className="primary" onClick={()=>pick('Capture')}><Plus/> New capture</button>:<span className="chip"><Camera size={15}/> One transfer per clip</span>}
+ {route==='Replay'?<div className="replay-actions">
+  <a className="primary" href="/?sample"><FlaskConical/> Try a sample review</a>
+  <button className="secondary" onClick={()=>pick('Capture')}><Plus/> New capture</button>
+ </div>:route==='Review'&&stored?<button className="secondary" onClick={()=>pick('Review')}><ArrowLeft/> {scope?'Batch queue':'All takes'}</button>:route!=='Capture'?<button className="primary" onClick={()=>pick('Capture')}><Plus/> New capture</button>:<span className="chip"><Camera size={15}/> One transfer per clip</span>}
  </div>
  {message&&<p className="notice" role="alert">{message}</p>}
  {route==='Replay'&&<Demo {...{scene,change,enabled,save,select}} live={()=>pick('Capture')}/>}
@@ -207,5 +214,16 @@ function App(){
  <footer><span> Kinetic · Station 01</span><span><Activity size={14}/> Local motion analysis &nbsp; / &nbsp; v0.1</span></footer>
  </main></>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+// Open the rehearsal without mounting the normal station, its personal
+// queue, account navigation or capture code. The URL contains no token.
+function Rehearsal(){
+ return <>
+  <header><div className="wrap bar sample-bar">
+   <div className="logo"><Brand/></div>
+   <div className="connection"><b className="up"/> Synthetic examples</div>
+  </div></header>
+  <main className="wrap"><Suspense fallback={<p role="status">Opening sample review…</p>}><SampleStation/></Suspense></main>
+ </>
+}
+createRoot(document.getElementById('root')!).render(new URLSearchParams(location.search).has('sample')?<Rehearsal/>:<App/>)
 

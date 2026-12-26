@@ -38,6 +38,14 @@
 .kw .kw-consent input{width:17px;height:17px;flex-shrink:0;accent-color:var(--kw-green);margin:1px 0 0}
 .kw .kw-access,.kw .kw-create,.kw .kw-blank{overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(335px,.85fr);align-items:center}
 .kw .kw-access{max-width:1120px;margin:0 auto}
+.kw .kw-sample-invite{padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.kw .kw-sample-invite .secondary{color:#175745;background:#f0f7ea;border-color:#c9dbc2}
+.kw .kw-access-form .kw-sample-invite p.kw-hint{margin-top:7px;text-align:center}
+.kw .kw-welcome{max-width:670px;margin:clamp(30px,8vh,104px) auto;padding:clamp(22px,5vw,50px)}
+.kw .kw-welcome h1{line-height:1.16;margin:14px 0}
+.kw .kw-welcome p{font-size:16px;margin-bottom:22px}
+.kw .kw-welcome small svg{color:#277653}
+.kw .kw-welcome progress{width:100%;accent-color:var(--kw-green);height:6px}
 .kw .kw-intro,.kw .kw-access-form,.kw .kw-create>div,.kw .kw-blank>div{padding:clamp(24px,3vw,44px);min-width:0}
 .kw .kw-intro{background:linear-gradient(142deg,#122e32,#143d38);color:white;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
 .kw .kw-intro h2{max-width:23ch;color:white;font-size:clamp(27px,2.6vw,37px);line-height:1.13;margin:13px 0 23px}
@@ -135,6 +143,9 @@
 }
 @media(max-width:820px){
  .kw .kw-access,.kw .kw-create,.kw .kw-blank,.kw .kw-members,.kw .kw-detail,.kw .kw-risk{grid-template-columns:1fr;gap:14px}
+ .kw .kw-detail>div{display:contents}
+ .kw .kw-detail .kw-checks{order:1;margin-top:0}
+ .kw .kw-detail .kw-history{order:2}
  .kw .kw-access .kw-access-form{grid-row:1}
  .kw .kw-intro,.kw .kw-access-form,.kw .kw-create>div,.kw .kw-blank>div{padding:23px}
  .kw .kw-access .kw-intro h2{max-width:none}
@@ -188,3 +199,4 @@
  .kw .kw-archive .primary{white-space:normal;padding:9px 11px}
  .kw .kw-release .kw-actions{gap:7px}
 }
+.kw .sample-source{margin:0 0 25px;padding:12px 0;border-top:1px solid var(--line)}

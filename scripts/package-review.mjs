@@ -4,10 +4,32 @@ import {build} from 'esbuild'
 import {zipSync,unzipSync} from 'fflate'
 import {existsSync,lstatSync,mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {execFileSync} from 'node:child_process'
+
+// Capture only synthetic fixtures, once, before reading any local config.
+// Retain the same in-memory review rules but omit identities, uploads, disk
+// storage, native workers and all Sarvam clients from the portable server.
+const fixtures=execFileSync(process.execPath,['--import','tsx','scripts/sample-fixtures.ts'],{
+ encoding:'utf8',env:{PATH:process.env.PATH},timeout:90000,maxBuffer:4*1024*1024
+})
+if(JSON.parse(fixtures).length!==3)throw Error('Missing sample reports.')
 
 const offline={
  name:'offline-review',
  setup(context){
+  context.onResolve({filter:/^\.\/demoClips\.ts$/},()=>({path:'clips',namespace:'no-intake'}))
+  context.onLoad({filter:/.*/,namespace:'no-intake'},()=>({contents:'export function demoHashes(){throw Error("Recording intake disabled")}' }))
+  context.onResolve({filter:/^\.\/recheck\.ts$/},()=>({path:'scenes',namespace:'sample-data'}))
+  context.onLoad({filter:/.*/,namespace:'sample-data'},()=>({contents:`
+    const examples=JSON.parse(${JSON.stringify(fixtures)})
+    export class RecheckError extends Error{}
+    export async function exampleTakes(){return examples.map(x=>x.take)}
+    export async function recheck(take){
+      const row=examples.find(x=>JSON.stringify(x.take)===JSON.stringify(take))
+      if(!row)throw Error('Only the three bundled simulations have measured reports.')
+      return row.report
+    }
+  `}))
   context.onResolve({filter:/^\.\/team\.ts$/},()=>({path:'team',namespace:'review-team'}))
   context.onLoad({filter:/.*/,namespace:'review-team'},()=>({contents:'export function teamRequest(){throw Error("No team storage in reviewer")}'}))
   context.onResolve({filter:/^\.\/sarvam\.ts$/},()=>({path:'offline',namespace:'review'}))
@@ -21,7 +43,10 @@ async function bundle(entry,format){
  const result=await build({entryPoints:[entry],format,platform:'node',target:'node22',bundle:true,write:false,
   minify:true,legalComments:'inline',plugins:[offline],metafile:true,
   define:{'process.env.WS_NO_BUFFER_UTIL':'true','process.env.WS_NO_UTF_8_VALIDATE':'true'}})
- if(Object.keys(result.metafile.inputs).some(k=>/server\/(sarvam|relay|team|projects|identity|recheck)\.ts$/.test(k)))throw Error('Unexpected service in offline build.')
+ const modules=Object.keys(result.metafile.inputs)
+ if(modules.some(k=>/server\/(sarvam|relay|team|identity|recheck|pixelWorker|releaseZip|demoClips)\.ts$/.test(k)||
+    k.includes('@napi-rs/canvas')))throw Error('Unexpected service in offline build.')
+ if(entry==='server/start.ts'&&!modules.includes('sample-data:scenes'))throw Error('Portable sample data missing.')
  return result.outputFiles[0].contents
 }
 if(existsSync('.env'))process.loadEnvFile('.env')

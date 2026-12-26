@@ -24,8 +24,13 @@ export type Responses={
  claim:{item:Item},release:{item:Item},decide:{item:Item},publish:{release:Release},manifest:{manifest:unknown}
 }
 const key='kinetic-workspace-session-v1'
-let token=''
-try{token=sessionStorage.getItem(key)??''}catch{/* Private mode can disable storage. */}
+let token:string|undefined
+function teamToken(){
+ if(token===undefined){
+  try{token=sessionStorage.getItem(key)??''}catch{token=''}
+ }
+ return token
+}
 export function setTeamToken(value:string){
  token=value
  try{if(value)sessionStorage.setItem(key,value);else sessionStorage.removeItem(key)}catch{/* In-memory session only. */}
@@ -34,7 +39,7 @@ export class TeamError extends Error{
  constructor(message:string,readonly status:number){super(message)}
 }
 async function post(action:keyof Responses|'archive',body:unknown,signal:AbortSignal){
- const session=token
+ const session=teamToken()
  const response=await fetch('/api/team/'+action,{
   method:'POST',headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session}:{})},
   body:JSON.stringify(body),redirect:'error',signal

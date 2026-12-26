@@ -1,18 +1,19 @@
 import type {TestContext} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {chromium} from 'playwright-core'
-import {mkdtempSync,symlinkSync,rmSync} from 'node:fs'
+import {mkdtempSync,symlinkSync,rmSync,readFileSync,mkdirSync,writeFileSync} from 'node:fs'
+import {unzipSync} from 'fflate'
 import {tmpdir} from 'node:os'
-import {resolve} from 'node:path'
+import {resolve,dirname} from 'node:path'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {createServer} from 'node:net'
 import type {Responses} from '../../src/workspaceApi.ts'
 
 // Never attach to the operator's station, browser profile or user data.
-// Only dist is linked into the empty working directory. No environment file,
+// Use only dist or the packaged reviewer assets. No environment file,
 // API key or persistent team directory is passed into this child process.
-export async function temporaryStation(t:TestContext){
+export async function temporaryStation(t:TestContext,portable=false){
  const root=mkdtempSync(resolve(tmpdir(),'kinetic-browser-'))
  const slot=createServer().listen(0,'127.0.0.1')
  await once(slot,'listening')
@@ -20,8 +21,19 @@ export async function temporaryStation(t:TestContext){
  assert(address&&typeof address!=='string')
  const {port}=address,base='http://127.0.0.1:'+port
  await new Promise<void>(ok=>slot.close(()=>ok()))
- symlinkSync(resolve('dist'),resolve(root,'dist'),'junction')
- const child=spawn(process.execPath,['--import',import.meta.resolve('tsx'),resolve('server/start.ts')],{
+ if(portable){
+  const contents=unzipSync(readFileSync('.runtime/Kinetic-review.zip'))
+  for(const [name,data] of Object.entries(contents)){
+   const relative=name.slice('Kinetic-review/'.length)
+   if(relative!=='station.cjs'&&!relative.startsWith('dist/'))continue
+   assert(name.startsWith('Kinetic-review/')&&!name.includes('..')&&!name.includes('\\'))
+   const file=resolve(root,relative)
+   mkdirSync(dirname(file),{recursive:true})
+   writeFileSync(file,data)
+  }
+ }else symlinkSync(resolve('dist'),resolve(root,'dist'),'junction')
+ const command=portable?['station.cjs']:['--import',import.meta.resolve('tsx'),resolve('server/start.ts')]
+ const child=spawn(process.execPath,command,{
   cwd:root,env:{PATH:process.env.PATH,PORT:String(port)},stdio:['ignore','pipe','pipe']
  })
  let browser:Awaited<ReturnType<typeof chromium.launch>>|undefined
@@ -45,7 +57,8 @@ export async function temporaryStation(t:TestContext){
   assert.equal(r.status,200,action)
   return r.json()
  }
- assert.equal((await post('status',{})).initialized,false)
+ if(portable)assert.equal((await (await fetch(base+'/api/status')).json()).edition,'review')
+ else assert.equal((await post('status',{})).initialized,false)
  browser=await chromium.launch({
   ...(process.env.KINETIC_CHROME?{executablePath:process.env.KINETIC_CHROME}:{channel:'chrome'}),
   headless:true,args:['--disable-background-networking','--disable-sync','--disable-component-update']

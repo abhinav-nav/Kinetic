@@ -2,7 +2,15 @@
 
 Use **Workspace** on the running Kinetic station to review robot demonstrations together. The station stores projects, accounts, shared evidence, decisions, and release snapshots in SQLite. The default database is `.runtime/team/workspace.sqlite`. Set `KINETIC_TEAM_DIR` before starting the server to choose another private directory. Keep the database, its companion files, and evidence downloads inside the team's access boundary.
 
-## Rehearse a review without a camera
+## Try the review without an account
+
+From **Replay** or the workspace sign-in screen, choose **Try a sample review**. The [direct link](http://127.0.0.1:4173/?sample) opens the practice project with no account form, personal queue or capture controls. Inspect each take, compare the moving view with the fixed ending, claim the review and record a decision. **Incident** seeks to the onset of the issue. A split view can open on a later frame inside the playback window to make the displacement visible. Choosing a preview frame never changes the recorded onset or decision.
+
+The three examples are synthetic. The full station renders them and runs its independent pixel checks on first use, then reuses those measurements in memory until restart. The portable reviewer uses reports from packaging time. Each session has its own in-memory SQLite database and a temporary reviewer role. No station account is created. No uploaded footage, release actions, passwords or custom notes are accepted on the practice endpoints.
+
+The sample session is separate from any signed-in workspace. A tab can resume through refresh using session storage. **Reset sample** replaces the project with fresh IDs and clears the decisions, keeping the original 15-minute deadline. **Exit sample** discards the project. Closing the tab alone leaves the temporary project in memory until it expires or the station stops. Up to 12 practice sessions can coexist on one server.
+
+## Rehearse in a persistent team project
 
 1. Open **Workspace** and create the first station owner. Choose a member name of 2–48 characters and a dedicated password of 12–128 characters.
 2. Create a project and choose **Load three examples**. This works once per project. The three synthetic transfers include a clean move, movement of the other block, and an object leaving its destination before returning. All three finish in the expected bin.

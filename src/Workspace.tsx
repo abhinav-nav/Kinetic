@@ -1,14 +1,14 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {
-  Archive,ArrowLeft,ArrowRight,Check,ChevronRight,Clock3,Copy,Download,Eye,FileCheck2,
+  Archive,ArrowLeft,ArrowRight,Check,ChevronRight,Clock3,Columns2,Copy,Download,Eye,FileCheck2,
   FlaskConical,FolderPlus,History,KeyRound,Layers,LockKeyhole,LogOut,Pause,Play,Plus,
   RefreshCw,RotateCcw,ScanLine,ShieldCheck,StepBack,StepForward,TriangleAlert,Upload,Users,X
 } from 'lucide-react'
 import {type QueueEntry, readTake} from './storage.ts'
 import {download,pack,unpack,digest,type Capture} from './archive.ts'
-import {cap,time,titles} from './domain.ts'
-import {Evidence,TaskLine,Timeline} from './view.tsx'
-import {frameIndex,playerKey,stepTime,loopTime,eventWindow} from './playback.ts'
+import {cap,other,time,titles} from './domain.ts'
+import {Evidence,EvidenceComparison,TaskLine,Timeline} from './view.tsx'
+import {excursionFrame,frameIndex,playerKey,stepTime,loopTime,eventWindow} from './playback.ts'
 import {offscreen,simulate} from './scene.ts'
 import {team,teamArchive,setTeamToken,TeamError,type Release,type Item,type Event as TeamEvent,type Project,type Responses,type Snapshot,type User} from './workspaceApi.ts'
 import {readRelease,type TeamManifest} from './checkRelease.ts'
@@ -80,6 +80,10 @@ function Access({initialized,job,busy,enter}:{initialized:boolean,enter:(user:Us
  return <div className="kw-access panel">
   <Intro/>
   <div className="kw-access-form">
+   <div className="kw-sample-invite">
+    <a className="secondary" href="/?sample"><FlaskConical/> Try a sample review <ArrowRight/></a>
+    <p className="kw-hint">Three synthetic transfers. No account, camera or credits needed.</p>
+   </div>
    <small><LockKeyhole size={14}/> LOCAL WORKSPACE</small>
    <h2>{title}</h2>
    <p>{!initialized?'The first owner manages projects, invites reviewers and freezes local releases. Use a dedicated station password.':join?'Use the invitation code from your station owner.':'Sign in with your station credentials to continue reviewing.'}</p>
@@ -450,18 +454,26 @@ function Queue({data,user,busy,seeded,seed,submit,open,scope,setScope}:QueueProp
 }
 
 type Action='claim'|'release'|'accepted'|'excluded'
-function ReviewDetail({record,events,busy,user,job,act,back,refresh}:{
- record:Detail,events:TeamEvent[],user:User,act:(a:Action,note?:string)=>void,back:()=>void,refresh:()=>void
+export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sample=false}:{
+ record:Detail,events:TeamEvent[],user:User,act:(a:Action,note?:string)=>void,back:()=>void,refresh:()=>void,sample?:boolean
 }&Base){
  const {take,report,item}=record
  const now=useNow(),mine=hasClaim(item,now)&&item.claim?.userId===user.id
  const [note,write]=useState(''),[save,prepare]=useState(false)
- const issue=report.continuity?.decoded||report.continuity?.recorded||null
+ const decoded=report.continuity?.decoded,recorded=report.continuity?.recorded
+ const issue=(decoded&&(!recorded||recorded.severity==='inspect'&&decoded.severity==='discrepancy')?decoded:recorded)??null
  const focus=issue?.at??(take.result.status==='ready'?report.findings[0]?.at:undefined)??take.result.onset
- const [at,seek]=useState(focus),[playing,play]=useState(false),[hide,toggle]=useState(false),[loop,repeat]=useState(false)
+ const windowMs=useMemo(()=>eventWindow(take.samples,focus,issue?.through??Math.max(focus,take.result.at)),[take,focus,issue])
+ const preview=useMemo(()=>{
+  if(issue?.kind==='movement'||issue?.kind==='exit')
+   return excursionFrame(take.samples,'both',take.result.at,focus,windowMs.end)
+  if(take.result.status==='block')return excursionFrame(take.samples,other(take.command.task.object),0,focus,windowMs.end)
+  return focus
+ },[take,focus,windowMs,issue])
+ const [compare,split]=useState(sample&&item.hold&&item.finalFramePass)
+ const [at,seek]=useState(compare?preview:focus),[playing,play]=useState(false),[hide,toggle]=useState(false),[loop,repeat]=useState(false)
  const end=take.samples.at(-1)!.t
  const point=frameIndex(take.samples,at)
- const windowMs=useMemo(()=>eventWindow(take.samples,focus,issue?.through??Math.max(focus,take.result.at)),[take,focus,issue])
  function go(n:number){play(false);repeat(false);seek(Math.max(0,Math.min(n,end)))}
  function start(){
   if(playing){go(at);return}
@@ -495,7 +507,7 @@ function ReviewDetail({record,events,busy,user,job,act,back,refresh}:{
   return ()=>cancelAnimationFrame(id)
  },[playing,loop,windowMs,end])
  const description='Frame '+(point+1)+' of '+take.samples.length+' at '+time(take.samples[point].t)
- const lease=hasClaim(item,now)?Math.max(0,Math.ceil((Date.parse(item.claim!.expires)-now)/1000)):0
+ const lease=hasClaim(item,now)?Math.min(600,Math.max(0,Math.ceil((Date.parse(item.claim!.expires)-now)/1000))):0
  const remaining=Math.floor(lease/60)+'m '+String(lease%60).padStart(2,'0')+'s'
  return <>
  <div className="kw-line kw-back">
@@ -506,8 +518,16 @@ function ReviewDetail({record,events,busy,user,job,act,back,refresh}:{
  <div className="kw-detail">
   <div>
    <section className="panel visual">
-    <div className="row head"><h3>Motion evidence</h3><button className="sub" onClick={()=>toggle(!hide)}><ScanLine/> {hide?'Show tracks':'Hide tracks'}</button></div>
-    <Evidence c={take} t={at} hidden={hide}/>
+    <div className="row head"><h3>Motion evidence</h3>
+     <div className="compare-actions">
+      <button className={'sub '+(compare?'active':'')} aria-pressed={compare} disabled={take.samples.length<2} onClick={()=>{
+       if(!compare)go(preview)
+       split(!compare)
+      }}><Columns2/> {compare?'Single view':'Compare ending'}</button>
+      <button className="sub" aria-pressed={!hide} onClick={()=>toggle(!hide)}><ScanLine/> {hide?'Show tracks':'Hide tracks'}</button>
+     </div>
+    </div>
+    {compare?<EvidenceComparison c={take} t={at} hidden={hide} state={item.hold?'Hold':item.audit==='inspect'?'Inspect':'Ready'} lastPass={item.finalFramePass}/>:<Evidence c={take} t={at} hidden={hide}/>}
     <div className="controls">
      <button className="icon play" onClick={start} aria-label={playing?'Pause motion':'Play motion'}>{playing?<Pause/>:<Play/>}</button>
      <button className="icon" onClick={()=>go(stepTime(take.samples,at,-1))} aria-label="Step back"><StepBack/></button>
@@ -516,7 +536,7 @@ function ReviewDetail({record,events,busy,user,job,act,back,refresh}:{
      <span className="kw-mono">{time(at)}</span>
     </div>
     <div className="kw-actions kw-jump">
-     <button className="sub" onClick={()=>go(focus)}>Incident · {time(focus)}</button>
+     <button className="sub" onClick={()=>go(focus)}>{item.hold?'Incident':'First movement'} · {time(focus)}</button>
      <button className="sub" onClick={()=>go(end)}>Final frame</button>
      <button className="sub" aria-pressed={loop} onClick={replay}><RotateCcw/> {loop?'Stop loop':'Loop at ½×'}</button>
     </div>
@@ -531,8 +551,8 @@ function ReviewDetail({record,events,busy,user,job,act,back,refresh}:{
      <span>Stress tests<b>{report.stable} / {report.profiles.length} agree</b></span>
     </div>
     {report.findings.map((f,i)=><button key={i} className="kw-finding" onClick={()=>go(f.at)}><span>{time(f.at)}</span>{f.reason}</button>)}
-    {!report.findings.length&&<p>Replay and recorded positions agree within tolerance. Check the visible motion against the task before signing off.</p>}
-    <details><summary>Evidence file and checksum</summary>
+    {!report.findings.length&&<p>{item.hold&&report.replay.status!=='ready'?'The second measurement confirms the motion that triggered the hold.':'Replay and recorded positions agree within tolerance. Check the visible motion against the task before signing off.'}</p>}
+    {!sample&&<details><summary>Evidence file and checksum</summary>
      <p>Submitted by {item.submittedBy} · {date(item.created)}</p><small>SUBMISSION SHA-256</small><code>{item.sha256}</code>
      <p>The submission checksum covers evidence before team review. A release references the reviewed bundle, including the final note and decision.</p>
      <p>The downloaded bundle may include private images, instructions and notes. Keep it with authorized reviewers.</p>
@@ -540,7 +560,7 @@ function ReviewDetail({record,events,busy,user,job,act,back,refresh}:{
       const {bundle}=await team('bundle',{id:item.id})
       download(item.id+'.kinetic.json',bundle);prepare(false)
      })}><Download/> Save private evidence</button><button className="sub" onClick={()=>prepare(false)}>Cancel</button></div>:<button className="secondary" disabled={busy} onClick={()=>prepare(true)}><Download/> Download evidence</button>}
-    </details>
+    </details>}
    </div>
   </div>
   <div className="kw-stack">
@@ -554,21 +574,27 @@ function ReviewDetail({record,events,busy,user,job,act,back,refresh}:{
      <h2>{label(item)}</h2>
      <p>{item.reason||item.result.reason}</p>
     </div>
-    {item.simulated&&<p className="kw-hint">Simulation only. Approval does not add this example to a release.</p>}
+    {sample?<p className="kw-hint">{item.hold?
+     'Compare the incident with the final frame. Loop at half speed to check what happened between them.':
+     'Play the transfer. Check that only red moved and that it stayed in blue.'}</p>:
+     item.simulated&&<p className="kw-hint">Simulation only. Approval does not add this example to a release.</p>}
     {item.review!=='pending'?<div className="kw-signed">
      <small>TEAM DECISION</small><h3>{cap(item.review)} by {item.reviewedBy}</h3>
      {item.reviewedAt&&<p>{date(item.reviewedAt)}</p>}<p>{item.note}</p>
     </div>:user.role==='operator'?<p>Awaiting a reviewer. Operators can inspect evidence and submit new takes.</p>:mine?<>
      <div className="kw-line"><b>Claimed by you</b><span className="kw-mono"><Clock3 size={13}/> {remaining}</span></div>
-     <label>Decision note {item.audit==='inspect'&&!item.hold?'· required for approval':'· optional'}<textarea maxLength={360} placeholder="What did you verify? Point to the relevant frame." value={note} onChange={e=>write(e.target.value)}/></label>
-     <p className="kw-hint">Decisions are final. Include a relevant timestamp if possible.</p>
+     {sample?<p>{item.hold?'The server hold blocks approval. Exclude this take once you have checked the evidence.':
+      'Would you keep the whole demonstration for training?'}</p>:<>
+      <label>Decision note {item.audit==='inspect'&&!item.hold?'· required for approval':'· optional'}<textarea maxLength={360} placeholder="What did you verify? Point to the relevant frame." value={note} onChange={e=>write(e.target.value)}/></label>
+      <p className="kw-hint">Decisions are final. Include a relevant timestamp if possible.</p>
+     </>}
      <div className="kw-actions">
-      {!item.hold&&<button className="primary" onClick={()=>act('accepted',note.trim())} disabled={busy||(item.audit==='inspect'&&!note.trim())}><Check/> Approve</button>}
+      {!item.hold&&<button className="primary" onClick={()=>act('accepted',note.trim())} disabled={busy||(!sample&&item.audit==='inspect'&&!note.trim())}><Check/> Approve</button>}
       <button className="secondary kw-danger" onClick={()=>act('excluded',note.trim())} disabled={busy}><X/> Exclude</button>
      </div>
      <button className="sub" disabled={busy} onClick={()=>{write('');act('release')}}>Give up claim</button>
     </>:lease?<p>Claimed by {item.claim?.name} · {remaining} remaining. Refresh after the claim expires.</p>:<>
-     <p>Reserve this take for ten minutes to record a decision.{item.hold?' The server hold blocks approval.':''}</p>
+     <p>{sample?'Claim this take to record your choice. The practice decision stays in this sample.':'Reserve this take for ten minutes to record a decision.'}{item.hold?' The server hold blocks approval.':''}</p>
      <button className="primary" disabled={busy} onClick={()=>act('claim')}><FileCheck2/> Claim review</button>
     </>}
    </aside>

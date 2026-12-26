@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
-import {mkdtempSync,readFileSync,writeFileSync,mkdirSync,rmSync} from 'node:fs'
+import {existsSync,mkdtempSync,readFileSync,writeFileSync,mkdirSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname,resolve} from 'node:path'
 import {spawn,spawnSync} from 'node:child_process'
@@ -52,6 +52,112 @@ function extracted(fn){
  }
 }
 const env={PATH:process.env.PATH,SARVAM_API_KEY:'ignored-test-value'}
+test('portable sample review enforces both holds without accounts or Team storage',extracted(async cwd=>{
+ assert.ok(manifestCheck(cwd)>25)
+ const storage=resolve(cwd,'.runtime/team')
+ assert(!existsSync(storage))
+ const slot=createServer()
+ slot.listen(0,'127.0.0.1')
+ await once(slot,'listening')
+ const port=slot.address().port,url='http://127.0.0.1:'+port
+ await new Promise(done=>slot.close(done))
+ // Exercise only the extracted executable. No station checkout, key, account
+ // or fixed reviewer port is needed by this process.
+ const child=spawn(process.execPath,['station.cjs'],{
+  cwd,env:{PATH:process.env.PATH,PORT:String(port)},stdio:['ignore','pipe','ignore']
+ })
+ const closed=once(child,'close')
+ try{
+  const [banner]=await Promise.race([
+   once(child.stdout,'data',{signal:AbortSignal.timeout(12000)}),
+   closed.then(()=>{throw Error('The extracted reviewer stopped before startup.')})
+  ])
+  assert(String(banner).includes(url+'/'))
+  const health=async()=>{
+   const response=await fetch(url+'/api/status',{redirect:'error',signal:AbortSignal.timeout(5000)})
+   assert.deepEqual(await response.json(),{station:'kinetic-v1',edition:'review',configured:false,usage:0,budget:0})
+  }
+  async function post(action,body={},token='',expected=200,origin=url){
+   const response=await fetch(url+'/api/team/'+action,{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),body:JSON.stringify(body),
+    headers:{Origin:origin,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})}
+   })
+   assert.equal(response.status,expected,action+' returned HTTP '+response.status)
+   assert.equal(response.headers.get('Cache-Control'),'no-store')
+   assert.equal(response.headers.has('Set-Cookie'),false)
+   if(action.startsWith('sample/')&&origin===url){
+    assert.equal(response.headers.get('X-Kinetic-Sample-Evidence'),'packaged')
+   }
+   const text=await response.text()
+   assert(!token||!text.includes(token),'Unexpected session token in response')
+   const data=JSON.parse(text)
+   if(expected!==200)assert.deepEqual(Object.keys(data),['error'])
+   return data
+  }
+  await health()
+  await post('sample/start',{},'',403,'http://localhost:'+port)
+  await post('sample/status',{},'',401)
+  const {token,...initial}=await post('sample/start')
+  assert(typeof token==='string'&&token.startsWith('kd1_'))
+  assert.equal(initial.user.role,'reviewer')
+  assert(Date.parse(initial.expires)>Date.now())
+  assert.equal(initial.items.length,3)
+  assert.equal(initial.items.filter(i=>i.hold).length,2)
+  const sample=(action,body={},expected=200)=>post('sample/'+action,body,token,expected)
+  assert.deepEqual(await sample('status'),initial)
+  for(const action of ['status','setup','login','members','projects','create','submit','publish','archive']){
+   await post(action,{},'',404)
+   await post(action,{},token,404)
+  }
+  await sample('submit',{},404)
+  await sample('publish',{},404)
+  const scenes=new Set()
+  for(const entry of initial.items){
+   const {id,version}=entry
+   const {take,report,item}=await sample('open',{id})
+   assert.deepEqual(item,entry)
+   assert(item.simulated&&item.finalFramePass&&item.review==='pending')
+   assert.equal(take.origin,'fixture')
+   assert.equal(take.frames,undefined)
+   assert.equal(take.id,item.takeId)
+   assert.equal(report.id,take.id)
+   assert.equal(report.source,'fixture')
+   assert.deepEqual(report.reference,take.result)
+   assert.deepEqual(report.frames.map(f=>f.sample.t),take.samples.map(f=>f.t))
+   scenes.add(take.scene)
+   assert.equal(item.hold,take.scene!=='clean')
+   assert.equal(report.replay.status,take.scene==='detour'?'block':'ready')
+   if(take.scene==='return')assert.equal(report.continuity?.decoded?.severity,'discrepancy')
+   const claimed=await sample('claim',{id,version})
+   const current=claimed.items.find(i=>i.id===id)
+   assert.equal(current.claim.userId,initial.user.id)
+   const decision={id,version:current.version,verdict:'accepted'}
+   await sample('decide',{...decision,version},409)
+   await sample('decide',{...decision,hold:false},400)
+   await sample('decide',{...decision,note:'Untrusted override'},400)
+   if(item.hold)await sample('decide',decision,422)
+   assert.deepEqual(await sample('status'),claimed)
+   const verdict=item.hold?'excluded':'accepted'
+   const reviewed=await sample('decide',{...decision,verdict})
+   assert.equal(reviewed.items.find(i=>i.id===id).review,verdict)
+   const reopened=await sample('open',{id})
+   assert.equal(reopened.take.review,verdict)
+   assert.deepEqual(reopened.report,report)
+  }
+  assert.deepEqual(scenes,new Set(['clean','detour','return']))
+  const finished=await sample('status')
+  assert.equal(finished.project.pending,0)
+  assert.equal(finished.items.filter(i=>i.review==='accepted').length,1)
+  assert.deepEqual(await sample('logout'),{ok:true})
+  await sample('status',{},401)
+  await sample('open',{id:initial.items[0].id},401)
+  await health()
+ }finally{
+  if(child.exitCode===null&&child.signalCode===null)child.kill('SIGTERM')
+  await closed
+ }
+ assert(!existsSync(storage),'Offline sample review must leave no Team database')
+}))
 test('extracted reviewer detects damaged files and starts without npm',extracted(async cwd=>{
  assert.ok(manifestCheck(cwd)>25)
  const result=spawnSync(process.execPath,['launch.mjs','--check'],{cwd,env,encoding:'utf8',timeout:6000})

@@ -232,6 +232,14 @@ td button{color:var(--green);font-weight:650}
 }
 
 .replay-intro{color:#4e6763;font-size:14px;margin-top:8px;max-width:70ch}
+.replay-actions,.sample-bar .logo{display:flex;align-items:center;gap:10px}
+.replay-actions{flex-wrap:wrap}
+.bar.sample-bar{height:62px;padding-top:0;gap:10px}
+@media(max-width:510px){
+ .replay-actions{width:100%;align-items:stretch;gap:6px}
+ .replay-actions a,.replay-actions button{padding:9px;font-size:13px;flex:auto}
+ .sample-bar .connection{font-size:12px}
+}
 .compare-actions{display:flex;gap:5px;align-items:center;flex-shrink:0}
 .compare-actions .sub{gap:6px;padding:8px}
 .split-evidence{display:grid;grid-template-columns:1fr 1fr;gap:10px}

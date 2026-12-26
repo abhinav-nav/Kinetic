@@ -4,7 +4,9 @@
 
 Kinetic is a quality-control station for robotics data teams. It connects a spoken instruction to the objects that moved, the first moment the action went wrong and the corresponding robot recorder frames. Operators can collect a replacement while the setup is still in place. Reviewers can see the evidence behind each hold and freeze a verified list of accepted recordings.
 
-Try **Replay → Hidden detour → Compare ending**. The six-second clip puts the decisive motion beside the last frame. Select **Exit and return** to see a different failure where both the initial placement and the ending look right.
+**Try a sample review** on the [running full station](http://127.0.0.1:4173/?sample) or the [portable reviewer](http://127.0.0.1:4174/?sample). Three transfers put red in blue. Which one would you keep? Inspect the motion beside the ending, claim a take, then approve or exclude it. The temporary review needs no login, credits or device access.
+
+In **Replay → Hidden detour**, select a saved Sarvam word to inspect its timing and choose **Compare ending** to examine the motion. **Exit and return** shows a different failure where both the initial placement and the ending look right. The speech example and synthetic scenes have independent clocks.
 
 ## Open the station
 
@@ -123,7 +125,7 @@ See [station calibration](docs/calibration.md) for angle limits and [independent
 - **Capture** sends proposed 105B language tasks to [Sarvam Prism](https://docs.sarvam.ai/api-reference/decisions/systemone) for a separate text check. Explicit disagreement asks for a rephrase. Service failures are visible. Scores are diagnostic and never determine motion. The stored text run matched 11 of 12 prompts, versus 10 of 12 for the restricted parser. Both models accepted the first clause of one two-transfer command. A new deterministic scope check blocks that construction, with regression tests. Inspect [the original run](public/language.json). To rerun with your own credits use `npm run bench:language -- --use-credits`, which updates the local report. Keep the earlier run for comparison.
 - **Batch video** runs with FFmpeg 6+ and ffprobe. Try `npm run audit:video -- scripts/video/example.json --strict` and `npm run test:video`. See [the manifest and scoring guide](docs/video.md). This path stays offline.
 - **Integration tests** run with `npm run test:robotics`. Optional Parquet tests use PyArrow as documented in the recorder guide. Run `npm run verify-release` after building to check tracked files and compiled assets for private paths and the configured token.
-- **Browser test** runs with `npm run test:browser` and an installed Chrome. Set `KINETIC_CHROME` to a Chromium executable to use a different installation. The test starts a disposable offline station and a fresh headless profile with capture disabled. It approves generated evidence, freezes a release, downloads the ZIP at a 390 px viewport, replays the saved frames using both verification paths and compares the individual downloads. It leaves the real account, station and recordings alone.
+- **Browser tests** run with `npm run test:browser` and an installed Chrome. Set `KINETIC_CHROME` to a Chromium executable to use a different installation. The tests build both editions and start disposable stations and fresh headless profiles with capture disabled. They exercise the three sample decisions, refresh, reset and exit on both editions. A separate test approves generated evidence, freezes a release, downloads it at a 390 px viewport, replays the saved frames using both verification paths and compares the individual downloads. The real account and recordings stay untouched.
 
 ## Preflight and troubleshooting
 

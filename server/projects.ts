@@ -1,5 +1,5 @@
 import {createHash,randomUUID} from 'node:crypto'
-import {readFileSync} from 'node:fs'
+import {demoHashes} from './demoClips.ts'
 import {isDeepStrictEqual} from 'node:util'
 import type {DatabaseSync} from 'node:sqlite'
 import {z} from 'zod'
@@ -53,7 +53,7 @@ function requireRole(user:User,...roles:User['role'][]){
 function ensureRealProvenance(t:Take){
  if(t.origin==='test'||t.origin==='fixture')return
  if(t.command.source==='Fixture'||!t.clock)throw new ProjectError(422,'Use an original recording with a source clock.')
- if(t.batch&&['clean','bump','detour'].some(k=>sha(readFileSync(new URL('../src/clips/'+k+'.mp4',import.meta.url)))===t.batch!.sha256))
+ if(t.batch&&demoHashes().has(t.batch.sha256))
   throw new ProjectError(422,'A bundled demonstration must stay marked as a simulation.')
 }
 function sourceDigest(t:Take){

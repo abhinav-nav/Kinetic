@@ -16,6 +16,24 @@ export function eventWindow(samples:Frame[],from:number,to:number){
  const end=(samples.find(s=>s.t>=to+650)??samples.at(-1)!).t
  return {start,end}
 }
+// Choose an illustrative frame inside an already flagged interval. This
+// changes only where the player opens. Onset and review decisions stay fixed.
+export function excursionFrame(samples:Sample[],block:'red'|'green'|'both',reference:number,from:number,to:number){
+ const base=samples[frameIndex(samples,reference)]
+ if(!base)return from
+ const selected=block==='both'?['red','green'] as const:[block] as const
+ let largest=0,at=from
+ for(const s of samples){
+  if(s.t<from||s.t>to)continue
+  for(const k of selected){
+   const box=s[k],origin=base[k]
+   if(!box||!origin)continue
+   const distance=Math.hypot((box.x-origin.x)*16,(box.y-origin.y)*9)
+   if(distance>largest){largest=distance;at=s.t}
+  }
+ }
+ return at
+}
 export function loopTime(window:{start:number,end:number},elapsed:number){
  // Hold an event on the last sample long enough to inspect before wrapping.
  const width=window.end-window.start

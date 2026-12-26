@@ -1,11 +1,12 @@
 import {createHash} from 'node:crypto'
 import {constants,type Stats} from 'node:fs'
-import {lstat,open,readFile,readdir} from 'node:fs/promises'
+import {lstat,open,readdir} from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {unzipSync} from 'fflate'
 import {checkRelease,maxManifestBytes,maxTeamEvidenceBytes,maxTeamAuditBytes,maxTeamZipBytes,type ReleaseFile} from '../src/checkRelease.ts'
 import {recheck} from '../server/recheck.ts'
+import {demoHashes} from '../server/demoClips.ts'
 
 function unchanged(before:Stats,after:Stats){
   if(before.dev!==after.dev||before.ino!==after.ino||before.size!==after.size||
@@ -67,14 +68,6 @@ export class ReleaseInputs {
 
 // Preserve any BOM as a character. Stripping it would change the report hash.
 const decode=(bytes:Uint8Array)=>new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes)
-async function demoHashes(){
-  const simulations=new Set<string>()
-  for(const name of ['clean','bump','detour']){
-    const bytes=await readFile(new URL('../src/clips/'+name+'.mp4',import.meta.url))
-    simulations.add(sum(bytes))
-  }
-  return simulations
-}
 
 // Only accept a byte-for-byte copy of a trusted station download. The ZIP
 // digest is checked before reading the directory. No extraction, inflation
@@ -105,7 +98,7 @@ export async function verifyTeamZip(path:string,manifestPin:string,zipPin:string
   if(!names.has('release.json'))throw Error('Missing manifest.')
   const members=(prefix:string):ReleaseFile[]=>[...names].filter(k=>k.startsWith(prefix)).sort()
     .map(k=>({name:k.slice(prefix.length),read:async()=>decode(files[k])}))
-  const result=await checkRelease(decode(files['release.json']),members('evidence/'),await demoHashes(),
+  const result=await checkRelease(decode(files['release.json']),members('evidence/'),demoHashes(),
     {expectSha256:manifestPin,audits:{files:members('audits/'),recheck}})
   if(result.ok)await checked.finish()
   return {...result,zipPinned:true}
@@ -125,7 +118,7 @@ export async function verifyTeam(path:string,folder:string,auditsFolder?:string,
   }
   const readers=await inventory(folder,maxTeamEvidenceBytes)
   const audits=auditsFolder===undefined?undefined:{files:await inventory(auditsFolder,maxTeamAuditBytes),recheck}
-  const result=await checkRelease(raw,readers,await demoHashes(),{expectSha256,audits})
+  const result=await checkRelease(raw,readers,demoHashes(),{expectSha256,audits})
   // Native replays can take time. Check for replacements or edits to earlier
   // files and changes to either directory before returning a passing result.
   if(result.ok)await checked.finish()

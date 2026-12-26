@@ -23,6 +23,9 @@ export function openStation(dir:string){
 }
 
 let service:ReturnType<typeof openStation>|undefined
+function station(){
+ return service??=openStation(resolve(process.env.KINETIC_TEAM_DIR||'.runtime/team'))
+}
 let since=0,requests=0,uploads=0
 const bodyLimit=38*1024*1024
 // The parent HTTP gateway has checked the local Host, Origin and JSON type.
@@ -39,10 +42,10 @@ export async function teamRequest(req:IncomingMessage,res:ServerResponse,action:
  try{
   if(Date.now()-since>=60000){requests=0;since=Date.now()}
   if(++requests>300)return send(429,{error:'Too many workspace requests. Please wait a minute.'})
-  const {identity,projects}=service??=openStation(resolve(process.env.KINETIC_TEAM_DIR||'.runtime/team'))
   const token=req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{1,100})$/)?.[1]??''
+  if(token.startsWith('kd1_'))return send(401,{error:'Sample access only. Sign in to the team station.'})
   if(upload){
-   identity.require(token,'owner','operator')
+   station().identity.require(token,'owner','operator')
    if(uploads>=2)return send(429,{error:'Two submissions are already processing. Retry shortly.'})
    uploads++;reserved=true
   }
@@ -56,6 +59,9 @@ export async function teamRequest(req:IncomingMessage,res:ServerResponse,action:
    chunks.push(chunk)
   }
   const body=JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  if(action==='status'&&!service&&!existsSync(resolve(process.env.KINETIC_TEAM_DIR||'.runtime/team','workspace.sqlite')))
+   return send(200,{available:true,initialized:false,user:null})
+  const {identity,projects}=station()
   if(action==='status')return send(200,{available:true,initialized:identity.initialized(),user:identity.user(token)})
   if(accounts.has(action))return send(200,await identity.handle(action,body,token))
   const auth=()=>identity.require(token)
