@@ -2,7 +2,7 @@ import test,{beforeEach} from 'node:test'
 import assert from 'node:assert/strict'
 import {IDBFactory} from 'fake-indexeddb'
 import {readFileSync} from 'node:fs'
-import {decide,fromField,localLog,reviewFile} from '../src/desk.ts'
+import {decide,fromField,localLog,restoreReview,reviewFile} from '../src/desk.ts'
 import {importFolder} from '../src/field.ts'
 import {saveProject,listProjects,loadProject,deleteProject,projectBytes} from '../src/projects.ts'
 import {reordered} from './robotics/relayout.ts'
@@ -84,4 +84,61 @@ test('prepared folders retain just the manifest and referenced clips and detect 
   }
  })
  await assert.rejects(loadProject(saved.id),/does not match/)
+})
+
+test('same revision with different cameras or samples cannot inherit prepared review decisions',async()=>{
+ const {p}=reordered('ur5',[15,16])
+ const load=async(pack:typeof p)=>{
+  const doc=new File([JSON.stringify(pack)],'field-robot.json')
+  const videos=pack.episodes.flatMap(e=>e.cameras.map(c=>new File([readFileSync('public/assets/'+c.file)],c.file)))
+  return fromField(await importFolder([doc,...videos]))
+ }
+ const data=await load(p)
+ const id=p.episodes[1].id
+ data.checks[id]={decision:'keep',note:'Verify this view.'}
+ const exported=reviewFile(data),body=JSON.stringify(exported)
+ assert.equal(exported.fieldSha256,data.field?.manifestHash)
+ assert.equal(restoreReview(await load(p),body).checks[id].decision,'keep')
+ assert.throws(()=>restoreReview(data,JSON.stringify({...exported,fieldSha256:undefined})),/no prepared folder checksum/)
+ const subset=structuredClone(p)
+ subset.cameras.pop()
+ for(const ep of subset.episodes)ep.cameras.pop()
+ const altered=structuredClone(p)
+ const rows=altered.csv.split('\n'),row=rows[1].split(',')
+ row[4]=String(+row[4]+.0001)
+ rows[1]=row.join(',')
+ altered.csv=rows.join('\n')
+ for(const pack of [subset,altered]){
+  const changed=await load(pack)
+  assert.throws(()=>restoreReview(changed,body),/different prepared folder/)
+ }
+})
+
+test('the independent project stamp can restore a legacy folder review but never replace a mismatched digest',async()=>{
+ const {p}=reordered('d1v1',[0])
+ const cam=p.episodes[0].cameras[0].file
+ const data=fromField(await importFolder([new File([JSON.stringify(p)],'field-robot.json'),new File([readFileSync('public/assets/'+cam)],cam)]))
+ data.checks[p.episodes[0].id]={decision:'exclude',note:'Legacy'}
+ const project=await saveProject(data,false,'Archived')
+ const change=(hash?:string)=>new Promise<void>((resolve,reject)=>{
+  const open=indexedDB.open('kinetic-projects')
+  open.onsuccess=()=>{
+   const tx=open.result.transaction('reviews','readwrite')
+   const store=tx.objectStore('reviews'),req=store.get(project.id)
+   req.onsuccess=()=>{
+    const item=req.result
+    item.body=JSON.stringify({...JSON.parse(item.body),fieldSha256:hash})
+    store.put(item,project.id)
+   }
+   tx.oncomplete=()=>{open.result.close();resolve()}
+   tx.onerror=()=>reject(tx.error)
+  }
+  open.onerror=()=>reject(open.error)
+ })
+ await change()
+ const restored=await loadProject(project.id)
+ assert.deepEqual(restored.checks[p.episodes[0].id].note,'Legacy')
+ assert.equal(reviewFile(restored).fieldSha256,data.field?.manifestHash)
+ await change('0'.repeat(64))
+ await assert.rejects(loadProject(project.id),/different prepared folder/)
 })

@@ -29,6 +29,12 @@ Keep, exclude, add notes or undo. Export review downloads local decisions. Impor
 
 The motion audit uses local calculations. Separate batch inference uses selected image crops and task metadata. The station reads those results offline. The separate [motion forecast](mining.md#test-the-export-on-a-held-out-command) measures held-out command error on the drafts. No robot was controlled. The results cannot establish task completion or robot safety.
 
+### Resuming a prepared folder
+
+Keep the original field manifest and clips with the review. Kinetic checks the SHA-256 of the manifest when importing a review from a prepared folder. This prevents transferring a decision to the same revision converted with different cameras or changed action values. Renaming the folder is fine. Reformatting the manifest changes its checksum. The check does not establish the identity of the reviewer.
+
+Older folder projects already include this checksum in saved source information. Reopen the project and export a fresh review JSON. For an older external review with no checksum and no saved project, review the episodes again before training.
+
 ## Prepare a local LeRobot snapshot
 
 Choose **Open my data → Open LeRobot folder** and select the snapshot root containing `meta/info.json`. The review station has the same folder picker. You can play the first available MP4 in each view, check the declared sample counts and choose which cameras to include. The previews are independent. For v2.1 the browser matches episode IDs to paths. For v3.0 it counts the MP4 files present. Only the offline converter reads the Parquet index to determine exactly which episodes those files cover.

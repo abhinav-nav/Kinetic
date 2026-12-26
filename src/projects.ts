@@ -172,7 +172,14 @@ export async function loadProject(id:string,filter?:string|null,options:{motion?
   fresh=input.kind==='log'?await localLog(files[0]):fromField(await importFolder(files))
  }
  if(stamp(fresh)!==review.stamp)throw Error('This recording or its labels changed. Reopen the original version to continue.')
- const restored=restoreReview(fresh,review.body)
+ let body=review.body
+ // Legacy folder projects already stored the verified manifest hash in the
+ // stamp above. Upgrade only after recomputing it from the independent copy.
+ if(input.kind==='folder'){
+  const record=JSON.parse(body)
+  if(record?.fieldSha256===undefined)body=JSON.stringify({...record,fieldSha256:fresh.field!.manifestHash})
+ }
+ const restored=restoreReview(fresh,body)
  const project={id,name:card.name,version:card.version,episode:review.episode,labels:review.labels,saved:restored.checks}
  // Rebuilding derived counts is best effort on read-only or low-storage profiles.
  if(!card.work)await refreshCounts(card,restored).catch(()=>{})

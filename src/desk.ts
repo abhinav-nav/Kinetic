@@ -27,7 +27,7 @@ export async function localLog(file:File,bytes?:ArrayBuffer):Promise<Dataset>{
 export function reviewFile(data:Dataset){
  const {report,checks}=data
  return {
-  version:'kinetic.decisions.v1',logSha256:data.logSha256,semanticRun:data.field?.annotations?.run,synthetic:report.synthetic,source:data.field?{repo:data.field.pack.repo,revision:data.field.pack.revision,license:data.field.pack.license}:data.file?'local':'reach-example',
+  version:'kinetic.decisions.v1',logSha256:data.logSha256,fieldSha256:data.field?.manifestHash,semanticRun:data.field?.annotations?.run,synthetic:report.synthetic,source:data.field?{repo:data.field.pack.repo,revision:data.field.pack.revision,license:data.field.pack.license}:data.file?'local':'reach-example',
   frameCount:report.frameCount,episodeCount:report.episodeCount,
   episodes:report.episodes.map(e=>{
    const review=checks[e.episodeIndex]
@@ -161,6 +161,13 @@ export function restoreReview(data:Dataset,body:string):Dataset{
  try{json=JSON.parse(body)}catch{return wrong()}
  if(json?.version!=='kinetic.decisions.v1'||json.synthetic!==data.report.synthetic||
     json.frameCount!==data.report.frameCount||!Array.isArray(json.episodes)||json.episodes.length!==data.report.episodes.length)return wrong()
+ // One publisher revision can yield different camera subsets and telemetry exports.
+ // Prepared folders must match the exact manifest whose clip digests were checked.
+ if(data.field?.files&&(!data.field.manifestHash||json.fieldSha256!==data.field.manifestHash))
+  throw Error(json.fieldSha256===undefined?
+   'This review has no prepared folder checksum. Re-export it from the saved project or review the recordings again.':
+   'The review belongs to a different prepared folder. Use its original field manifest and camera files.')
+ if(json.fieldSha256!==data.field?.manifestHash)return wrong()
  if(p){
   if(json.source?.repo!==p.repo||json.source?.revision!==p.revision||json.synthetic!==false)return wrong()
  }else if(!data.file||!data.logSha256||json.source!=='local'||json.logSha256!==data.logSha256||json.semanticRun!==undefined)return wrong()
