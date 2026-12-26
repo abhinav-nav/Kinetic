@@ -7,7 +7,7 @@ body{min-width:300px}
 .kh :is(a,button):focus-visible{outline:2px solid #124cff;outline-offset:6px}
 .kh a:not(.launch):hover,.kh button:hover{color:#656565}
 .kh svg{flex-shrink:0;display:block}
-.kh .home-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;background:#fffffff5;gap:clamp(40px,5.8vw,105px);height:clamp(80px,6.8vw,99px);padding:0 var(--space)}
+.kh .home-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;background:#fff;gap:clamp(40px,5.8vw,105px);height:clamp(80px,6.8vw,99px);padding:0 var(--space)}
 .kh .home-logo{display:flex;align-items:center}
 .kh nav{display:flex;align-items:center;gap:clamp(25px,2.75vw,62px)}
 .kh nav a,.kh footer>a{display:inline-flex;align-items:center;gap:4px;font-size:clamp(16px,1.29vw,19px);letter-spacing:-.022em}
@@ -110,3 +110,21 @@ body{min-width:300px}
 }
 @media(max-width:360px){.kh{--space:13px}.kh .kinetic-brand{font-size:24px}.kh .home-top{gap:9px}}
 @media(prefers-reduced-motion:no-preference){html:has(.kh){scroll-behavior:smooth}}
+@media(min-width:976px){
+ :root{scroll-padding-top:clamp(80px,6.8vw,99px)}
+ .kh #method{padding-top:clamp(14px,calc(8svh - 43px),27px)}
+ .kh #method .section-id{margin-bottom:clamp(12px,calc(21svh - 138px),61px)}
+ .kh #method h2{font-size:clamp(40px,min(4.7vw,6.55svh),76px)}
+ .kh #method .lead{max-width:835px;margin:clamp(10px,calc(6svh - 33px),24px) 0 clamp(20px,calc(13svh - 71px),54px);font-size:clamp(18px,min(1.8vw,2.52svh),26px);text-wrap:balance}
+}
+@media(min-width:976px) and (max-height:755px){
+ .kh .study figcaption{margin:13px 0 6px}
+ .kh .study h3{margin:12px 0 19px;font-size:32px}
+ .kh .study-result{margin-top:16px}
+ .kh .study .text-link{margin-top:16px}
+}
+@media(min-width:976px) and (max-height:690px){
+ .kh #method .section-id{display:none}
+ .kh #method .lead{margin-bottom:15px}
+ .kh .study{grid-template-columns:1.16fr 1fr}
+}
