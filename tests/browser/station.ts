@@ -25,7 +25,7 @@ export async function temporaryStation(t:TestContext,portable=false){
   const contents=unzipSync(readFileSync('.runtime/Kinetic-review.zip'))
   for(const [name,data] of Object.entries(contents)){
    const relative=name.slice('Kinetic-review/'.length)
-   if(relative!=='station.cjs'&&!relative.startsWith('dist/'))continue
+   if(!['station.cjs','scripts/robotics/align.py','scripts/robotics/read.mjs'].includes(relative)&&!relative.startsWith('dist/'))continue
    assert(name.startsWith('Kinetic-review/')&&!name.includes('..')&&!name.includes('\\'))
    const file=resolve(root,relative)
    mkdirSync(dirname(file),{recursive:true})
