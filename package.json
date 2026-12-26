@@ -19,6 +19,7 @@
     "verify-release": "tsx scripts/check-dist.mjs",
     "package:review": "npm run build && npm run verify-release && node scripts/package-review.mjs",
     "test:review": "node --test scripts/review.test.mjs",
+    "test:browser": "npm run build && tsx --test tests/browser/*.test.ts",
     "doctor": "npm run build && npm run verify-release && node scripts/launch.mjs --source --check",
     "verify:qa": "tsx scripts/verify-qa.ts",
     "verify:team": "tsx scripts/verify-team.ts",
@@ -44,6 +45,7 @@
     "@types/ws": "8.18.2",
     "esbuild": "0.28.2",
     "fake-indexeddb": "6.2.9",
+    "playwright-core": "1.56.1",
     "tsx": "4.23.16",
     "typescript": "5.9.3",
     "vite": "7.3.8"
