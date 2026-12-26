@@ -1,4 +1,5 @@
 import {SetupCheck} from './SetupCheck.tsx'
+import {instructionConflict} from './instruction.ts'
 import {BatchPanel} from './BatchPanel.tsx'
 import {createPreflight,canStartLive,recognizeClip,type Preflight,type Clip} from './preflight.ts'
 import {CheckTrace} from './Language.tsx'
@@ -147,7 +148,7 @@ export default function Live({enabled,parent,save,open,reviewBatch}:Props){
   },meter)
  }
  async function start(){
-  if(!mode||!cmd?.task||recording||saved||document.hidden||interrupt.current)return
+  if(!mode||!cmd?.task||instructionConflict(cmd)||recording||saved||document.hidden||interrupt.current)return
   const v=video.current!, gen=rid.current
   if(mode==='camera'&&(!canStartLive(check,v.currentTime*1000)||v.readyState<2||v.ended)){
    err('Wait for a fresh, stable camera view.');return
@@ -224,6 +225,7 @@ export default function Live({enabled,parent,save,open,reviewBatch}:Props){
   tick()
  }
  const task=cmd?.task||{object:'red',bin:'blue'} as Task
+ const conflict=cmd?.task&&instructionConflict(cmd)
  const checking=recording&&result?.status==='ready'
  const late=saved&&continuity(saved.samples,saved.command.task,saved.result)
  return <>
@@ -284,8 +286,8 @@ export default function Live({enabled,parent,save,open,reviewBatch}:Props){
     <p className="muted">{cmd.source} · Check both colors before you start. Edit the instruction if incorrect.</p>
     {batch&&<p className="muted">One task applies to the entire batch. Speech timings belong to that instruction and are independent of each video clock.</p>}
     {enabled&&!batch&&<label className="check"><input type="checkbox" checked={speak} disabled={recording||!!saved} onChange={e=>sound(e.target.checked)}/> Speak result with Bulbul</label>}
-    {cmd.check&&cmd.check.choice!=='supported'&&<p className="warning">The independent reading disagrees. Rephrase the movement before recording.</p>}
-    {!batch&&!saved&&(recording?<button className="primary stop" onClick={()=>complete.current()}><CircleStop/> End take</button>:<button className="primary" disabled={!mode||!!editing||(mode==='camera'&&check?.phase!=='ready')||!!cmd.check&&cmd.check.choice!=='supported'} onClick={start}>Confirm &amp; start <ArrowRight/></button>)}
+    {conflict&&<p className="warning">{conflict} Rephrase the movement before recording.</p>}
+    {!batch&&!saved&&(recording?<button className="primary stop" onClick={()=>complete.current()}><CircleStop/> End take</button>:<button className="primary" disabled={!mode||!!editing||(mode==='camera'&&check?.phase!=='ready')||!!conflict} onClick={start}>Confirm &amp; start <ArrowRight/></button>)}
     {!batch&&!mode&&!saved&&<p className="tiny">Choose a camera or video to continue.</p>}
   </>}
  </aside>

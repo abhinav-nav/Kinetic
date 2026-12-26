@@ -1,6 +1,8 @@
 import {CheckTrace} from './Language.tsx'
 import {SpeechEvidence} from './VoicePanel.tsx'
 import {alignedWords} from './voiceTrace.ts'
+import {instructionConflict} from './instruction.ts'
+import {TaskComparison} from './TaskComparison.tsx'
 import {AuditPanel} from './AuditPanel.tsx'
 import {auditSummary,type AuditReport} from './forensics.ts'
 import React,{useEffect,useRef,useState,useMemo} from 'react'
@@ -136,7 +138,8 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
  const decoded=current?.continuity?.decoded
  const issue=decoded&&(!recorded||recorded.severity==='inspect'&&decoded.severity==='discrepancy')?decoded:recorded
  const lateHold=issue?.severity==='discrepancy'
- const hold=lateHold?issue.reason:current?.level==='discrepancy'?current.findings[0]?.reason||'Visual evidence mismatch.':undefined
+ const conflict=useMemo(()=>instructionConflict(c.command),[c.command])
+ const hold=conflict||(lateHold?issue.reason:current?.level==='discrepancy'?current.findings[0]?.reason||'Visual evidence mismatch.':undefined)
  const flaggedAt=lateHold?issue.at:current?.findings[0]?.at??outcome.onset
  const [loop,repeat]=useState(false)
  const [compare,split]=useState(false)
@@ -227,10 +230,10 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
    {cmd.warning&&<p className="warning">{cmd.warning}</p>}
    <TaskLine task={cmd.task}/><CheckTrace cmd={cmd}/>
    <div className={'verdict '+(ok&&!issue?'positive':'')}><div className="row"><span>{ok&&!issue?<Check/>:<TriangleAlert/>} {time(hold?flaggedAt:outcome.at)}</span>{hold?<span className="chip block">Audit hold</span>:issue?<span className="chip review">Inspect</span>:<StatusPill status={outcome.status}/>}</div>
-   <h2>{hold?lateHold?'Placement changed':'Visual check failed':issue?'Check placement':titles[outcome.status]}</h2>
+   <h2>{conflict?'Instruction conflict':hold?lateHold?'Placement changed':'Visual check failed':issue?'Check placement':titles[outcome.status]}</h2>
    <p>{hold||issue?.reason||outcome.reason}</p>
    {hold&&<p className="first-verdict">Motion at {time(outcome.at)} · {titles[outcome.status]}</p>}
-   <button onClick={()=>inspect(hold?flaggedAt:issue?.at??outcome.onset)}>{hold||issue?'Inspect flagged frame':'Inspect onset at '+time(outcome.onset)} <ArrowRight size={15}/></button></div>
+   <button onClick={()=>inspect(hold?flaggedAt:issue?.at??outcome.onset)}>{conflict?'Inspect motion':hold||issue?'Inspect flagged frame':'Inspect onset at '+time(outcome.onset)} <ArrowRight size={15}/></button></div>
    {!hold&&!issue&&<Speak task={cmd.task} status={outcome.status as Outcome} enabled={enabled}/>}
    <div className="actions">
    {!stored?<><button className="primary" onClick={retry}>{ok?'Record live take':'Try clean transfer'} <ArrowRight/></button>
@@ -248,6 +251,7 @@ export function Player({c,stored,enabled,save,change,scene,retry,select}:{c:Capt
    </div>
   </aside>
  </div>
+ {stored&&current&&<div className="panel kf-standalone"><TaskComparison take={stored} report={current} inspect={inspect}/></div>}
  {stored&&<AuditPanel take={stored} onReport={report} inspect={inspect}/>}
  <Compare c={c} result={outcome} hold={hold}/>
  {c.scene&&<p className="footnote">Synthetic motion · Saved Saaras v4 transcript of Bulbul-generated speech · 105B Conversations task extraction · Mayura translation. Speech and motion have separate clocks.</p>}

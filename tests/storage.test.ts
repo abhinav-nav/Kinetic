@@ -31,6 +31,20 @@ function seed(version:number,callback:(store:IDBObjectStore)=>void){
   }
  })
 }
+test('an instruction conflict is inspectable but excluded from new approvals and old accepted indexes',async()=>{
+ const take=example()
+ take.command.text='Move green into gold.'
+ await saveTake(take)
+ await assert.rejects(saveTake(approved(take)),/Instruction check failed/)
+ assert.equal((await readTake(take.id))?.review,'pending')
+ const prior=approved(take)
+ assert.equal((await unpack(await pack(prior))).command.text,take.command.text)
+ await saveTake({...prior,review:'excluded'})
+ assert.equal((await readTake(take.id))?.review,'excluded')
+ globalThis.indexedDB=new IDBFactory()
+ await seed(1,s=>{s.add(prior)})
+ await assert.rejects(exportIndex(),/No index was exported/)
+})
 test('migrates version one evidence without changing payload checksums',async()=>{
  const a=example(),b=approved(example())
  const raw=await pack(a)

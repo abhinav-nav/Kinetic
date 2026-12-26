@@ -1,0 +1,458 @@
+[
+ {
+  "motion": {
+   "object": "red",
+   "bin": "blue"
+  },
+  "condition": "Settled",
+  "frames": 27,
+  "scores": [
+   {
+    "task": {
+     "object": "red",
+     "bin": "blue"
+    },
+    "kind": "submitted"
+   },
+   {
+    "task": {
+     "object": "red",
+     "bin": "gold"
+    },
+    "kind": "alternative"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "blue"
+    },
+    "kind": "alternative"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "gold"
+    },
+    "kind": "alternative"
+   }
+  ]
+ },
+ {
+  "motion": {
+   "object": "red",
+   "bin": "gold"
+  },
+  "condition": "Settled",
+  "frames": 27,
+  "scores": [
+   {
+    "task": {
+     "object": "red",
+     "bin": "blue"
+    },
+    "kind": "alternative"
+   },
+   {
+    "task": {
+     "object": "red",
+     "bin": "gold"
+    },
+    "kind": "submitted"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "blue"
+    },
+    "kind": "alternative"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "gold"
+    },
+    "kind": "alternative"
+   }
+  ]
+ },
+ {
+  "motion": {
+   "object": "green",
+   "bin": "blue"
+  },
+  "condition": "Settled",
+  "frames": 27,
+  "scores": [
+   {
+    "task": {
+     "object": "red",
+     "bin": "blue"
+    },
+    "kind": "alternative"
+   },
+   {
+    "task": {
+     "object": "red",
+     "bin": "gold"
+    },
+    "kind": "alternative"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "blue"
+    },
+    "kind": "submitted"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "gold"
+    },
+    "kind": "alternative"
+   }
+  ]
+ },
+ {
+  "motion": {
+   "object": "green",
+   "bin": "gold"
+  },
+  "condition": "Settled",
+  "frames": 27,
+  "scores": [
+   {
+    "task": {
+     "object": "red",
+     "bin": "blue"
+    },
+    "kind": "alternative"
+   },
+   {
+    "task": {
+     "object": "red",
+     "bin": "gold"
+    },
+    "kind": "alternative"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "blue"
+    },
+    "kind": "alternative"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "gold"
+    },
+    "kind": "submitted"
+   }
+  ]
+ },
+ {
+  "motion": {
+   "object": "red",
+   "bin": "blue"
+  },
+  "condition": "Exit and return",
+  "frames": 27,
+  "scores": [
+   {
+    "task": {
+     "object": "red",
+     "bin": "blue"
+    },
+    "kind": "none"
+   },
+   {
+    "task": {
+     "object": "red",
+     "bin": "gold"
+    },
+    "kind": "none"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "blue"
+    },
+    "kind": "none"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "gold"
+    },
+    "kind": "none"
+   }
+  ]
+ },
+ {
+  "motion": {
+   "object": "red",
+   "bin": "gold"
+  },
+  "condition": "Exit and return",
+  "frames": 27,
+  "scores": [
+   {
+    "task": {
+     "object": "red",
+     "bin": "blue"
+    },
+    "kind": "none"
+   },
+   {
+    "task": {
+     "object": "red",
+     "bin": "gold"
+    },
+    "kind": "none"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "blue"
+    },
+    "kind": "none"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "gold"
+    },
+    "kind": "none"
+   }
+  ]
+ },
+ {
+  "motion": {
+   "object": "green",
+   "bin": "blue"
+  },
+  "condition": "Exit and return",
+  "frames": 27,
+  "scores": [
+   {
+    "task": {
+     "object": "red",
+     "bin": "blue"
+    },
+    "kind": "none"
+   },
+   {
+    "task": {
+     "object": "red",
+     "bin": "gold"
+    },
+    "kind": "none"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "blue"
+    },
+    "kind": "none"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "gold"
+    },
+    "kind": "none"
+   }
+  ]
+ },
+ {
+  "motion": {
+   "object": "green",
+   "bin": "gold"
+  },
+  "condition": "Exit and return",
+  "frames": 27,
+  "scores": [
+   {
+    "task": {
+     "object": "red",
+     "bin": "blue"
+    },
+    "kind": "none"
+   },
+   {
+    "task": {
+     "object": "red",
+     "bin": "gold"
+    },
+    "kind": "none"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "blue"
+    },
+    "kind": "none"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "gold"
+    },
+    "kind": "none"
+   }
+  ]
+ },
+ {
+  "motion": {
+   "object": "red",
+   "bin": "blue"
+  },
+  "condition": "Brief loss",
+  "frames": 27,
+  "scores": [
+   {
+    "task": {
+     "object": "red",
+     "bin": "blue"
+    },
+    "kind": "uncertain"
+   },
+   {
+    "task": {
+     "object": "red",
+     "bin": "gold"
+    },
+    "kind": "uncertain"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "blue"
+    },
+    "kind": "uncertain"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "gold"
+    },
+    "kind": "uncertain"
+   }
+  ]
+ },
+ {
+  "motion": {
+   "object": "red",
+   "bin": "gold"
+  },
+  "condition": "Brief loss",
+  "frames": 27,
+  "scores": [
+   {
+    "task": {
+     "object": "red",
+     "bin": "blue"
+    },
+    "kind": "uncertain"
+   },
+   {
+    "task": {
+     "object": "red",
+     "bin": "gold"
+    },
+    "kind": "uncertain"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "blue"
+    },
+    "kind": "uncertain"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "gold"
+    },
+    "kind": "uncertain"
+   }
+  ]
+ },
+ {
+  "motion": {
+   "object": "green",
+   "bin": "blue"
+  },
+  "condition": "Brief loss",
+  "frames": 27,
+  "scores": [
+   {
+    "task": {
+     "object": "red",
+     "bin": "blue"
+    },
+    "kind": "uncertain"
+   },
+   {
+    "task": {
+     "object": "red",
+     "bin": "gold"
+    },
+    "kind": "uncertain"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "blue"
+    },
+    "kind": "uncertain"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "gold"
+    },
+    "kind": "uncertain"
+   }
+  ]
+ },
+ {
+  "motion": {
+   "object": "green",
+   "bin": "gold"
+  },
+  "condition": "Brief loss",
+  "frames": 27,
+  "scores": [
+   {
+    "task": {
+     "object": "red",
+     "bin": "blue"
+    },
+    "kind": "uncertain"
+   },
+   {
+    "task": {
+     "object": "red",
+     "bin": "gold"
+    },
+    "kind": "uncertain"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "blue"
+    },
+    "kind": "uncertain"
+   },
+   {
+    "task": {
+     "object": "green",
+     "bin": "gold"
+    },
+    "kind": "uncertain"
+   }
+  ]
+ }
+]

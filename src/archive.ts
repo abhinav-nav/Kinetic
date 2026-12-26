@@ -1,5 +1,6 @@
 import {calibrationSchema,type Calibration} from './calibration.ts'
 import {requireContinuity} from './continuity.ts'
+import {instructionConflict} from './instruction.ts'
 import {z} from 'zod'
 import {voiceTraceSchema,timedWords} from './voiceTrace.ts'
 import {evaluate,policy,type Sample,type Result} from './engine.ts'
@@ -86,10 +87,18 @@ export function download(name:string,raw:string,type:'application/json'|'text/ht
  const url=URL.createObjectURL(new Blob([raw],{type}))
  const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)
 }
+// Preserve earlier evidence files for inspection. Reapply today's instruction
+// and motion checks when approving or exporting an accepted dataset.
+export function requireApprovalEvidence(t:Take){
+ if(t.review!=='accepted')return
+ const conflict=instructionConflict(t.command)
+ if(conflict)throw Error('Instruction check failed. '+conflict)
+ requireContinuity(t)
+}
 export function acceptedIndex(takes:Take[]){
  return takes.filter(t=>t.review==='accepted'&&(t.origin==='camera'||t.origin==='video')).map(t=>{
   const v=validate(t)
-  requireContinuity(v)
+  requireApprovalEvidence(v)
   return {id:v.id,origin:v.origin,task:v.command.task,reviewedAt:v.reviewedAt,audit:v.audit,clock:v.clock,...(v.batch?{batch:v.batch}:{})}
  })
 }

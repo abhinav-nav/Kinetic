@@ -14,6 +14,7 @@
     "bench": "tsx scripts/bench.ts",
     "bench:registration": "tsx scripts/registration.ts",
     "bench:continuity": "tsx scripts/continuity.ts",
+    "bench:pairing": "tsx scripts/pairing.ts",
     "check": "npm run test && npm run build",
     "clips": "tsx scripts/clips.ts",
     "verify-release": "tsx scripts/check-dist.mjs",

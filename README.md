@@ -8,6 +8,8 @@ Kinetic is a quality-control station for robotics data teams. It connects a spok
 
 In **Replay → Hidden detour**, select a saved Sarvam word to inspect its timing and choose **Compare ending** to examine the motion. **Exit and return** shows a different failure where both the initial placement and the ending look right. The speech example and synthetic scenes have independent clocks.
 
+**Is it a bad demonstration or the wrong instruction?** Choose **Replay → Wrong bin → Save to review → Compare all four tasks**. The same motion fits red to gold even though the request was red to blue. In **Hidden detour** no single transfer explains the motion. Kinetic leaves both takes on hold. A reviewer can investigate the mismatch without rewriting the operator’s intent. See [how Kinetic tests the instructions](docs/instructions.md).
+
 ## Open the station
 
 For a credential-free walkthrough, the [offline reviewer guide](docs/reviewer.md) accompanies the separate Kinetic-review ZIP. For live instruction capture use the full station below.
@@ -89,6 +91,7 @@ npm run check
 npm run bench
 npm run bench:registration
 npm run bench:continuity
+npm run bench:pairing -- --check
 npm run build
 ```
 

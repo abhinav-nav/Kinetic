@@ -1,4 +1,4 @@
-import {LanguageReport} from './Language.tsx'
+import {LanguageReport,PairingReport} from './Language.tsx'
 import {ReviewInsights} from './ReviewInsights.tsx'
 import {RecoveryPanel} from './RecoveryPanel.tsx'
 import {QAPanel} from './QAPanel.tsx'
@@ -75,6 +75,7 @@ function Bench({go}:{go:(s:Scene)=>void}){
  <p>{good.filter(r=>r.observed==='ready').length} of {good.length} clean trials passed. The final-frame baseline checks only where the requested block ends. Simulations share the station geometry. Physical accuracy and latency remain unmeasured.</p></>}
  <ContinuityReport replay={()=>go('return')}/>
  <RegistrationReport/>
+ <PairingReport/>
  <LanguageReport/>
  <div className="source"><a className="secondary" href="/bench.json" download="kinetic-benchmark.json"><Download/> Raw results</a><a className="primary" href="/bench.html" target="_blank" rel="noreferrer">Physical test bench <ArrowRight/></a></div></div>
 }

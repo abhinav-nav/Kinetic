@@ -177,6 +177,26 @@ test('the rehearsal queue survives backup without qualifying simulations for a r
   } finally { recovered.db.close() }
 })
 
+test('an instruction hold survives recovery even when the recorded motion is clean',async t=>{
+  const {call,db,file,owner,other}=setup(t)
+  const {input,read}=await makeSequence('Fixed mat',{object:'red',bin:'blue'},'Settled')
+  const take=makeTake({...input,origin:'test',command:{...input.command,text:'Put green in gold.'}})
+  const report=await auditPixels(take,read)
+  const projects=new Projects(db,{audit:async()=>report})
+  const {project}=await projects.handle('create',{name:'Language test'},()=>owner) as Responses['create']
+  const {ids:[id]}=await projects.handle('submit',{projectId:project.id,bundle:await pack(take)},()=>owner) as Responses['submit']
+  const saved=await call(['create',file])
+  assert.equal(saved.code,0,saved.log)
+  assert.equal((await call(['restore',file,other])).code,0)
+  const recovered=openStation(other)
+  try{
+    const {item}=await recovered.projects.handle('open',{id},()=>owner) as Responses['open']
+    assert.equal(item.hold,true)
+    assert.equal(item.finalFramePass,true)
+    assert.match(item.reason,/Instruction check failed/)
+  }finally{recovered.db.close()}
+})
+
 test('a review and frozen release survive recovery, but altered evidence blocks backup', async t=>{
   const {call,db,file,owner,other,root} = setup(t)
   // Exercise the recorded-file schema with synthetic images only in a temporary DB.

@@ -101,6 +101,7 @@ test('stop during an archive transaction still accounts for committed work',asyn
 test('conflicting or absent tasks, large selections and partial frame coverage fail before saving',async()=>{
  const e=await evidence(),io=adapter(e)
  assert(!confirmed({...cmd,task:null}))
+ assert(!confirmed({...cmd,text:'Green to gold and then red to blue.'}))
  const conflict={...cmd,check:{...cmd.check,choice:'contradicted' as const}}
  await assert.rejects(runBatch([file(1)],conflict,false,signal(),io),/supported/)
  await assert.rejects(runBatch(Array(25).fill(file(1)),cmd,true,signal(),io),/24/)

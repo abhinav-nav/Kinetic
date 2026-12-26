@@ -2,7 +2,8 @@ import {relay} from './relay.ts'
 import {existsSync, mkdirSync, readFileSync, writeFileSync, renameSync} from 'node:fs'
 import WebSocket from 'ws'
 import {z} from 'zod'
-import {cue,deniedSlot,mentioned,scopeIssue,type Task,type Command,type Outcome} from '../src/domain.ts'
+import {cue,mentioned,scopeIssue,type Task,type Command,type Outcome} from '../src/domain.ts'
+import {instructionConflict} from '../src/instruction.ts'
 if(existsSync('.env')) process.loadEnvFile('.env')
 const key=process.env.SARVAM_API_KEY?.trim()
 export const configured=Boolean(key)
@@ -34,19 +35,10 @@ const Decision=z.strictObject({object:z.enum(['red','green','unknown']),bin:z.en
 const schema={type:'object',properties:{object:{type:'string',enum:['red','green','unknown']},bin:{type:'string',enum:['blue','gold','unknown']},clear:{type:'boolean'},objectQuote:{type:'string'},binQuote:{type:'string'}},required:['object','bin','clear','objectQuote','binQuote'],additionalProperties:false}
 export function validateDecision(text:string,raw:unknown):Task|null{
  const d=Decision.parse(raw)
- if(!d.clear||d.object==='unknown'||d.bin==='unknown'||scopeIssue(text))return null
- const inText=(q:string)=>{
-  const haystack=text.toLowerCase(),needle=q.trim().toLowerCase()
-  if(!needle)return false
-  const token=/[\p{L}\p{M}\p{N}]/u
-  for(let at=haystack.indexOf(needle);at>=0;at=haystack.indexOf(needle,at+1)){
-   if(!token.test(haystack[at-1]??'')&&!token.test(haystack[at+needle.length]??''))return true
-  }
-  return false
- }
- if(!inText(d.objectQuote)||!inText(d.binQuote)||!mentioned(d.objectQuote).includes(d.object)||!mentioned(d.binQuote).includes(d.bin))return null
+ if(!d.clear||d.object==='unknown'||d.bin==='unknown')return null
+ if(!mentioned(d.objectQuote).includes(d.object)||!mentioned(d.binQuote).includes(d.bin))return null
  const task={object:d.object,bin:d.bin}
- return deniedSlot(text,task)?null:task
+ return instructionConflict({text,task,source:'Sarvam',evidence:[d.objectQuote,d.binQuote]})?null:task
 }
 export async function parse(text:string):Promise<Command>{
  const j=await request('v2/chat/completions',{model:'sarvam-105b-conversations',max_tokens:160,temperature:0,messages:[

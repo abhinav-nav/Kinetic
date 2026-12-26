@@ -134,6 +134,8 @@ test('valid envelope checksums cannot promote a simulation, disputed task, or pe
     {...t,clock:undefined},
     {...t,review:'pending',reviewedAt:undefined},
     {...t,review:'excluded'},
+    {...t,command:{...t.command,text:'Put green in gold.'}},
+    {...t,command:{...t.command,source:'Sarvam',text:'Put red in blue.',evidence:['red','gold']}},
     {...t,command:{...t.command,check:{choice:'unclear',probabilities:{supported:0,contradicted:0,unclear:1},ms:1}}}
   ]
   for(const take of invalid){

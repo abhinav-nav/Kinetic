@@ -6,6 +6,7 @@ import {z} from 'zod'
 import {validate,unpack,pack,type Take} from '../src/archive.ts'
 import {auditSummary,type AuditReport} from '../src/forensics.ts'
 import {requireContinuity} from '../src/continuity.ts'
+import {instructionConflict} from '../src/instruction.ts'
 import {finalFrame,policy} from '../src/engine.ts'
 import type {TeamManifest} from '../src/checkRelease.ts'
 import type {User,Project,Item,Event,Release,Snapshot} from '../src/workspaceApi.ts'
@@ -66,7 +67,8 @@ function checkApproval(t:Take,report:AuditReport){
  if(t.result.status!=='ready'||report.level==='discrepancy'||report.replay.status!=='ready')
   throw new ProjectError(422,'This evidence is held. Exclude it and collect a replacement.')
  if(report.level==='inspect'&&!t.note.trim())throw new ProjectError(422,'Explain the flagged evidence in a reviewer note.')
- if(t.command.check&&t.command.check.choice!=='supported')throw new ProjectError(422,'The speech check did not support this instruction.')
+ const conflict=instructionConflict(t.command)
+ if(conflict)throw new ProjectError(422,'Instruction check failed. '+conflict)
  try{requireContinuity(t);validate(t)}catch{throw new ProjectError(422,'This recording cannot be approved under the current motion policy.')}
 }
 type Prepared={evidence:Take,report:AuditReport,source:string}
@@ -155,10 +157,10 @@ export class Projects{
   if(this.db.prepare('SELECT id FROM kt_items WHERE project=? AND (take_id=? OR source=?)').get(project,t.id,source))
    throw new ProjectError(409,'This project already contains the take or its frame sequence.')
   const id=randomUUID(),raw=JSON.stringify(report),simulated=t.origin==='fixture'||t.origin==='test'
-  const disputed=t.command.check&&t.command.check.choice!=='supported'
+  const disputed=instructionConflict(t.command)
   const item:Item={id,projectId:project,takeId:t.id,version:1,created:this.time(),submittedBy:user.name,
    origin:t.origin,simulated,task:t.command.task,source:t.command.source,result:t.result,audit:report.level,
-   reason:disputed?'Instruction check disagreed.':report.level==='discrepancy'||t.result.status==='ready'&&report.level==='inspect'
+   reason:disputed?'Instruction check failed. '+disputed:report.level==='discrepancy'||t.result.status==='ready'&&report.level==='inspect'
     ?report.findings[0]?.reason??t.result.reason:t.result.reason,
    hold:!!disputed||t.result.status!=='ready'||report.level==='discrepancy'||report.replay.status!=='ready',
    review:'pending',reviewedBy:null,reviewedAt:null,note:'',claim:null,sha256:digest(t),

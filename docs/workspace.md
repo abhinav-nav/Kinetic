@@ -10,6 +10,8 @@ The three examples are synthetic. The full station renders them and runs its ind
 
 The sample session is separate from any signed-in workspace. A tab can resume through refresh using session storage. **Reset sample** replaces the project with fresh IDs and clears the decisions, keeping the original 15-minute deadline. **Exit sample** discards the project. Closing the tab alone leaves the temporary project in memory until it expires or the station stops. Up to 12 practice sessions can coexist on one server.
 
+**Check the instruction.** A practice review shows a separate saved Sarvam example for the same task. In a project, only a submitted Sarvam command supplies the transcript, literal quotes, available word timings, translation and Prism result. Inspect the original before relying on the translation. Select **Compare all four tasks** to review the same observed motion under different instructions. A candidate match never changes a label or unlocks an approval. See [instruction checks and limits](instructions.md).
+
 ## Rehearse in a persistent team project
 
 1. Open **Workspace** and create the first station owner. Choose a member name of 2–48 characters and a dedicated password of 12–128 characters.

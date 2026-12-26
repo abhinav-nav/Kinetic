@@ -1,0 +1,28 @@
+/* Inline language evidence shares the review card with its task comparison. */
+.kcp{min-width:0;overflow-wrap:anywhere;margin-bottom:17px}
+.kcp h3{display:flex;align-items:center;gap:8px;font-size:16px;line-height:1.35}
+.kcp h3 svg{color:#12624c;flex-shrink:0}
+.kw .kcp p{font-size:12px;line-height:1.45;margin:6px 0 0}
+.kcp [data-color=red]{--cp-hue:#cd392d;--cp-ink:#87271c;--cp-tint:#ffe6df}
+.kcp [data-color=green]{--cp-hue:#138255;--cp-ink:#075a3b;--cp-tint:#dcf1e6}
+.kcp [data-color=blue]{--cp-hue:#346ac1;--cp-ink:#1b4c8d;--cp-tint:#dfeaff}
+.kcp [data-color=gold]{--cp-hue:#bf8416;--cp-ink:#794900;--cp-tint:#fff0c4}
+.kw .kcp .kcp-transcript{white-space:pre-wrap;font-size:16px;line-height:1.62;font-weight:580;color:var(--ink);margin-top:9px}
+.kcp .kcp-transcript button{display:inline;padding:1px 0;border-radius:4px;color:var(--cp-ink,inherit);background:var(--cp-tint,transparent);font:inherit;text-decoration:underline dotted;text-underline-offset:3px;white-space:pre-wrap;overflow-wrap:anywhere}
+.kcp .kcp-transcript button:hover,.kcp .kcp-transcript button[aria-pressed=true]{color:white;background:var(--cp-ink,#1e5553);text-decoration:none}
+.kcp .kcp-time{display:block;font-size:11px;line-height:1.45;color:#526a62;margin-top:3px}
+.kcp .kcp-time:has(bdi){font:550 11px/1.45 var(--mono);color:#155942}
+.kcp .kcp-gloss strong,.kcp .kcp-source strong{color:#294b48;margin-right:4px}
+.kcp dl,.kcp dt,.kcp dd{margin:0}
+.kcp .kcp-slots{display:grid;gap:6px;background:#f0f5ef;border-radius:9px;margin-top:10px;padding:10px 11px}
+.kcp .kcp-slots>div,.kcp .kcp-slots dt,.kcp .kcp-slots dd,.kcp .kcp-prism dl>div{display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;font-size:12px;min-width:0}
+.kcp .kcp-slots dt{font-weight:620;gap:6px}
+.kcp .kcp-slots dt i{width:9px;height:9px;background:var(--cp-hue);border-radius:3px}
+.kcp .kcp-slots dd{justify-content:flex-start;color:#375652}
+.kcp .kcp-slots dd span,.kcp .kcp-prism dd{font:550 11px/1.4 var(--mono);letter-spacing:-.025em;white-space:nowrap}
+.kcp .kcp-prism{margin-top:9px;font-size:12px}
+.kcp .kcp-prism summary{cursor:pointer;font-size:13px;font-weight:620;padding:5px 0;color:#14604c}
+.kcp .kcp-prism:not([data-choice=supported]) summary{color:#8b3617}
+.kcp .kcp-prism summary span{font-size:11px;font-weight:450;margin-left:4px}
+.kcp .kcp-prism dl{margin-top:7px;display:grid;gap:4px}
+.kw .kcp .kcp-warning{color:#8b3617;background:#fff2e5;border-radius:6px;padding:7px 9px}

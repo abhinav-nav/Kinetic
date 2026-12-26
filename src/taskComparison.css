@@ -1,0 +1,19 @@
+.kf{min-width:0}
+.kw .kf:not(:first-child){margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+.kf h3,.kf strong,.kf button b{display:flex;align-items:center;gap:7px}
+.kf p,.kw .kf p{font-size:13px;color:#516762;line-height:1.5;margin:9px 0 0}
+.kf .kf-answer,.kw .kf .kf-answer{font-size:14px;color:#244641;margin:6px 0}
+.kf summary{font-weight:625;font-size:13px;color:var(--green);cursor:pointer;padding:5px 0}
+.kf-rows{display:grid;gap:5px;margin-top:12px}
+.kf button{width:100%;justify-content:space-between;background:#f3f6f2;text-align:left;padding:10px 12px;border-radius:9px}
+.kf button.kf-match{background:#e1f3e7}
+.kf button:hover{box-shadow:inset 0 0 0 1px #79a69b}
+.kf button strong{font-size:14px;flex-wrap:wrap;gap:4px}
+.kf button strong svg{width:13px;height:13px}
+.kf button span span{display:block;color:#506861;font-size:12px;line-height:1.4;margin-top:4px}
+.kf button b{font:600 12px var(--mono);color:var(--green);white-space:nowrap}
+.kf button b svg{width:13px}
+.kf button small{color:var(--green);font-size:10px;letter-spacing:0;text-transform:uppercase;margin-left:4px}
+.kf-standalone{padding:20px 24px;margin-top:18px}
+@media(min-width:800px){.kf-standalone .kf-rows{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.kf-standalone{padding:15px}.kf button{padding:9px}}

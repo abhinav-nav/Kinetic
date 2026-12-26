@@ -14,8 +14,8 @@ import { pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { Identity } from '../server/identity.ts'
 import { Projects } from '../server/projects.ts'
-import { validate } from '../src/archive.ts'
-import { requireContinuity } from '../src/continuity.ts'
+import { validate, requireApprovalEvidence } from '../src/archive.ts'
+import { instructionConflict } from '../src/instruction.ts'
 import { auditSummary, type AuditReport } from '../src/forensics.ts'
 import { finalFrame, policy } from '../src/engine.ts'
 import { readRelease, type TeamManifest } from '../src/checkRelease.ts'
@@ -128,7 +128,7 @@ async function inspect(db: sqlite.DatabaseSync) {
       const source = createHash('sha256')
       if (base.scene) source.update(JSON.stringify([base.scene,base.command.task,base.samples]))
       else for (const frame of base.frames ?? []) source.update(frame).update('\n')
-      const disputed = base.command.check && base.command.check.choice !== 'supported'
+      const disputed = instructionConflict(base.command)
       const hold = !!disputed || base.result.status !== 'ready' ||
         report.level === 'discrepancy' || report.replay.status !== 'ready'
       insist(item.id === row.id && item.projectId === row.project && item.takeId === row.take_id &&
@@ -142,7 +142,7 @@ async function inspect(db: sqlite.DatabaseSync) {
         isDeepStrictEqual(base.audit, auditSummary(report)),
         'Evidence or pixel report mismatch.')
       const take = validate({ ...base, review: item.review, reviewedAt: item.reviewedAt ?? undefined, note: item.note })
-      requireContinuity(take)
+      requireApprovalEvidence(take)
       if (take.review === 'accepted') {
         insist(!hold && item.reviewedBy && item.reviewedAt &&
           (report.level !== 'inspect' || take.note.trim()), 'Invalid approval.')

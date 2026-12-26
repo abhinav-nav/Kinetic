@@ -1,5 +1,4 @@
-import {acceptedIndex,evidenceDigest,validate,type Take} from './archive.ts'
-import {requireContinuity} from './continuity.ts'
+import {acceptedIndex,evidenceDigest,requireApprovalEvidence,validate,type Take} from './archive.ts'
 
 export type QueueEntry=Omit<Take,'frames'>&{jpegBytes:number,evidenceSha256?:string}
 const name='kinetic-station'
@@ -99,7 +98,7 @@ function sameCapture(a:Take,b:Take){
 }
 export async function saveTake(take:Take,fromCapture=false):Promise<QueueEntry[]>{
  const item=validate(take)
- requireContinuity(item)
+ requireApprovalEvidence(item)
  const evidenceSha256=await evidenceDigest(item)
  const stores=fromCapture?[metadata,evidence,drafts,chunks]:[metadata,evidence]
  return atomic(stores,'readwrite',(tx,done,fail)=>{

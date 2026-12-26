@@ -22,6 +22,10 @@ The portable edition uses pixel reports measured from these three simulations at
 
 ## See why time matters
 
+**Check the task.** In sample review, the submitted instruction comes from the local parser. The separate **Saved Sarvam example** shows a synthetic Hindi command for that same task. Click **neele** to see its speech time. Choose **Compare all four tasks** and select a row to seek in the motion. The two clocks are independent.
+
+**Test another explanation.** In **Replay → Wrong bin**, choose **Save to review**. Only red to gold fits the motion. Kinetic retains the requested red to blue and blocks approval. In **Validation → Instruction and motion**, choose a correction or the two-transfer prompt to test how the interpretation affects a fixed set of clips.
+
 **Start in Replay.** Choose **Compare ending**. Red ends in blue, but green moved first. Click **Loop decision**. The endpoint stays fixed while the operator’s extra move repeats. Use the word buttons to inspect the saved speech timing. Speech and motion have separate clocks.
 
 **Choose Exit and return.** Red reaches blue, stays long enough for a successful first decision, leaves and returns. The first decision and final picture both pass. **Loop change** shows the later movement that blocks approval. Use either slider and the arrow keys to inspect one frame at a time. **Save to review** runs an independent visual check against the stored trace.

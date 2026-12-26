@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {digest,evidenceDigest,unpack,type Take} from './archive.ts'
+import {digest,evidenceDigest,requireApprovalEvidence,unpack,type Take} from './archive.ts'
 import {requireContinuity} from './continuity.ts'
 import {evaluate,policy} from './engine.ts'
 import {auditSummary,type AuditReport} from './forensics.ts'
@@ -57,9 +57,8 @@ async function evidence(raw:string,simulations:ReadonlySet<string>,canonical:boo
   const t=await unpack(raw)
   if(t.review!=='accepted'||!t.reviewedAt||t.result.status!=='ready'||!t.audit||
     !t.clock||!t.frames||!['camera','video'].includes(t.origin)||t.command.source==='Fixture'||
-    (t.command.check&&t.command.check.choice!=='supported')||
     (t.batch&&simulations.has(t.batch.sha256)))throw Error()
-  requireContinuity(t)
+  requireApprovalEvidence(t)
   const sha256=await evidenceDigest(t)
   // unpack verifies the included checksum and replays the motion. Recheck the
   // canonical envelope too, rejecting extra fields dropped by nested schemas.

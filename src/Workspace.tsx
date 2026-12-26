@@ -8,6 +8,9 @@ import {type QueueEntry, readTake} from './storage.ts'
 import {download,pack,unpack,digest,type Capture} from './archive.ts'
 import {cap,other,time,titles} from './domain.ts'
 import {Evidence,EvidenceComparison,TaskLine,Timeline} from './view.tsx'
+import {TaskComparison} from './TaskComparison.tsx'
+import {CommandProof} from './CommandProof.tsx'
+import {instructionConflict} from './instruction.ts'
 import {excursionFrame,frameIndex,playerKey,stepTime,loopTime,eventWindow} from './playback.ts'
 import {offscreen,simulate} from './scene.ts'
 import {team,teamArchive,setTeamToken,TeamError,type Release,type Item,type Event as TeamEvent,type Project,type Responses,type Snapshot,type User} from './workspaceApi.ts'
@@ -457,7 +460,11 @@ type Action='claim'|'release'|'accepted'|'excluded'
 export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sample=false}:{
  record:Detail,events:TeamEvent[],user:User,act:(a:Action,note?:string)=>void,back:()=>void,refresh:()=>void,sample?:boolean
 }&Base){
- const {take,report,item}=record
+ const {take,report}=record
+ // Older workspaces can contain reviews that predate instruction checks.
+ // Preserve the original decision and show the current hold on inspection.
+ const conflict=instructionConflict(take.command)
+ const item=conflict?{...record.item,hold:true,reason:'Instruction check failed. '+conflict}:record.item
  const now=useNow(),mine=hasClaim(item,now)&&item.claim?.userId===user.id
  const [note,write]=useState(''),[save,prepare]=useState(false)
  const decoded=report.continuity?.decoded,recorded=report.continuity?.recorded
@@ -474,6 +481,12 @@ export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sampl
  const [at,seek]=useState(compare?preview:focus),[playing,play]=useState(false),[hide,toggle]=useState(false),[loop,repeat]=useState(false)
  const end=take.samples.at(-1)!.t
  const point=frameIndex(take.samples,at)
+ const slider=useRef<HTMLInputElement>(null)
+ function inspect(ms:number){
+  go(ms)
+  slider.current?.focus({preventScroll:true})
+  slider.current?.closest('section')?.scrollIntoView({block:'center'})
+ }
  function go(n:number){play(false);repeat(false);seek(Math.max(0,Math.min(n,end)))}
  function start(){
   if(playing){go(at);return}
@@ -532,7 +545,7 @@ export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sampl
      <button className="icon play" onClick={start} aria-label={playing?'Pause motion':'Play motion'}>{playing?<Pause/>:<Play/>}</button>
      <button className="icon" onClick={()=>go(stepTime(take.samples,at,-1))} aria-label="Step back"><StepBack/></button>
      <button className="icon" onClick={()=>go(stepTime(take.samples,at,1))} aria-label="Step forward"><StepForward/></button>
-     <input aria-label="Review motion" aria-valuetext={description} type="range" min={0} max={end||1} value={at} onChange={e=>go(+e.target.value)} onKeyDown={keys}/>
+     <input ref={slider} aria-label="Review motion" aria-valuetext={description} type="range" min={0} max={end||1} value={at} onChange={e=>go(+e.target.value)} onKeyDown={keys}/>
      <span className="kw-mono">{time(at)}</span>
     </div>
     <div className="kw-actions kw-jump">
@@ -601,6 +614,10 @@ export function ReviewDetail({record,events,busy,user,job,act,back,refresh,sampl
      <button className="primary" disabled={busy} onClick={()=>act('claim')}><FileCheck2/> Claim review</button>
     </>}
    </aside>
+   <div className="panel kw-pad kw-comparison">
+    <CommandProof command={take.command} sample={sample}/>
+    <TaskComparison take={take} report={report} inspect={inspect}/>
+   </div>
    <Activity events={events.filter(e=>e.itemId===item.id)} items={[item]} busy={busy}/>
   </div>
  </div>

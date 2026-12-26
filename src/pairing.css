@@ -1,0 +1,17 @@
+.pair-bench label{display:flex;flex-direction:column;gap:8px;max-width:44rem;margin:20px 0 12px;font-weight:630;font-size:14px}
+.pair-bench select{width:100%;min-width:0;max-width:100%;font-weight:500;background:#fff;padding:11px;font-size:15px}
+.pair-readings{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pair-readings>div{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:8px;background:#fff}
+.pair-readings span{font-size:13px;color:#4f6a62}
+.pair-readings b{font-size:15px}
+.pair-bench .pair-warning{background:#fff0e5;color:#963800;border-radius:8px;padding:12px 14px}
+.pair-bench [data-kind=submitted]{background:#dff5d8;color:#104a25;font-weight:650}
+.pair-bench [data-kind=none]{color:#9e360a}
+@media(max-width:680px){
+ .pair-readings{grid-template-columns:1fr}
+ .pair-readings>div{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+ .language.pair-bench{padding:14px 10px}
+ .pair-bench table{white-space:normal;table-layout:fixed;overflow-wrap:anywhere}
+ .pair-bench table th,.pair-bench table td{font-size:12px;padding:11px 5px;min-width:0;line-height:1.4}
+ .pair-bench table th:first-child{width:29%}
+}

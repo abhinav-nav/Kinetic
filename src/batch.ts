@@ -2,6 +2,7 @@ import {makeTake,type Capture,type Take} from './archive.ts'
 import {auditSummary,type AuditReport} from './forensics.ts'
 import {policy} from './engine.ts'
 import {continuity} from './continuity.ts'
+import {instructionConflict} from './instruction.ts'
 import type {Command} from './domain.ts'
 
 export const maxClips=24,maxFileSize=64*1024*1024
@@ -21,10 +22,10 @@ type IO={
 }
 export class ClipIssue extends Error{}
 export function confirmed(cmd?:Command):cmd is Capture['command']{
- return !!cmd?.task&&(!cmd.check||cmd.check.choice==='supported')
+ return !!cmd?.task&&!instructionConflict(cmd)
 }
 export function triage(t:Take):'hold'|'inspect'|'review'{
- if(t.result.status!=='ready'||t.audit?.level==='discrepancy')return 'hold'
+ if(instructionConflict(t.command)||t.result.status!=='ready'||t.audit?.level==='discrepancy')return 'hold'
  const issue=continuity(t.samples,t.command.task,t.result)
  if(issue?.severity==='discrepancy')return 'hold'
  return issue||t.audit?.level==='inspect'?'inspect':'review'
