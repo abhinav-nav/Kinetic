@@ -1,6 +1,6 @@
 # Kinetic public reviewer
 
-This release is a public, read-only web service. Browser users can open all three physical datasets, inspect saved Sarvam proposals, flag or confirm instructions, and download reviews or training data. They can audit their own CSV and JSONL logs and inspect prepared LeRobot folders. No account, API key, database or browser device permission is required.
+This release is a public, read-only web service. Browser users can open all three physical datasets, inspect saved Sarvam proposals, flag or confirm instructions, and download reviews or training data. They can audit their own CSV and JSONL logs and inspect prepared LeRobot folders. No account, API key, server database or browser device permission is required.
 
 ## Launch
 
@@ -17,7 +17,8 @@ A static host can use just the contents of site/ if it supports HTTPS, byte-rang
 - Select **Try product**, then **Compare the cut**. Check both wrist frames and inspect a proposal. Confirm it only if justified. Open **Prepare split** and download a split. Pending proposals require explicit opt-in.
 - Select **Open my data**. Download the example CSV or open your own action log. Review the gaps, inspect channels, and download decisions. Prepared LeRobot folders are handled in the same browser. New folders require a matching label file for semantic review.
 - CSV and JSONL accept up to 8 MiB and 25,000 rows. Use the in-product format examples. To resume, reopen the original data and choose **Import** to load your saved review JSON. For CSV and JSONL the original bytes must match, even if the filename changes.
-- Imported data stays in the browser. Export decisions before leaving. Browser downloads, saved reviews, camera files and local storage remain under the visitor's control.
+- **Save project** opts into a local copy. Wait for **Saved**, then reopen **Projects** on the same site and browser profile to resume. Kinetic stores notes and decisions automatically. Imported files need room for a private copy of up to 256 MiB per project. Reference datasets use the installed recordings.
+- Anyone using the same browser profile can open the project. Clearing site data, browser eviction or changing the site address can remove access. Keep the original recordings and export a review JSON for backup. No visitor data is uploaded to this service.
 
 ## Boundaries
 

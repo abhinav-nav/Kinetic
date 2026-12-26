@@ -9,6 +9,6 @@ const failed=()=>({
 })
 // Separate loaders keep Vite's CSS preloads tied to the selected entry.
 const Surface=!station?lazy(()=>import('./Home.tsx').catch(failed)):
- import.meta.env.MODE==='web'||query.get('station')==='import'?
+ import.meta.env.MODE==='web'||['import','projects','project'].includes(query.get('station')??'')?
  lazy(()=>import('./PublicStation.tsx').catch(failed)):lazy(()=>import('./App.tsx').catch(failed))
 createRoot(document.getElementById('root')!).render(<Suspense fallback={<div className="boot" role="status">Opening Kinetic…</div>}><Surface/></Suspense>)

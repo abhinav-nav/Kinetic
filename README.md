@@ -14,6 +14,10 @@
 
 **Run the audits** with `npm run audit:field`. The full source includes 103 episodes with two camera views and 50 more episodes with a wrist view. Dataset inputs from EvntCN, Z0217 and Luc Salommez are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kinetic extracts numeric CSVs and silent viewing copies, calculates findings and writes drafts to `.runtime/robotics`. The optional Sarvam speech workflow is separate.
 
+**Pick up a review later.** Choose **Save project** on a real dataset and give it a name. After the first save, notes, decisions and episode position save automatically. Wait for **Saved** before leaving. **Projects** lists local reviews, with direct links to pending episodes, flags and integrity holds. Choose **Export review** for a portable backup.
+
+The project lives in IndexedDB on this browser profile and origin. A reference set uses the installed recordings. A log or prepared folder needs space for a verified local copy of the input (256 MiB maximum per project). Clearing site data or browser eviction may remove it. Anyone using the same browser profile can access it. If another tab has changed the project, save a separate copy. These projects are separate from the authenticated team workspace for captured takes.
+
 **Import your own data.** Drop a single camera clip or a robot action log onto Overview. Kinetic previews a video before recording and checks JSONL or CSV logs in memory.
 
 **[Audit a synthetic trajectory](http://127.0.0.1:4173/?station=trajectories&example=1)**. Locate three missing frames, inspect the controller commands and export the findings. Open **File format and limits** to download the synthetic JSONL example. See [supported fields, limits and checks](docs/trajectory-audit.md).

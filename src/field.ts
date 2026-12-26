@@ -12,7 +12,7 @@ export type Clip={id:number,frames:number,source:string|null,part:string|null,ta
 export type Pack={version:'kinetic.field.v1',name:string,repo:string,revision:string,license:string,robot:string,format:string,fps:number,frames:number,
  actions:string[],states:string[],cameras:string[],episodes:Clip[],csv:string}
 type Inspection={summary:ReturnType<typeof import('./evidence.ts').planMining>['summary']}|{reason:string}
-export type Field={pack:Pack,inspection?:Inspection,annotations?:import('./semantic.ts').AnnotationSet,key?:Key,files?:Map<string,File>}
+export type Field={pack:Pack,documents?:File[],manifestHash?:string,inspection?:Inspection,annotations?:import('./semantic.ts').AnnotationSet,key?:Key,files?:Map<string,File>}
 export type FieldResult={report:Report,field:Field}
 export function sourceURL(p:Pack){return 'https://huggingface.co/datasets/'+p.repo+'/tree/'+p.revision}
 export function orientationChange(a:number[],b:number[]){
@@ -128,6 +128,8 @@ export async function importFolder(files:File[]){
  }
  const labels=files.filter(f=>f.name==='kinetic-labels.json')
  if(labels.length>1)throw Error('Choose a folder with only one kinetic-labels.json file.')
+ d.field.documents=[manifests[0],...labels]
+ d.field.manifestHash=await (await import('./fileDigest.ts')).digest(bytes)
  if(labels.length)await (await import('./sidecar.ts')).importLabels(d,bytes,labels[0])
  else{
   const {planMining}=await import('./evidence.ts')

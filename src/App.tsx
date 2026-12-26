@@ -98,6 +98,15 @@ function App(){
  const [edition,identify]=useState<'loading'|'station'|'review'|'offline'>('loading')
  const teamAvailable=edition==='station'
  const desk=useRef<Dataset|undefined>(undefined)
+ // Keep a project save in progress from being discarded during a full navigation.
+ useEffect(()=>{
+  function before(e:BeforeUnloadEvent){
+   const data=desk.current
+   if(data?.project&&data.checks!==data.project.saved){e.preventDefault();e.returnValue=true}
+  }
+  window.addEventListener('beforeunload',before)
+  return ()=>window.removeEventListener('beforeunload',before)
+ },[])
  const [input,importFile]=useState<File>()
  const [loading,pending]=useState(false),[exporting,busy]=useState(false)
  const [usage,quota]=useState<{occupied:number,available:number}>()
@@ -203,6 +212,7 @@ function App(){
    })}
   </nav>
   <div className="station-meta">
+   <a href="/?station=projects">Projects <ArrowUpRight/></a>
    <a href="/?sample">Sample review <ArrowUpRight/></a>
    <span><b/>{edition==='review'?'Offline reviewer':edition==='loading'?'Connecting':enabled?'Sarvam configured':'Local mode'}</span>
   </div>

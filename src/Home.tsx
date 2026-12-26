@@ -118,6 +118,7 @@ function Top(){
    <a href="#overview" className="home-logo" onClick={()=>toggle(false)} aria-label="Kinetic home"><Brand/></a>
    <nav aria-label="Main" id="home-nav" className={menu?'shown':''} onClick={()=>toggle(false)}>
     {sections.map(k=><a key={k} href={'#'+k.toLowerCase()} aria-current={current===k?'location':undefined}>{k}</a>)}
+    <a href="/?station=projects">Projects</a>
     <a href="/?station&set=ur5">Trajectory audit <ArrowUpRight/></a>
    </nav>
    {hosted?<a className="login" href={intake}>Open my data <ArrowUpRight/></a>:document.documentElement.dataset.edition==='review'?<a className="login" href="/?sample">Sample review <ArrowUpRight/></a>:<a className="login" href="/?station=workspace">Log in <ArrowUpRight/></a>}

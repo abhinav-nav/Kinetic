@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,CheckCircle2,Download,FileUp,FolderOpen,LockKeyhole} from 'lucide-react'
 import {Brand} from './Brand.tsx'
 import {LabelerHelp} from './LabelerHelp.tsx'
+import {ProjectLibrary} from './ProjectLibrary.tsx'
 import {Overview} from './Overview.tsx'
 import {localLog,fromField,type Dataset} from './desk.ts'
 import {importFolder} from './field.ts'
@@ -74,7 +75,7 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
  return <section className="intake" aria-label="Open my data">
   <div className="intake-label">01 &nbsp; / &nbsp; Robot data</div>
   <h1>Check your recordings</h1>
-  <p>Find gaps, inspect motion and export review decisions. Your files stay on this device. Export before leaving to keep your work.</p>
+  <p>Find gaps, inspect motion and export review decisions. Your files stay on this device. Save a project here or export a review to keep your work.</p>
   <input type="file" ref={log} aria-label="Robot action log" hidden accept=".csv,.jsonl,.ndjson" onChange={e=>{open(Array.from(e.target.files??[]));e.target.value=''}}/>
   <input type="file" ref={directory} aria-label="Prepared LeRobot folder" hidden multiple {...{webkitdirectory:''}} onChange={e=>{folder(Array.from(e.target.files??[]));e.target.value=''}}/>
   <div className="intake-drop" data-drag={drag} onDragOver={e=>{e.preventDefault();hover(true)}}
@@ -99,7 +100,7 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
   </details>
   <details>
    <summary>How do I resume a review?</summary>
-   <p>Use Export review before leaving. Reopen the original log or prepared folder, then choose Import in the review station and select the downloaded JSON. A new file with different data needs its own review.</p>
+   <p>Choose Save project for automatic saves in this browser. Open Projects to return. To move between devices, use Export review before leaving. Reopen the original log or prepared folder, then choose Import in the review station and select the downloaded JSON. A new file with different data needs its own review.</p>
   </details>
   <div className="intake-folder">
    <FolderOpen/><div><h2>Review video with motion</h2>
@@ -121,6 +122,7 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
 
 export default function PublicStation(){
  const query=new URLSearchParams(location.search)
+ const library=query.get('station')==='projects'
  const [view,show]=useState<'desk'|'audit'|'import'>(()=>query.get('station')==='trajectories'?'audit':query.get('station')==='import'?'import':'desk')
  const cache=useRef<Dataset|undefined>(undefined)
  const reviewUrl=useRef('/?station')
@@ -129,6 +131,7 @@ export default function PublicStation(){
  const saved=useRef<Dataset['checks']|undefined>(undefined)
  function unsaved(){
   const data=cache.current
+  if(data?.project)return data.checks!==data.project.saved&&data.checks!==saved.current
   return !!data&&data.tabSave!=='on'&&data.checks!==saved.current&&Object.values(data.checks).some(c=>c.decision||c.note?.trim())
  }
  useEffect(()=>{
@@ -143,7 +146,7 @@ export default function PublicStation(){
   show(v);window.scrollTo(0,0)
   history.replaceState(null,'',v==='desk'?reviewUrl.current:'/?station='+(v==='audit'?'trajectories':'import'))
  }
- useEffect(()=>{document.title='Kinetic — '+(view==='import'?'Open my data':view==='audit'?'Trajectory audit':'Review station')},[view])
+ useEffect(()=>{document.title='Kinetic — '+(library?'Projects':view==='import'?'Open my data':view==='audit'?'Trajectory audit':'Review station')},[view])
  function ready(data:Dataset){
   if(unsaved()&&!window.confirm('Replace the current review? Any decisions you have not exported will be lost.'))return
   reviewUrl.current='/?station'
@@ -153,17 +156,19 @@ export default function PublicStation(){
   <header className="web-rail">
    <a href="/" aria-label="Kinetic home"><Brand/></a>
    <span><LockKeyhole/>{notice}</span>
+   {!library&&<a className="kp-nav" href="/?station=projects">Projects</a>}
    {view!=='desk'&&<button onClick={()=>switchTo('desk')}><ArrowLeft/>{cache.current?'Back to review':'Review examples'}</button>}
-   {view!=='import'&&<button onClick={()=>switchTo('import')}><FolderOpen/>Open my data</button>}
+   {!library&&view!=='import'&&<button onClick={()=>switchTo('import')}><FolderOpen/>Open my data</button>}
   </header>
   <main className="station-main">
    {view==='import'&&<Intake ready={ready}/>}
-   {view==='desk'&&<Overview key={opening} cache={cache} onReviewSaved={data=>{saved.current=data.checks}} go={(f,kind)=>{
+   {library&&<ProjectLibrary/>}
+   {!library&&view==='desk'&&<Overview key={opening} cache={cache} onReviewSaved={data=>{saved.current=data.checks}} go={(f,kind)=>{
     if(kind==='Capture'){switchTo('import');return}
     file(f);switchTo('audit')
    }}/>}
    {view==='audit'&&<TrajectoryAudit initialFile={input} linked={cache.current?.field?cache.current:undefined}/>}
   </main>
-  {view==='desk'&&<footer className="web-foot"><CheckCircle2/> Browser review · Export your decisions before you leave.</footer>}
+  {!library&&view==='desk'&&<footer className="web-foot"><CheckCircle2/> Save a project in this browser or export a review for your records.</footer>}
  </div>
 }

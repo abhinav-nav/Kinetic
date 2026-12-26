@@ -9,7 +9,7 @@ import type {Field,FieldResult} from './field.ts'
 export function fromField(d:FieldResult,episodeId=0):Dataset{
  return {...d,checks:{},name:d.field.pack.name,episode:Math.max(0,d.report.episodes.findIndex(e=>e.episodeIndex===episodeId))}
 }
-export type Dataset={field?:Field,logSha256?:string,tabSave?:'on'|'unavailable',report:Report,file?:File,name:string,checks:Record<number,Review>,episode:number}
+export type Dataset={project?:import('./projects.ts').ProjectHandle,field?:Field,logSha256?:string,tabSave?:'on'|'unavailable',report:Report,file?:File,name:string,checks:Record<number,Review>,episode:number}
 export function dataset(text=trajectoryDemo(),file?:File):Dataset{
  const report=auditTrajectory(text)
  const episode=report.episodes.findIndex(e=>e.status==='hold')

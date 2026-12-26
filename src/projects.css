@@ -1,0 +1,92 @@
+/* Projects share the review station's type scale and focus treatment. */
+.web-rail a.kp-nav{margin-right:0;font-size:15px;line-height:40px}
+.web-rail a.kp-nav:hover,.kp-crumb:hover,.kp-project h3 a:hover,.kp-reference:hover h3{text-decoration:underline;text-underline-offset:4px}
+.dk .kp-title{max-width:min(40vw,280px);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:500;color:#121416}
+.dk .kp-save-status{color:#165744}
+.dk .kp-save-status:has(.lucide-triangle-alert){color:#a83d16}
+.kp-library{max-width:1180px;margin:clamp(5px,3vh,39px) auto 12vh;--rule:#dce0e3;--faint:#58616c;letter-spacing:-.01em}
+.kp-library :where(h1,h2,h3){font-family:var(--display);font-weight:400;letter-spacing:-.045em}
+.kp-library h1{font-size:clamp(44px,5.4vw,76px);line-height:1}
+.kp-library h2{font-size:clamp(26px,2.4vw,36px)}
+.kp-library p{color:var(--faint);font-size:16px;line-height:1.45}
+.kp-head,.kp-links,.kp-list-head,.kp-reference h3{display:flex;justify-content:space-between;align-items:center;gap:18px}
+.kp-head{padding-bottom:clamp(24px,4vh,51px);border-bottom:1px solid var(--rule)}
+.kp-head p{margin-top:13px;max-width:58ch;font-size:18px}
+.kp-head a,.kp-links a,.kp-tasks a{display:inline-flex;align-items:center;gap:9px}
+.kp-head>a{flex:none;background:#101114;color:white;height:48px;gap:12px;padding:0 21px;border-radius:0 10px 0 0;font-size:16px}
+.kp-head>a:hover{background:#32363d}
+.kp-head svg,.kp-links svg,.kp-tasks svg,.kp-list-head svg{width:18px;height:18px}
+.kp-list,.kp-examples{margin-top:clamp(27px,4.4vh,60px)}
+.kp-list-head{border-bottom:1px solid var(--rule);padding-bottom:18px}
+.kp-list-head h2 span{font:14px var(--code);color:var(--faint);letter-spacing:0;vertical-align:middle;margin-left:5px}
+.kp-list-head label{display:flex;align-items:center;gap:10px;padding:10px 13px;border:1px solid #cbd1d8;border-radius:7px;color:var(--faint)}
+.kp-list-head input{color:#14171a;background:none;font:15px var(--body);border:0;outline:none;max-width:180px}
+.kp-list [role=status]{padding-top:15px}
+.kp-list [role=status] button,.kp-error button{display:inline;text-decoration:underline}
+.kp-project{display:grid;grid-template-columns:minmax(0,2fr) minmax(140px,1fr) minmax(140px,1fr) auto;gap:4%;align-items:center;border-bottom:1px solid var(--rule);padding:24px 0;overflow-wrap:anywhere}
+.kp-project h3{font-size:24px;margin-bottom:4px}
+.kp-project p,.kp-tasks a,.kp-tasks span{font-size:15px}
+.kp-project time,.kp-progress span{display:block;font-size:13px;color:var(--faint);margin-top:5px}
+.kp-progress p{color:#1e2326}
+.kp-progress progress{display:block;width:100%;height:5px;border:none;background:#e6e9ec;accent-color:#175e47;margin:8px 0}
+.kp-progress progress::-webkit-progress-bar{background:#e6e9ec}
+.kp-progress progress::-webkit-progress-value{background:#175e47}
+.kp-tasks{display:grid;justify-items:start;gap:5px;color:#16498b}
+.kp-tasks a:hover{text-decoration:underline}
+.kp-tasks svg{width:14px}
+.kp-tasks span{color:#175e47}
+.kp-links{gap:12px}
+.kp-links a,.kp-links button{border:1px solid var(--rule);border-radius:6px;height:40px}
+.kp-links a{padding:0 15px}
+.kp-links button{width:40px;color:var(--faint);border-color:transparent}
+.kp-links a:hover{background:#f3f6f9}
+.kp-links button:hover{color:#b22d16;background:#fff5ec}
+.kp-examples>p{margin:6px 0 22px}
+.kp-examples>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.1vw,31px)}
+.kp-examples article{color:var(--faint);font-size:13px}
+.kp-reference{display:block;margin-bottom:8px;color:#141618}
+.kp-reference>div{position:relative;aspect-ratio:16/10;background:#171819;overflow:hidden;border-radius:7px}
+.kp-reference video{width:100%;height:100%;object-fit:cover;display:block}
+.kp-reference span{pointer-events:none;position:absolute;bottom:10px;left:10px;padding:6px 8px;color:white;background:#101114d9;font:11px var(--code);border-radius:4px}
+.kp-reference h3{font-size:clamp(20px,1.9vw,27px);margin:16px 0 5px;gap:4px}
+.kp-reference svg{width:20px;height:20px;flex-shrink:0}
+.kp-reference p{font-size:15px}
+.kp-src{text-decoration:underline;text-underline-offset:2px}
+.kp-dialog{width:min(450px,92vw);background:#fff;padding:clamp(20px,4vw,31px);border:0;color:#15171a;font:15px/1.45 var(--body);border-radius:12px;box-shadow:0 20px 80px #0002}
+.kp-dialog::backdrop{background:#0a101c70}
+.kp-dialog h2{font:400 30px/1.1 var(--display);letter-spacing:-.04em;overflow-wrap:anywhere}
+.kp-dialog p{color:#515961;margin:13px 0;font-size:15px}
+.kp-dialog label{display:block;font-weight:500;margin:20px 0}
+.kp-dialog label:focus-within{outline:none}
+.kp-dialog input{display:block;width:100%;font:16px var(--body);border:1px solid #babfc6;background:white;color:#101114;border-radius:6px;padding:11px;margin:8px 0 0}
+.kp-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:27px}
+.station .kp-actions button{color:#1c1e20;min-height:40px;padding:8px 14px;font-size:14px;border-radius:7px;border:1px solid #d9dce1}
+.station .kp-actions button:last-child{color:white;background:#141619;border-color:transparent}
+.station .kp-actions button:last-child:hover{background:#353b44}
+.station .kp-dialog>div button:last-child{background:#a52b15}
+.station .kp-dialog [role=alert],.station .kp-error{color:#952f0f;background:#fff5f1;padding:10px 13px;border-radius:6px;max-width:60ch}
+.station .kp-library>.kp-error{margin-top:20px}
+@media(max-width:960px){
+ .kp-project{grid-template-columns:minmax(0,1.5fr) minmax(130px,1fr) auto;gap:15px 5%}
+ .kp-links{grid-column:1/-1;justify-content:flex-start}
+ .kp-head p{max-width:42ch}
+}
+@media(max-width:740px){
+ .kp-head,.kp-list-head{align-items:stretch;flex-direction:column}
+ .kp-head>a{align-self:flex-start}
+ .kp-list-head input{max-width:none;min-width:0;flex:1}
+ .kp-project{grid-template-columns:minmax(0,1.3fr) auto;gap:18px 24px}
+ .kp-project>div:first-child{grid-column:1/-1}
+ .kp-links{justify-content:space-between}
+ .kp-examples>div{grid-template-columns:1fr;gap:31px}
+ .kp-reference h3{font-size:25px}
+ .kp-head p{font-size:16px}
+ .web-rail a.kp-nav{font-size:14px}
+}
+@media(max-width:400px){
+ .station.web-station .web-rail{gap:6px}
+ .web-rail .kinetic-brand{font-size:25px}
+ .web-rail button:last-child{padding:6px 8px;gap:5px}
+ .web-rail button:last-child svg{display:none}
+ .dk .kp-title{max-width:26vw}
+}

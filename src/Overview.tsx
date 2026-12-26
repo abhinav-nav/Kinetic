@@ -13,6 +13,8 @@ import {LabelerHelp} from './LabelerHelp.tsx'
 import {LabelPanel} from './LabelPanel.tsx'
 import {canUse,omittedTargets,returnConflict,type Label} from './semantic.ts'
 import {readTabReview,saveTabReview} from './reviewSession.ts'
+import {ProjectSave} from './ProjectSave.tsx'
+import {loadProject,projectError,projectLink} from './projects.ts'
 import {Training} from './Training.tsx'
 import {download} from './archive.ts'
 import './desk.css'
@@ -20,7 +22,7 @@ import './desk.css'
 const Arm=lazy(()=>import('./Arm.tsx').catch(()=>({default:({fallback}:{fallback:React.ReactNode})=><>{fallback}</>})))
 const id=(n:number)=>String(n).padStart(2,'0')
 const fmt=(v:number|null|undefined)=>v==null?'—':Math.abs(v)>99999?v.toExponential(2):v.toFixed(3)
-const browserOnly=import.meta.env.MODE==='web'||new URLSearchParams(location.search).get('station')==='import'
+const browserOnly=import.meta.env.MODE==='web'||['import','project','projects'].includes(new URLSearchParams(location.search).get('station')??'')
 const fileTypes=browserOnly?'.json,.jsonl,.ndjson,.csv':'.json,.jsonl,.ndjson,.csv,.mov,.webm,.m4v,.mp4,video/*'
 type Props={cache:React.MutableRefObject<Dataset|undefined>,onReviewSaved?:(data:Dataset)=>void,go:(file:File|undefined,kind:'Capture'|'Trajectories')=>void}
 
@@ -269,8 +271,13 @@ export function Overview(props:Props){
   if(initial)return
   const params=new URLSearchParams(location.search)
   if(!window.isSecureContext){fail('Open the HTTPS address to verify the recordings.');return}
-  if(params.get('practice')==='1'){setInitial(dataset());return}
+  if(params.get('station')!=='project'&&params.get('practice')==='1'){setInitial(dataset());return}
   let active=true
+  if(params.get('station')==='project'){
+   loadProject(params.get('id')??'',params.get('queue')).then(d=>{if(active)setInitial(d)})
+    .catch(e=>{if(active)fail(projectError(e))})
+   return ()=>{active=false}
+  }
   loadField(params.get('set')==='so101'?'so101':params.get('set')==='d1v1'?'d1v1':'ur5').then(d=>{
    if(active)setInitial(readTabReview(fromField(d,Number(params.get('episode')))))
   }).catch(()=>{if(active)fail('Could not load the robot recordings.')})
@@ -283,11 +290,15 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  const [data,set]=useState(initial)
  const folder=useRef<HTMLInputElement>(null)
  const field=data.field,pack=field?.pack,clip=pack?.episodes[data.episode]
- const [viewLabels,setView]=useState(()=>new URLSearchParams(location.search).has('labels')||!!(browserOnly&&field?.files&&field.annotations))
+ const [viewLabels,setView]=useState(()=>{
+  const params=new URLSearchParams(location.search)
+  if(initial.project)return params.has('queue')?!!field?.annotations:initial.project.labels
+  return params.has('labels')||!!(browserOnly&&field?.files&&field.annotations)
+ })
  const batch=field?.annotations,labels=!!batch&&viewLabels
  const [filter,choose]=useState(()=>{
   const name=new URLSearchParams(location.search).get('queue')??'all'
-  if(!field?.key||!['flagged','linked','subset','returns','recovery','eligible','unresolved','pending','hold','inspect','clean','wrap','idle','paired'].includes(name))return 'all'
+  if((!field?.key&&!initial.project)||!['flagged','linked','subset','returns','recovery','eligible','unresolved','pending','hold','inspect','clean','wrap','idle','paired'].includes(name))return 'all'
   return queue(initial,name,labels).some(item=>item.n===initial.episode)?name:'all'
  })
  // Each episode mounts a fresh player. Consume an explicit camera jump only on arrival.
@@ -304,7 +315,12 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  const sibling=clip?.source?pack?.episodes.find(c=>c.source===clip.source&&c.id!==clip.id):undefined
  useEffect(()=>{
   cache.current=data
-  if(new URLSearchParams(location.search).get('station')!=='')return
+  const route=new URLSearchParams(location.search).get('station')
+  if(data.project){
+   history.replaceState(null,'',projectLink(data.project.id)+(filter==='all'?'':'&queue='+filter))
+   return
+  }
+  if(route!==''&&route!=='project')return
   if(browserOnly&&(field?.files||data.file)){history.replaceState(null,'','/?station=import');return}
   if(field?.key)history.replaceState(null,'','/?station&set='+field.key+'&episode='+clip!.id+(labels?'&labels':'')+(forecast?'&forecast='+forecast.step:'')+(filter==='all'?'':'&queue='+filter))
   else if(!data.report.synthetic)history.replaceState(null,'','/?station')
@@ -351,7 +367,10 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   }else fail('Tab storage unavailable. Export your review before closing. A previous copy may remain.')
  }
  function open(next:Dataset,force=false){
-  if(!force&&Object.values(checks).some(c=>c.decision||c.note?.trim())){ask(next);return}
+  const hasDecisions=Object.values(checks).some(c=>c.decision||c.note?.trim())
+  const replacingEdits=data.project?data.project.saved!==checks||next.report===report&&hasDecisions:hasDecisions
+  if(!force&&replacingEdits){ask(next);return}
+  if(next.report!==report&&next.field?.files&&next.field.annotations)setView(true)
   resetStudy(undefined);update(next);bump(n=>n+1);ask(undefined);choose('all');remember(undefined);say('');fail('')
  }
  function change(index:number){update({...data,episode:index})}
@@ -443,7 +462,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   }}/>}
   <div className="dk-heading">
    <div className="dk-name">
-    <div className="dk-bread">{pack&&!field?.files?'Hugging Face':'Datasets'} <ChevronRight/> {pack?'LeRobot '+pack.format+' · '+pack.frames.toLocaleString('en-US')+' rows':data.file?'Local import':'Example dataset'}</div>
+    <div className="dk-bread">{data.project?<><a className="kp-crumb" href="/?station=projects">Projects</a><ChevronRight/><b className="kp-title" title={data.project.name}>{data.project.name}</b></>:pack&&!field?.files?'Hugging Face':'Datasets'} <ChevronRight/> {pack?'LeRobot '+pack.format+' · '+pack.frames.toLocaleString('en-US')+' rows':data.file?'Local import':'Example dataset'}</div>
     <div className="dk-line dk-title">
      <h1 title={data.name}>{data.name}</h1>
      <label className="dk-switch" title="Switch dataset"><ChevronsUpDown/><select aria-label="Dataset" disabled={busy||!!replace} value={field?.key??'other'}
@@ -461,6 +480,10 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
      e.target.value=''
     }}/>
     <input type="file" hidden ref={input} aria-label="Station input" accept={fileTypes} onChange={e=>{void inspect(e.target.files);e.target.value=''}}/>
+    {!report.synthetic&&<ProjectSave key={revision} data={data} labels={labels} disabled={busy||!!replace||!!incoming} complete={project=>{
+     const current=cache.current
+     if(current?.report===report)update({...current,project,tabSave:undefined})
+    }}/>}
     <button disabled={busy||!!replace} onClick={()=>input.current?.click()}><ArrowUpFromLine/>{busy?'Opening…':'Import'}</button>
     <button onClick={()=>{download('kinetic-'+(report.synthetic?'synthetic-':'')+'decisions.json',JSON.stringify(reviewFile(data),null,2));onReviewSaved?.(data);say('JSON export requested')}}><Download/>Export review</button>
     {field&&<Training key={revision+':'+labels} data={data} labels={labels} filtered={filter!=='all'}/>}
@@ -480,7 +503,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   </div>}
   {data.tabSave==='unavailable'&&<div className="dk-warn" role="alert">Tab copy unavailable. Export your review before leaving. Turn on tab saving to replace any old copy.</div>}
   {error&&<div className="dk-warn" role="alert">{error}<button aria-label="Dismiss" onClick={()=>fail('')}><X/></button></div>}
-  {replace&&<div className="dk-warn" role="alert">Replace this dataset? Export your current review first to keep its notes and decisions.
+  {replace&&<div className="dk-warn" role="alert">{data.project&&replace.report===report?'Replace the decisions saved in this project with the imported review?':'Replace this dataset? Export your current review first to keep its notes and decisions.'}
    <button onClick={()=>ask(undefined)}>Cancel</button>
    <button onClick={()=>open(replace,true)}>Replace dataset</button>
   </div>}
@@ -516,8 +539,8 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   </div>}
   {pack&&!!visible.length&&<div className="dk-origin"><strong>{clip?.task}</strong> <span>Adapted from <a href={sourceURL(pack)} target="_blank" rel="noreferrer">{pack.repo} ↗</a> · {pack.license==='CC-BY-4.0'?<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>:pack.license} · CSV &amp; resized video</span></div>}
   <div className="dk-more">
-    {field?.key&&batch?<><label className="ml-save"><input type="checkbox" checked={data.tabSave==='on'} onChange={e=>toggleTab(e.target.checked)}/>Save review in this tab</label>
-      <span>{data.tabSave==='on'?'Decisions and notes survive reloads. Uncheck to erase the tab copy. Export to keep a file.':'Export to keep decisions and notes after closing this tab.'}</span></>:
+    {data.project?<span>Changes save in this browser. Export a review JSON for a portable backup.</span>:field?.key&&batch?<><label className="ml-save"><input type="checkbox" checked={data.tabSave==='on'} onChange={e=>toggleTab(e.target.checked)}/>Save review in this tab</label>
+      <span>{data.tabSave==='on'?'Decisions and notes survive reloads. Uncheck to erase the tab copy. Export to keep a file.':'Save a project or export a review to keep decisions after closing this tab.'}</span></>:
       <><FileUp/>{pack?'Import a review JSON to resume. Export before replacing data or reloading.':browserOnly?'Reopen the original log and import your review JSON to resume.':'Drop CSV, JSONL or video. Export before replacing data or reloading.'}</>}
     <button disabled={busy||!!replace} title="Choose a folder prepared with scripts/robotics/field.py" onClick={()=>folder.current?.click()}>Open LeRobot folder</button>
     {data.file&&<button onClick={()=>void load(loadField('ur5'))}>Return to UR5</button>}
