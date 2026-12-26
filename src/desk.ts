@@ -171,6 +171,7 @@ export function restoreReview(data:Dataset,body:string):Dataset{
  if(json.fieldSha256!==data.field?.manifestHash)return wrong()
  if(p){
   if(json.source?.repo!==p.repo||json.source?.revision!==p.revision||json.synthetic!==false)return wrong()
+  if(json.semanticRun!==undefined&&json.semanticRun!==data.field?.annotations?.run)return wrong()
  }else if(!data.file||!data.logSha256||json.source!=='local'||json.logSha256!==data.logSha256||json.semanticRun!==undefined)return wrong()
  const checks:Dataset['checks']={}
  for(const [i,e] of data.report.episodes.entries()){

@@ -55,6 +55,17 @@ Keep, exclude, add notes or undo. Export review downloads local decisions. Impor
 
 The motion audit uses local calculations. Separate batch inference uses selected image crops and task metadata. The station reads those results offline. The separate [motion forecast](mining.md#test-the-export-on-a-held-out-command) measures held-out command error on the drafts. No robot was controlled. The results cannot establish task completion or robot safety.
 
+### Compare two reviews
+
+Open the same recording on each computer. Use **Export review** to pass decisions and notes as a JSON file. On the receiving side, use **Import** while the matching project is open. Kinetic compares the reviews whenever a project or tab copy is active, or the current session already contains decisions or notes. A clean, unsaved session restores a matching review directly.
+
+1. **Compare reviews** lists differences by episode with conflicts first. Choose a row or use the episode selector on a phone. Compare the recording, action and state trace with both decisions. If two flags pin different frames, switch between the current and incoming images. Each image is checked against the recorded camera file.
+2. New contributions are selected initially. Choose **Current** to skip an addition. A pending entry leaves your work intact. A motion-only keep preserves a confirmed instruction. An incoming confirmation can add training rows. Accept reviews only from people you trust. Matching the recording and proposal does not verify who wrote the review.
+3. Resolve each conflict explicitly. Select the decision and note independently. **Use both notes** joins the two messages when they fit in 600 characters. A confirmation or flag always stays attached to its own evidence. Watch the estimated full-length row count and linked recovery holds. A disputed earlier pick can pause a later confirmation while retaining the decision.
+4. Download the current review from the top of the comparison for a backup. **Apply merge** updates the active review together. Saved projects autosave in this browser. **Cancel** leaves everything as it was. **Replace instead…** asks separately before replacing the entire review, including clearing work where the file has pending entries.
+
+The resulting **Export review** and **Prepare split** use the new decisions and recompute the active holds. Keep the original reviews separately if you need each contributor’s notes and decisions. For review assignments and access controls, see the [team workspace](workspace.md).
+
 ### Resuming a prepared folder
 
 Keep the original field manifest and clips with the review. Kinetic checks the SHA-256 of the manifest when importing a review from a prepared folder. This prevents transferring a decision to the same revision converted with different cameras or changed action values. Renaming the folder is fine. Reformatting the manifest changes its checksum. The check does not establish the identity of the reviewer.

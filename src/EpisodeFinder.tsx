@@ -45,7 +45,8 @@ function describe(data:Dataset,semantic:boolean,item:WorkItem){
 }
 type Entry=ReturnType<typeof describe>
 
-function Still({data,entry}:{data:Dataset,entry:Entry}){
+type Proof=Pick<Entry,'n'|'pin'|'position'|'frame'>
+function Still({data,entry}:{data:Dataset,entry:Proof}){
  const video=useRef<HTMLVideoElement>(null)
  const field=data.field!,camera=entry.pin?.camera??0
  const cam=field.pack.episodes[entry.n].cameras[camera]
@@ -76,21 +77,16 @@ function Still({data,entry}:{data:Dataset,entry:Entry}){
  </div>
 }
 
-function Details({data,entry,open,back,semantic}:Pick<Props,'data'|'semantic'|'open'>&{entry:Entry,back:()=>void}){
- const check=data.checks[entry.id],flag=check?.flag,ep=data.report.episodes[entry.n]
- const issue=ep.issues[0]
+export function EpisodeProof({data,entry,semantic}:{data:Dataset,entry:Proof,semantic:boolean}){
+ const ep=data.report.episodes[entry.n],issue=ep.issues[0]
  const axis=semantic&&data.field?robotChannels(data.field.pack).gripperState:
   issue?.source==='action'&&ep.actionByState&&issue.axis!=null?Math.max(0,ep.actionByState.indexOf(issue.axis)):issue?.axis??0
  const trace=useMemo(()=>series(ep,axis),[ep,axis])
  const at=scale(ep).fraction(entry.position)*1000
  const [command,state]=trace.values[entry.position]
  const fmt=(n:number|null)=>n==null?'—':Math.abs(n)>9999?n.toExponential(1):Number(n.toFixed(3)).toString()
- const source=entry.waitingFor===undefined?-1:data.report.episodes.findIndex(x=>x.episodeIndex===entry.waitingFor)
- return <div className="eq-detail">
-  <div className="eq-info">
-   <button className="eq-back" onClick={back}><ArrowLeft/>Results</button>
-   <div className="eq-eyebrow"><b>Episode {id(entry.id)}</b><span>{number(entry.rows)} rows</span></div>
-   {data.field&&<Still key={entry.id} data={data} entry={entry}/>}
+ return <>
+   {data.field&&<Still key={entry.n+':'+entry.pin?.camera+':'+entry.frame} data={data} entry={entry}/>}
    <div className={'eq-signal'+(data.field?' eq-compact':'')}>
     <div><span>{semantic?'Gripper':'Axis '+axis} · F{entry.frame}</span><span>Action {fmt(command)}</span><span>State {fmt(state)}</span></div>
     <svg viewBox="0 0 1000 106" preserveAspectRatio="none" aria-label={'Axis '+axis+' commands and observations'}>
@@ -99,6 +95,18 @@ function Details({data,entry,open,back,semantic}:Pick<Props,'data'|'semantic'|'o
      <path d={trace.s} stroke="#2673b5" vectorEffect="non-scaling-stroke"/>
     </svg>
    </div>
+ </>
+}
+
+function Details({data,entry,open,back,semantic}:Pick<Props,'data'|'semantic'|'open'>&{entry:Entry,back:()=>void}){
+ const check=data.checks[entry.id],flag=check?.flag,ep=data.report.episodes[entry.n]
+ const issue=ep.issues[0]
+ const source=entry.waitingFor===undefined?-1:data.report.episodes.findIndex(x=>x.episodeIndex===entry.waitingFor)
+ return <div className="eq-detail">
+  <div className="eq-info">
+   <button className="eq-back" onClick={back}><ArrowLeft/>Results</button>
+   <div className="eq-eyebrow"><b>Episode {id(entry.id)}</b><span>{number(entry.rows)} rows</span></div>
+   <EpisodeProof data={data} entry={entry} semantic={semantic}/>
    {entry.hint&&<strong>{entry.hint}{entry.event&&entry.state==='ready'?' · '+(entry.event.open-entry.event.close)+' grip rows':''}</strong>}
    <p>{entry.reason}</p>
    {semantic&&entry.task&&entry.task!==entry.reason&&<p>Proposal · {entry.task}</p>}

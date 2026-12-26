@@ -23,6 +23,7 @@ import {ProjectSave} from './ProjectSave.tsx'
 import {loadProject,projectError,projectLink} from './projects.ts'
 import {Training} from './Training.tsx'
 import type {Visit} from './SplitReviews.tsx'
+import {CompareReviews} from './CompareReviews.tsx'
 import {EpisodeFinder} from './EpisodeFinder.tsx'
 import {counts,isWorkFilter,labelPin,reviewWork,stageFilter} from './reviewQueue.ts'
 import {download} from './archive.ts'
@@ -350,6 +351,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   else if(!data.report.synthetic)history.replaceState(null,'','/?station')
  },[cache,data,field,clip,labels,filter,forecast])
  const [replace,ask]=useState<Dataset>()
+ const [comparison,compare]=useState<{incoming:Dataset,name:string}>()
  const [incoming,preview]=useState<ReturnType<typeof previewFlags>>()
  const [revision,bump]=useState(0)
  const [queueOpen,toggleQueue]=useState(false)
@@ -463,7 +465,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   }finally{if(ticket===token.current)loading(false)}
  }
  async function inspect(files:FileList|null){
-  if(!files?.length||busy||replace||incoming||queueOpen||snapshot||receipt)return
+  if(!files?.length||busy||replace||incoming||comparison||queueOpen||splitOpen||snapshot||receipt)return
   fail('');say('')
   if(files.length!==1){fail(browserOnly?'Choose one CSV or JSONL log, or open a prepared folder.':'Choose one file. Use Capture → Batch videos for multiple recordings.');return}
   const file=files[0]
@@ -475,7 +477,11 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
    loading(true)
    try{
     const body=await file.text()
-    if(ticket===token.current)open(restoreReview(data,body))
+    if(ticket!==token.current)return
+    const incoming=restoreReview(data,body)
+    if(data.project||data.tabSave==='on'||Object.values(checks).some(r=>r.decision||r.note?.trim()))
+     compare({incoming,name:file.name})
+    else open(incoming)
    }catch(e){if(ticket===token.current)fail(e instanceof PreparedReviewError?e.message:'Open the matching dataset first, then import its exported review JSON.')}
    finally{if(ticket===token.current)loading(false)}
    return
@@ -504,6 +510,15 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   onDrop={e=>{e.preventDefault();hover(false);void inspect(e.dataTransfer.files)}}>
   {receipt&&field?.pack.local&&<LocalOrigin field={field} close={()=>showReceipt(false)}/>}
   {snapshot&&<SnapshotDialog files={snapshot} ready={d=>void load(Promise.resolve(d))} close={()=>scan(undefined)} open={()=>folder.current?.click()}/>}
+  {comparison&&<CompareReviews data={data} {...comparison} cancel={()=>compare(undefined)}
+   restore={()=>{ask({...data,checks:comparison.incoming.checks,episode:comparison.incoming.episode});compare(undefined)}}
+   apply={(next,count)=>{
+    compare(undefined)
+    if(!queue(next,filter,labels).some(item=>item.n===episode))choose('all')
+    track(undefined);resetStudy(undefined);remember(undefined)
+    update(next)
+    say('Review merged · '+count+(count===1?' episode':' episodes'))
+   }}/>}
   {incoming&&<FlagPreview preview={incoming} cancel={()=>preview(undefined)} apply={()=>{
    open(incoming.next,true);setView(true);choose('flagged');preview(undefined)
    say('Flags imported · '+incoming.changes.length)
@@ -529,7 +544,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
      e.target.value=''
     }}/>
     <input type="file" hidden ref={input} aria-label="Station input" accept={fileTypes} onChange={e=>{void inspect(e.target.files);e.target.value=''}}/>
-    {!report.synthetic&&<ProjectSave key={revision} data={data} labels={labels} disabled={busy||!!replace||!!incoming} complete={project=>{
+    {!report.synthetic&&<ProjectSave key={revision} data={data} labels={labels} disabled={busy||!!replace||!!incoming||!!comparison} complete={project=>{
      const current=cache.current
      if(current?.report===report)update({...current,project,tabSave:undefined})
     }}/>}
@@ -544,7 +559,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
    </div>
   </div>
   {field?.inspection&&<>
-   <MiningPanel key={'mine'+revision} data={data} disabled={busy||!!replace||!!incoming} attach={next=>{
+   <MiningPanel key={'mine'+revision} data={data} disabled={busy||!!replace||!!incoming||!!comparison} attach={next=>{
     open(next,true)
     setView(true)
     say('Loaded verified proposals. Confirm each label before training.')
@@ -568,9 +583,9 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   </div>}
   {data.tabSave==='unavailable'&&<div className="dk-warn" role="alert">Tab copy unavailable. Export your review before leaving. Turn on tab saving to replace any old copy.</div>}
   {error&&<div className="dk-warn" role="alert">{error}<button aria-label="Dismiss" onClick={()=>fail('')}><X/></button></div>}
-  {replace&&<div className="dk-warn" role="alert">{data.project&&replace.report===report?'Replace the decisions saved in this project with the imported review?':'Replace this dataset? Export your current review first to keep its notes and decisions.'}
+  {replace&&<div className="dk-warn" role="alert">{replace.report===report?'Replace all decisions and notes with the file? Pending entries will erase current decisions.':'Replace this dataset? Export your current review first to keep its notes and decisions.'}
    <button onClick={()=>ask(undefined)}>Cancel</button>
-   <button onClick={()=>open(replace,true)}>Replace dataset</button>
+   <button onClick={()=>open(replace,true)}>{replace.report===report?'Replace review':'Replace dataset'}</button>
   </div>}
   {visit&&<section className="sr-visit" aria-label="Split review" inert={!!replace||busy}>
    <div><b>Episode {visit.target.episode} · {visit.target.split}</b>
@@ -605,7 +620,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
     {stageFilter(filter)&&!!total?<div className="dk-meter">{filter==='ready'?'Ready for review':filter==='attention'?'Needs attention':'Reviewed'} · {total} {total===1?'episode':'episodes'} · {visible.reduce((sum,row)=>sum+row.v.frameCount,0).toLocaleString('en-US')} rows</div>:filter==='linked'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>Resolve the earlier grip</div>:filter==='flagged'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>{total===1?'One flag to resolve':total+' flags to resolve'}</div>:!!total&&<div className="dk-meter"><progress aria-label="Reviewed episodes" value={done} max={total}/><span>{done===total?filter==='all'?'Review complete':'Selection reviewed':done+' / '+total+' reviewed'}</span>
      {filter==='all'&&work.attention>0&&<button className="eq-needs" onClick={()=>filterBy('attention',labels,true)}>{work.attention} to check <ArrowUpRight/></button>}</div>}
    </div>
-   {!!visible.length&&<EpisodePlayer timing={timing} queueOpen={queueOpen||splitOpen||!!snapshot||receipt} initialPin={arrival??(labels&&isWorkFilter(filter)?labelPin(data,episode):undefined)} forecast={forecast} blocker={labels?linkedHold(data,episode):undefined} dependent={dependent?.prior===idx?dependent:undefined} key={revision+':'+idx+':'+labels+':'+jump} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} flag={review?.flag} related={(n,pin)=>{arrive(pin);follow(pack!.episodes.findIndex(c=>c.id===n))}} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
+   {!!visible.length&&<EpisodePlayer timing={timing} queueOpen={queueOpen||splitOpen||!!snapshot||receipt||!!comparison} initialPin={arrival??(labels&&isWorkFilter(filter)?labelPin(data,episode):undefined)} forecast={forecast} blocker={labels?linkedHold(data,episode):undefined} dependent={dependent?.prior===idx?dependent:undefined} key={revision+':'+idx+':'+labels+':'+jump} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} flag={review?.flag} related={(n,pin)=>{arrive(pin);follow(pack!.episodes.findIndex(c=>c.id===n))}} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
     note={review?.note??''} annotate={note=>update({...data,checks:{...checks,[idx]:{...review,note}}})}/>}
    {!visible.length&&<div className="dk-review ml-empty"><h3>No episodes match this filter</h3><p>Choose another filter to continue reviewing.</p></div>}
   </div>
