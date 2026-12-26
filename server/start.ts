@@ -7,6 +7,7 @@ import {z} from 'zod'
 import {configured,usage,budget,listen,interpret,voice,edition} from './sarvam.ts'
 import {execFile} from 'node:child_process'
 import {teamRequest} from './team.ts'
+import {miningRequest} from './miningRequest.ts'
 import {sampleRequest} from './sampleRequest.ts'
 const port=Number(process.env.PORT||4173)
 const validHost=(h?:string)=>h==='127.0.0.1:'+port||h==='localhost:'+port
@@ -30,6 +31,12 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==='GET'&&path==='/api/status')return json(200,{station:'kinetic-v1',edition,configured,usage:usage(),budget})
   if(req.method==='POST'&&path.startsWith('/api/')){
    if(!same(req)||req.headers['content-type']!=='application/json')return json(403,{error:'Use the local application'})
+   if(path.startsWith('/api/mining/')){
+    if(edition!=='station')return json(404,{error:'Mining requires the full local station.'})
+    const action=path.slice('/api/mining/'.length)
+    if(action==='submit'&&!allow())return json(429,{error:'Station rate limit'})
+    return await miningRequest(req,action,json)
+   }
    if(path.startsWith('/api/team/sample/')){
     res.setHeader('X-Kinetic-Sample-Evidence',edition==='station'?'station':'packaged')
     return await sampleRequest(req,res,path.slice('/api/team/sample/'.length))

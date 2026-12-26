@@ -13,6 +13,7 @@ import {LabelerHelp} from './LabelerHelp.tsx'
 import {LabelPanel} from './LabelPanel.tsx'
 import {canUse,omittedTargets,returnConflict,type Label} from './semantic.ts'
 import {readTabReview,saveTabReview} from './reviewSession.ts'
+import {MiningPanel} from './MiningPanel.tsx'
 import {ProjectSave} from './ProjectSave.tsx'
 import {loadProject,projectError,projectLink} from './projects.ts'
 import {Training} from './Training.tsx'
@@ -77,9 +78,9 @@ function FolderCheck({result}:{result:NonNullable<Field['inspection']>}){
   <summary>{browserOnly?'Motion audit available · Add Sarvam labels':'Ready for label mining'} · {s.wristCrops} wrist {s.wristCrops===1?'frame':'frames'}{s.pairedCuts?' · '+s.pairedCuts+(s.pairedCuts===1?' recording cut':' recording cuts'):''}</summary>
   <p>{s.verifiedClips} verified camera clips · Wrist view {s.wrist}{s.external?' · External view '+s.external:''} · Gripper action {s.gripperAction}, state {s.gripperState} (zero-based).</p>
   {!!s.episodesWithoutGrip&&<p>Episodes without a complete grip · {s.episodesWithoutGrip}</p>}
-  {browserOnly?<><p>This folder has no kinetic-labels.json. You can review motion and export original data now. Export decisions before reopening.</p>
+  {import.meta.env.MODE==='web'?<><p>This folder has no kinetic-labels.json. Inspect evidence to attach a label file or match a reference recording.</p>
    <b>Generate labels with Sarvam</b> · {s.wristCrops+2*(s.pairedCuts+s.continuousComparisons)} selected images
-   <LabelerHelp/></>:<><p>No kinetic-labels.json found. Check the camera framing before mining. The source edition can inspect this folder and reuse locally cached Sarvam responses.</p>
+   <LabelerHelp/></>:document.documentElement.dataset.edition==='review'?<p>Inspect evidence to load a label file or match a reference recording.</p>:<><p>No kinetic-labels.json found. Check the camera framing before mining. Choose Inspect evidence to check each crop, use cached results or start a station job. You can also use the offline commands below.</p>
   <code>npm run mine -- --folder "/path/to/prepared" --check</code>
   <code>npm run mine -- --folder "/path/to/prepared"</code>
   <p>These commands run offline. For new recordings, see docs/mining.md before sending any crops. Export your review before reopening the labelled folder.</p></>}
@@ -491,7 +492,18 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
     {field&&<Training key={revision+':'+labels} data={data} labels={labels} filtered={filter!=='all'}/>}
    </div>
   </div>
-  {field?.inspection&&<FolderCheck key={revision} result={field.inspection}/>}
+  {field?.inspection&&<>
+   <MiningPanel key={'mine'+revision} data={data} disabled={busy||!!replace||!!incoming} attach={next=>{
+    open(next,true)
+    setView(true)
+    say('Loaded verified proposals. Confirm each label before training.')
+   }} locate={at=>{
+    const index=pack!.episodes.findIndex(c=>c.id===at.episode)
+    if(index<0)return
+    choose('all');change(index);arrive({frame:at.frame,camera:at.camera});bump(n=>n+1)
+   }}/>
+   <FolderCheck key={revision} result={field.inspection}/>
+  </>}
   {batch&&<div className="ml-switch">
    <div><button aria-pressed={!labels} onClick={()=>{setView(false);choose('all')}}>Motion audit</button><button aria-pressed={labels} onClick={()=>{setView(true);choose('all')}}>Training labels</button></div>
    <span>{labels?<>{eligible.length} eligible · {confirmed} confirmed</>:<>{batch.labels.filter(l=>l.proposed.kind==='recovery').length||'No'} recovery candidates</>}</span>
@@ -545,6 +557,10 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
       <span>{data.tabSave==='on'?'Decisions and notes survive reloads. Uncheck to erase the tab copy. Export to keep a file.':'Save a project or export a review to keep decisions after closing this tab.'}</span></>:
       <><FileUp/>{pack?'Import a review JSON to resume. Export before replacing data or reloading.':browserOnly?'Reopen the original log and import your review JSON to resume.':'Drop CSV, JSONL or video. Export before replacing data or reloading.'}</>}
     <button disabled={busy||!!replace} title="Choose a folder prepared with scripts/robotics/field.py" onClick={()=>folder.current?.click()}>Open LeRobot folder</button>
+    {field?.annotations&&field.documents?.[1]&&<button onClick={async()=>{
+     try{download('kinetic-labels.json',await field.documents![1].text())}
+     catch{fail('Reopen your original folder to retrieve the label file.')}
+    }}>Download labels</button>}
     {data.file&&<button onClick={()=>void load(loadField('ur5'))}>Return to UR5</button>}
   </div>
   {drag&&<div className="dk-drop"><FileUp/>{browserOnly?'Drop one robot log':'Drop one robot log or video'}</div>}

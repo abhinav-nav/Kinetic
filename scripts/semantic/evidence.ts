@@ -42,8 +42,10 @@ export function picks(k:Robot){
 }
 export type Pick=ReturnType<typeof picks>[number]
 export async function see(g:Gateway,pick:Pick,dir?:string){
- const image=picture(pick.camera,pick.wrist,false,dir)
- const {id,result}=await g.call('clef',{images:[jpeg(image)],state:'A robot wrist camera looks down at a gripper. The jaws are near the lower center. Ignore other items on the table and ignore the color of the jaws.',
+ return seeImage(g,jpeg(picture(pick.camera,pick.wrist,false,dir)))
+}
+export async function seeImage(g:Gateway,image:string){
+ const {id,result}=await g.call('clef',{images:[image],state:'A robot wrist camera looks down at a gripper. The jaws are near the lower center. Ignore other items on the table and ignore the color of the jaws.',
   questions:{target:choice('What color is the object directly between the two gripper fingers near the lower center?',colors)}})
  return {id,...answer(result.target,Object.keys(colors))}
 }
@@ -56,8 +58,11 @@ export function windows(){
  return comparisons(p,events).map(w=>({...w,images:tableImages(p,external,w)}))
 }
 export async function boundary(g:Gateway,w:ReturnType<typeof windows>[number]){
+ return compareImages(g,w.images.map(jpeg))
+}
+export async function compareImages(g:Gateway,images:string[]){
  const movement={red:'Only the red cylinder was relocated',blue:'Only the blue cube was relocated',both:'Both target objects were relocated',none:'The two objects stayed in place',unclear:'Insufficient visible evidence'}
- const {id,result}=await g.call('clef',{images:w.images.map(jpeg),state:'Two successive views of the same tabletop. A transparent bin is on the left. Targets are a small red cylinder and a small blue cube. Ignore the robot gripper, pliers and hammer. Compare the locations of both targets relative to the bin and tools.',
+ const {id,result}=await g.call('clef',{images,state:'Two successive views of the same tabletop. A transparent bin is on the left. Targets are a small red cylinder and a small blue cube. Ignore the robot gripper, pliers and hammer. Compare the locations of both targets relative to the bin and tools.',
   questions:{moved:choice('Which target objects changed position substantially between the two images? Ignore minor shifts within the bin.',movement)}})
  return {id,...answer(result.moved,Object.keys(movement))}
 }

@@ -30,6 +30,8 @@ const offline={
       return row.report
     }
   `}))
+  context.onResolve({filter:/^\.\/miningRequest\.ts$/},()=>({path:'mining',namespace:'review-mining'}))
+  context.onLoad({filter:/.*/,namespace:'review-mining'},()=>({contents:'export function miningRequest(){throw Error("Mining disabled in reviewer")}'}))
   context.onResolve({filter:/^\.\/team\.ts$/},()=>({path:'team',namespace:'review-team'}))
   context.onLoad({filter:/.*/,namespace:'review-team'},()=>({contents:'export function teamRequest(){throw Error("No team storage in reviewer")}'}))
   context.onResolve({filter:/^\.\/sarvam\.ts$/},()=>({path:'offline',namespace:'review'}))
@@ -44,7 +46,7 @@ async function bundle(entry,format){
   minify:true,legalComments:'inline',plugins:[offline],metafile:true,
   define:{'process.env.WS_NO_BUFFER_UTIL':'true','process.env.WS_NO_UTF_8_VALIDATE':'true'}})
  const modules=Object.keys(result.metafile.inputs)
- if(modules.some(k=>/server\/(sarvam|relay|team|identity|recheck|pixelWorker|releaseZip|demoClips)\.ts$/.test(k)||
+ if(modules.some(k=>/server\/(sarvam|relay|team|identity|recheck|pixelWorker|releaseZip|demoClips|miningJobs|miningRequest)\.ts$/.test(k)||k.includes('scripts/semantic/gateway.ts')||
     k.includes('@napi-rs/canvas')))throw Error('Unexpected service in offline build.')
  if(entry==='server/start.ts'&&!modules.includes('sample-data:scenes'))throw Error('Portable sample data missing.')
  return result.outputFiles[0].contents

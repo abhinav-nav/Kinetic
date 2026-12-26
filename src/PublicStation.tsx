@@ -13,7 +13,8 @@ import './style.css'
 import './station.css'
 import './publicStation.css'
 
-const notice='Private files stay in your browser'
+const privateStation=import.meta.env.MODE!=='web'&&document.documentElement.dataset.edition!=='review'
+const notice=privateStation?'Local station · sharing is optional':'Private files stay in your browser'
 function save(body:string,filename:string,type:string){
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([body],{type}))
@@ -60,6 +61,9 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
    return fromField(await importFolder(files))
   })
  }
+ function pair(download:boolean){
+  void run(async()=>{const {recoveryFolder}=await import('./recoveryFolder.ts');return recoveryFolder(download)})
+ }
  function example(download:boolean){
   void run(async()=>{
    const response=await fetch('/assets/field-ur5.json')
@@ -75,9 +79,20 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
  return <section className="intake" aria-label="Open my data">
   <div className="intake-label">01 &nbsp; / &nbsp; Robot data</div>
   <h1>Check your recordings</h1>
-  <p>Find gaps, inspect motion and export review decisions. Your files stay on this device. Save a project here or export a review to keep your work.</p>
+  <p>Find gaps, inspect motion and export review decisions. {privateStation?'You choose whether to share selected evidence for labelling.':'Your files stay on this device.'} Save a project here or export a review to keep your work.</p>
   <input type="file" ref={log} aria-label="Robot action log" hidden accept=".csv,.jsonl,.ndjson" onChange={e=>{open(Array.from(e.target.files??[]));e.target.value=''}}/>
   <input type="file" ref={directory} aria-label="Prepared LeRobot folder" hidden multiple {...{webkitdirectory:''}} onChange={e=>{folder(Array.from(e.target.files??[]));e.target.value=''}}/>
+  <div className="intake-folder">
+   <FolderOpen/><div><h2>Camera footage and actions</h2>
+   <p>Open a prepared LeRobot folder with the manifest and camera clips. Inspect grip events and attach labels for compatible recordings.</p></div>
+   <button disabled={busy} onClick={()=>directory.current?.click()}>Open LeRobot folder</button>
+  </div>
+  <div className="intake-example">
+   <button disabled={busy} onClick={()=>pair(false)}>Open a real UR5 pair <ArrowRight/></button>
+   <button disabled={busy} onClick={()=>pair(true)}><Download/> Download example folder</button>
+  </div>
+  {busy&&<p role="status">Checking the data…</p>}
+  {message&&<p role="alert">{message}</p>}
   <div className="intake-drop" data-drag={drag} onDragOver={e=>{e.preventDefault();hover(true)}}
    onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))hover(false)}}
    onDrop={e=>{e.preventDefault();hover(false);open(Array.from(e.dataTransfer.files))}}>
@@ -85,8 +100,6 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
    <p>CSV or JSONL · Up to 8 MiB and 25,000 rows</p>
    <button className="intake-open" disabled={busy} onClick={()=>log.current?.click()}>Choose a file <ArrowRight/></button>
   </div>
-  {busy&&<p role="status">Checking the data…</p>}
-  {message&&<p role="alert">{message}</p>}
   <div className="intake-example">
    <button disabled={busy} onClick={()=>example(false)}>Use a real UR5 log <ArrowRight/></button>
    <button disabled={busy} onClick={()=>example(true)}><Download/> Download example CSV</button>
@@ -102,11 +115,6 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
    <summary>How do I resume a review?</summary>
    <p>Choose Save project for automatic saves in this browser. Open Projects to return. To move between devices, use Export review before leaving. Reopen the original log or prepared folder, then choose Import in the review station and select the downloaded JSON. A new file with different data needs its own review.</p>
   </details>
-  <div className="intake-folder">
-   <FolderOpen/><div><h2>Review video with motion</h2>
-   <p>Choose a prepared LeRobot folder with its field manifest and camera clips. Include a matching label file to review proposals, or use the desktop tool below to generate them.</p></div>
-   <button disabled={busy} onClick={()=>directory.current?.click()}>Open LeRobot folder</button>
-  </div>
   <details>
    <summary>Prepare a LeRobot folder</summary>
    <p>For a LeRobot v2.1 or v3.0 snapshot, run this converter locally with Python 3.12, PyArrow 20, NumPy, FFmpeg and ffprobe. Use your dataset ID, full 40-character revision, and license. Choose the new folder above.</p>

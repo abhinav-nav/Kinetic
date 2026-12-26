@@ -1,6 +1,6 @@
 # Review a recovery and prepare training data
 
-Select **Try product** or **Training labels** in the station. The three published datasets contain 153 physical episodes, 61,392 timestamped rows and 256 video clips. The browser uses saved Sarvam responses. It needs no key and makes no model calls. Use **Export review** before leaving. Importing the matching JSON restores decisions on the same dataset. This workflow records local decisions, separate from the team's signed approvals.
+Select **Try product** or **Training labels** in the station. The three published datasets contain 153 physical episodes, 61,392 timestamped rows and 256 video clips. Reviewing these datasets uses saved Sarvam responses and needs no key. Use **Save project** in the same browser, or **Export review** for a portable copy. Importing the matching JSON restores decisions on the same dataset. This workflow records local decisions, separate from the team's signed approvals.
 
 ## The recording that changes the task
 
@@ -169,6 +169,28 @@ Use Node 22.13 or newer and run `npm ci` in the source directory. Install FFmpeg
 - `npm run bench:mining -- --replay` computes the local pixel baselines and rescoring from archived replies and published controls without a key. It compares the full result to the saved report. Different FFmpeg versions can produce slightly different JPEGs.
 - `npm run export:labels` writes `.runtime/robotics/Kinetic-training-drafts.zip` and the benchmark JSON. Extract the archive and run `python3 read_training.py ur5 --allow-draft` in it. Use `so101` or `d1v1` for the other partitions. Omit the draft flag for confirmed exports. The reader checks every row for unchanged numeric data, timestamps, task references and partition consistency.
 - `npm run mine` uses the local request cache only. A clean installation has no private cache. To run live, configure SARVAM_API_KEY in a private .env, then run `npm run mine -- --use-credits` and `npm run bench:mining` before building. This updates src/mined.json and src/mining-bench.json. Repeat model responses can vary. Keep an earlier copy for comparison. Cached inputs do not incur new calls. The local reservation ledger in .runtime/semantic has a separate ₹9 limit for this workflow. It estimates costs and can include failed reservations. It cannot guarantee the provider bill.
+
+## Label a prepared folder
+
+Choose **Open my data → Open LeRobot folder**. For an example, **Open a real UR5 pair** loads two complete recorded segments without labels. **Download example folder** supplies the same field manifest, 745 rows and four camera files in a ZIP. Extract it before selecting the folder.
+
+Choose **Inspect evidence**. Check the image taken during each grip. Step through the scene comparisons, including the last and first frames across a cut. **Open frame** goes directly to that frame in the original camera. The gripper timing comes from the action trace. Check occlusion and the visibility of the jaws before using the crops.
+
+- **Use saved Sarvam predictions** is available for supported reference revisions. Kinetic checks camera hashes, source offsets, task, grouping, every action and state value, and timing. It can match a complete source pair even if its episode IDs or channel order changed. The saved run used FFmpeg crops. Browser JPEGs can differ slightly. No new request, credit or performance claim is implied.
+- **Attach label file** validates an existing `kinetic-labels.json` against this exact manifest, recording layout, grip intervals, camera comparison frames and review rules. It cannot verify who generated a third-party file. Only load data you trust.
+- **Download labels** saves the resulting file beside your downloads. Place it beside the field manifest for future imports. Notes and motion decisions carry over, and each proposed instruction still needs review. Choose **Save project** to keep a labelled copy. A previously saved motion-only project remains separate.
+
+### Private station jobs
+
+Only the full source station can process selected crops directly. The public website and portable reviewer have no mining service. The station runs on loopback. Use it only on a trusted computer. Anyone with access to that station can use its configured account.
+
+1. Inspect the images in **Camera evidence**. The browser verifies the local camera bytes and the presentation timestamp of each image. The station receives the manifest including telemetry and the selected JPEGs only when you start a job. The videos stay in the browser. The station recalculates the expected camera, frame and event list and rejects mismatches. It relies on the browser to supply the corresponding pixels.
+2. Choose **Use station cache only** to try the exact request cache without calling Sarvam. A clean checkout has no private provider cache. Different JPEG encoders and embedding batches can cause cache misses.
+3. For new requests, configure `SARVAM_API_KEY` on the private station and restart it. Expand **Generate new labels with Sarvam**. Check every selected image and task, enter a rupee estimate limit, and approve both sharing and spending before starting. The provider receives the selected images, source task text, derived observations and proposed instructions. The station retains response data and usage locally in `.runtime/semantic`. Treat this directory as private.
+4. One job runs at a time across the station and CLI. The station enforces the smaller of your job estimate allowance and the remaining cumulative ₹9 local semantic estimate. Estimates use the existing CLI assumptions and may differ from charges. Failed calls and retries can reserve allowance. Closing the panel allows an active job to continue. **Stop job** cancels remaining work. Previous requests and charges cannot be reversed.
+5. Return to the same folder in the same tab to reconnect. Jobs have a 20-minute running limit. A result remains available for about 20 minutes after completion or until a server restart. Only complete validated results can be attached. Download a copy or choose **Review proposals** and save a project. A failed job leaves motion decisions untouched.
+
+A station job accepts up to 100 episodes, 192 images and 24 MiB of combined JSON. Keep both parts of every recording together when splitting a larger input. Use a browser with video frame callbacks or use the desktop labeler for unsupported playback. Replaying a stored response is independent of the optional live provider workflow.
 
 ## Bring a compatible recording
 

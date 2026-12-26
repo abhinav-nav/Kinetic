@@ -5,7 +5,7 @@ import type {Pick} from './evidence.ts'
 import type {Pack} from '../../src/field.ts'
 import type {Label,Score} from '../../src/semantic.ts'
 
-export async function annotate(client:Gateway,p:Pack,picks:(Pick&{target:Score})[],windows:NonNullable<Label['window']>[],controls:boolean){
+export async function annotate(client:Gateway,p:Pack,picks:(Pick&{target:Score})[],windows:NonNullable<Label['window']>[],controls:boolean,progress?:(episodes:number)=>void){
   const get=(n:number)=>picks.filter(x=>x.id===n).map(x=>({close:x.close,open:x.open,frame:x.wrist,color:x.target.choice,model:x.target}))
   const work=p.episodes.map(ep=>{
    const win=windows.find(w=>w.last===ep.id),events=get(ep.id)
@@ -18,7 +18,8 @@ export async function annotate(client:Gateway,p:Pack,picks:(Pick&{target:Score})
    const check=proposed.instruction?await verify(client,evidence,proposed.instruction):undefined
    const flags=guard(evidence,events,proposed,check,ep.part)
    labels.push({episode:ep.id,events,proposed,check,window:win,flags,related:[]})
-   if(ep.id%10===0)console.log('labels',ep.id)
+   if(progress)progress(labels.length)
+   else if(ep.id%10===0)console.log('labels',ep.id)
   }
   // Contrast only the target colors. Calls stay separate and Prism never sees the expected answer.
   const swaps:Record<number,Score>={}

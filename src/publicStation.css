@@ -14,7 +14,7 @@
 .intake h1{font:400 clamp(38px,4.4vw,66px)/1.02 var(--display);letter-spacing:-.055em;margin:18px 0 12px}
 .intake>p{font-size:18px;max-width:650px;line-height:1.4;letter-spacing:-.02em}
 .intake p{color:#4f5965;margin:7px 0 0}
-.intake-drop{display:grid;justify-items:center;gap:5px;background:#f8fafc;border:1.5px dashed #a3adba;border-radius:15px;margin-top:28px;padding:clamp(26px,4vh,54px) 16px;text-align:center}
+.intake-drop{display:grid;justify-items:center;gap:5px;background:#f8fafc;border:1.5px dashed #a3adba;border-radius:15px;margin-top:16px;padding:clamp(22px,3vh,40px) 16px;text-align:center}
 .intake-drop[data-drag=true]{background:#edf4ff;border-color:#1854b1}
 .intake-drop>svg{height:33px;width:33px;stroke-width:1.5;margin-bottom:12px}
 .intake h2{font:400 26px/1.18 var(--display);letter-spacing:-.035em;margin:0}
@@ -23,7 +23,7 @@
 .intake .intake-open:hover{background:#303740;color:white}
 .intake-example{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0}
 .intake-example button{color:#154785}
-.intake-folder{display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:16px;padding:24px 0 10px}
+.intake-folder{display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:16px;padding:23px 0 5px;border-top:1px solid #dce0e4;margin-top:23px}
 .intake-folder>svg{width:26px;height:26px;stroke-width:1.55}
 .intake-folder p{max-width:510px}
 .intake [role=alert]{margin:12px 0;padding:13px 16px;border-left:3px solid #b54f23;background:#fff7f3;color:#89360c;font-size:15px;overflow-wrap:anywhere}

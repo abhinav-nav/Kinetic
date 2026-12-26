@@ -5,7 +5,7 @@ import {z} from 'zod'
 
 const root='.runtime/semantic'
 const prices={'sarvam-105b-conversations':[10,25],'sarvam-105b':[10,25],'sarvam-prism':[4,0],clef:[20,0],'embeddinggemma-2':[2,0]} as const
-type Model=keyof typeof prices
+export type Model=keyof typeof prices
 const reservation:Record<Model,number>={'sarvam-105b-conversations':.025,clef:.045,'sarvam-105b':.05,'sarvam-prism':.009,'embeddinggemma-2':.025}
 const Usage=z.object({model:z.string(),input:z.number(),output:z.number(),ms:z.number(),estimatedINR:z.number(),time:z.string()})
 export type Usage=z.infer<typeof Usage>
@@ -13,8 +13,9 @@ export const hash=(s:string|Buffer)=>createHash('sha256').update(s).digest('hex'
 const lastStart=new Map<string,number>()
 export class Gateway{
  readonly receipts=new Map<string,Usage>()
+ readonly cacheHits=new Set<string>()
  private readonly key?:string
- constructor(readonly live:boolean,readonly limit=9,credential?:string){
+ constructor(readonly live:boolean,readonly limit=9,credential?:string,private readonly signal?:AbortSignal){
   if(live){
    if(credential===undefined&&existsSync('.env'))process.loadEnvFile('.env')
    this.key=credential??process.env.SARVAM_API_KEY
@@ -23,11 +24,13 @@ export class Gateway{
   mkdirSync(root,{recursive:true,mode:0o700})
  }
  async call(model:Model,args:Record<string,unknown>){
+  this.signal?.throwIfAborted()
   const path=model.startsWith('sarvam-105b')?'chat/completions':model==='embeddinggemma-2'?'embeddings':'systemone'
   const body=JSON.stringify({...args,model}),id=hash(body)
   const file=root+'/'+id+'.json'
   if(existsSync(file)){
    const cache=JSON.parse(readFileSync(file,'utf8'))
+   if(!this.receipts.has(id))this.cacheHits.add(id)
    this.receipts.set(id,Usage.parse(cache.usage))
    return {id,result:cache.result}
   }
@@ -36,7 +39,8 @@ export class Gateway{
   for(let i=0;i<3;i++){
    const stamp=Date.now(),start=Math.max(stamp,(lastStart.get(path)??0)+(path==='chat/completions'?1080:550))
    lastStart.set(path,start)
-   if(start>stamp)await sleep(start-stamp)
+   if(start>stamp)await sleep(start-stamp,undefined,{signal:this.signal})
+   this.signal?.throwIfAborted()
    const ledger=root+'/meter.json'
    const charge=(delta:number)=>{
     const total=existsSync(ledger)?Number(JSON.parse(readFileSync(ledger,'utf8')).spent):0
@@ -46,11 +50,11 @@ export class Gateway{
    }
    charge(reservation[model])
    const now=Date.now()
-   const response=await fetch('https://api.sarvam.ai/v2/'+path,{method:'POST',redirect:'error',signal:AbortSignal.timeout(48000),
+   const response=await fetch('https://api.sarvam.ai/v2/'+path,{method:'POST',redirect:'error',signal:this.signal?AbortSignal.any([this.signal,AbortSignal.timeout(48000)]):AbortSignal.timeout(48000),
     headers:{'api-subscription-key':this.key!,'content-type':'application/json'},body})
    if(!response.ok){
     await response.body?.cancel()
-    if((response.status===429||response.status>=500)&&i<2){await sleep(5000*(i+1));continue}
+    if((response.status===429||response.status>=500)&&i<2){await sleep(5000*(i+1),undefined,{signal:this.signal});continue}
     throw Error(model+' HTTP '+response.status)
    }
    const json=await response.json() as any
