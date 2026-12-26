@@ -92,7 +92,7 @@ for(const portable of [false,true]){
   await page.getByRole('link',{name:'Return to Kinetic'}).click()
   await page.getByRole('link',{name:'Try a sample review'}).waitFor()
   if(!portable){
-   await page.getByRole('link',{name:'Open station',exact:true}).first().click()
+   await page.getByRole('link',{name:'Try product',exact:true}).first().click()
    await click('Workspace')
   }
   await page.getByRole('link',{name:'Try a sample review'}).click()

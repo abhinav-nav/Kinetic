@@ -63,7 +63,10 @@ function copy(path,name=path){
  put(name,readFileSync(path))
 }
 const publicFiles=['index.html','bench.html','bench.js','bench.json','registration.json','language.json','station.svg','favicon.svg','mic.js']
-for(const name of publicFiles)copy('dist/'+name)
+for(const name of publicFiles){
+ if(name==='index.html')put('dist/'+name,readFileSync('dist/'+name,'utf8').replace('<html lang="en">','<html lang="en" data-edition="review">'))
+ else copy('dist/'+name)
+}
 for(const name of readdirSync('dist/assets').sort()){
  if(!/^[\w-]+\.(mp4|css|js|woff2)$/.test(name))throw Error('Unexpected built asset.')
  copy('dist/assets/'+name)
@@ -73,7 +76,7 @@ copy('src/type/OFL.txt','licenses/questrial.txt')
 copy('scripts/launch.mjs','launch.mjs')
 copy('scripts/robotics/align.py')
 copy('docs/reviewer.md','README.md')
-for(const n of ['react','react-dom','scheduler','lucide-react','ws','zod','fflate','vite']){
+for(const n of ['react','react-dom','scheduler','lucide-react','ws','zod','fflate','vite','three']){
  copy('node_modules/'+n+'/LICENSE'+(n==='vite'?'.md':''),'licenses/'+n+'.txt')
 }
 put('station.cjs',await bundle('server/start.ts','cjs'))

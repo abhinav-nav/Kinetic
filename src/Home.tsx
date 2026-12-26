@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {ArrowDown,ArrowUpRight,ArrowRight,Menu,X} from 'lucide-react'
+import {ArrowUpRight,ArrowRight,Menu,X,Play,Pause} from 'lucide-react'
 import {Brand} from './Brand.tsx'
 import {Orbit} from './Orbit.tsx'
 import {draw,simulate,offscreen} from './scene.ts'
@@ -27,38 +27,65 @@ function measure(i:number){
 function Demonstration(){
  const ref=useRef<HTMLCanvasElement>(null)
  const [current,pick]=useState(0)
- const [at,seek]=useState(cases[0].at as number)
+ const [running,run]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches)
+ const [at,seek]=useState<number>(running?0:cases[0].at)
+ const [visible,see]=useState(false)
+ const cache=useRef(new Map<number,ReturnType<typeof measure>>())
  const [result,report]=useState<ReturnType<typeof measure>>()
+ const deadline=useRef(0)
  const example=cases[current]
+ function go(t:number){run(false);seek(t)}
+ useEffect(()=>{
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+  let inView=false
+  const update=()=>see(inView&&!document.hidden)
+  const observer=new IntersectionObserver(([e])=>{inView=e.intersectionRatio>=.34;update()},{threshold:[0,.34]})
+  observer.observe(ref.current!)
+  const pause=()=>{if(reduce.matches)run(false)}
+  reduce.addEventListener('change',pause)
+  document.addEventListener('visibilitychange',update)
+  return ()=>{observer.disconnect();document.removeEventListener('visibilitychange',update);reduce.removeEventListener('change',pause)}
+ },[])
  useEffect(()=>{
   const ctx=ref.current?.getContext('2d')
   if(ctx)draw(ctx,example.scene,at,task)
  },[at,example])
  useEffect(()=>{
-  const watcher=new IntersectionObserver(entries=>{
-   if(!entries[0].isIntersecting)return
-   watcher.disconnect()
-   report(measure(current))
-  },{rootMargin:'200px'})
-  watcher.observe(ref.current!)
-  return ()=>watcher.disconnect()
- },[current])
+  if(!visible&&running)return
+  if(!cache.current.has(current))cache.current.set(current,measure(current))
+  report(cache.current.get(current))
+ },[current,visible,running])
+ useEffect(()=>{
+  if(!visible||!running||result?.i!==current){deadline.current=0;return}
+  // Keep the 10 Hz clock independent of render time. Display every sample
+  // and hold the decisive moment and the final frame for comparison.
+  const now=performance.now()
+  const dwell=at===6000?1450:at===example.at?1000:100
+  deadline.current=dwell>100?now+dwell:Math.max(now+24,deadline.current?deadline.current+dwell:now+dwell)
+  const advance=()=>{if(at===6000){pick((current+1)%cases.length);seek(0)}else seek(at+100)}
+  const handle=window.setTimeout(advance,deadline.current-now)
+  return ()=>clearTimeout(handle)
+ },[running,visible,at,example,result,current])
  const ready=result?.i===current?result:null
  return <div className="study">
    <figure>
-    <canvas ref={ref} width="960" height="540" role="img" aria-label={example.label+' simulation at '+time(at)}/>
+    <div className="study-screen">
+     <canvas ref={ref} width="960" height="540" role="img" aria-label={example.label+' simulation at '+time(at)}/>
+     <span>Take 0{current+1} {at===6000?' · Final frame':at===example.at?' · '+example.label:''}</span>
+    </div>
     <figcaption>
+     <button className="study-play" onClick={()=>run(!running)} aria-label={running?'Pause transfers':'Play transfers'}>{running?<Pause/>:<Play/>}</button>
      <span>{time(at)}</span><input aria-label="Example time" type="range" min={0} max={6000} step={100} value={at}
-      aria-valuetext={time(at)} onChange={e=>seek(+e.target.value)}/><span>6.00s</span>
+      aria-valuetext={time(at)} onPointerDown={()=>run(false)} onChange={e=>go(+e.target.value)}/><span>6.00s</span>
     </figcaption>
-    <div className="study-jump"><button onClick={()=>seek(example.at)} aria-pressed={at===example.at}>{ready?.held?'See incident':'See placement'}</button>
-    <button onClick={()=>seek(6000)} aria-pressed={at===6000}>See final frame</button></div>
+    <div className="study-jump"><button onClick={()=>go(example.at)} aria-pressed={at===example.at}>{ready?.held?'See incident':'See placement'}</button>
+    <button onClick={()=>go(6000)} aria-pressed={at===6000}>See final frame</button></div>
    </figure>
    <section>
     <span className="micro">Simulated transfers &nbsp; / &nbsp; 10 Hz</span>
     <h3>“Move red into blue.”</h3>
-    <div className="study-switch" aria-label="Choose demonstration">{cases.map(({label,at},i)=><button key={label} aria-pressed={i===current} onClick={()=>{pick(i);seek(at)}}>Take 0{i+1}</button>)}</div>
-    {ready?<div aria-live="polite" className="study-result">
+    <div className="study-switch" aria-label="Choose demonstration">{cases.map(({label,at},i)=><button key={label} aria-pressed={i===current} onClick={()=>{pick(i);go(at)}}>Take 0{i+1}</button>)}</div>
+    {ready?<div aria-live={running?'off':'polite'} className="study-result">
      <div><span>Final frame</span><b>{ready.pass?'Pass':'Hold'}</b></div>
      <div><span>All {ready.samples.length} frames</span><b className={ready.held?'held':''}>{ready.held?'Hold':'Eligible for review'}</b></div>
      <p>{ready.reason}</p>
@@ -88,10 +115,9 @@ function Top(){
    <a href="#overview" className="home-logo" onClick={()=>toggle(false)} aria-label="Kinetic home"><Brand/></a>
    <nav aria-label="Main" id="home-nav" className={menu?'shown':''} onClick={()=>toggle(false)}>
     {sections.map(k=><a key={k} href={'#'+k.toLowerCase()} aria-current={current===k?'location':undefined}>{k}</a>)}
-    <a href="/?station=trajectories&example=1">Trajectory demo <ArrowUpRight/></a>
-    <a href="/?sample">Sample review <ArrowUpRight/></a>
+    <a href="/?station=trajectories&example=1">Trajectory audit <ArrowUpRight/></a>
    </nav>
-   <a className="launch" href="/?station">Open station <ArrowUpRight/></a>
+   {document.documentElement.dataset.edition==='review'?<a className="login" href="/?sample">Sample review <ArrowUpRight/></a>:<a className="login" href="/?station=workspace">Log in <ArrowUpRight/></a>}
    <button className="home-menu" ref={button} onClick={()=>toggle(!menu)} aria-label={menu?'Close menu':'Open menu'} aria-controls="home-nav" aria-expanded={menu}>{menu?<X/>:<Menu/>}</button>
  </header>
 }
@@ -125,7 +151,7 @@ export default function Home(){
     <Orbit/>
     <h1>Quality control for robot data</h1>
     <p>Catch errors in demonstrations and action logs before they reach training.</p>
-    <a className="down" href="#method" aria-label="Explore the method"><ArrowDown/></a>
+    <a className="launch try" href="/?station">Try product <ArrowUpRight/></a>
    </section>
    <div className="page-width">
     <section id="method" className="section-block">

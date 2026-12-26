@@ -10,11 +10,17 @@ Kinetic checks whether tabletop demonstration footage matches a confirmed sortin
 
 There is no npm install, cloud account or device permission needed for this walkthrough. Run `node launch.mjs --check` to check Node, the local port, bundled file checksums and optional Python support. The checksums detect accidental edits and do not authenticate the publisher.
 
+## Try the product
+
+Select **Try product** to open the [reach dataset](http://127.0.0.1:4174/?station). The 3D arm shows the commands in a four-episode synthetic log. Rotate the arm or choose Signals. In Episode 01, step back from frame 23 to see the last sample before the gap. Add a note and exclude the episode. You can undo and reopen decisions. **Export review** downloads a JSON decision record with notes and findings. It omits raw samples and filenames. The record is separate from an approved dataset release.
+
+Imported CSV and JSONL logs open in Signals. The optional three-axis model is illustrative. Use it only for matching joint offsets in radians. Overview keeps your work in memory as you switch station tools. Export before you replace the data, reload or leave the station.
+
 ## Inspect a robot log
 
-Choose **Trajectory demo** on the homepage or [open the example](http://127.0.0.1:4174/?station=trajectories&example=1). Episode 1 has a gap between frames 19 and 23. Select another action or state channel to see the same interval. Choose **Export report** for JSON or **Export issues** for CSV. The example has four generated episodes. You can download its input under **File format and limits**.
+Choose **Trajectory audit** on the homepage or [open the example](http://127.0.0.1:4174/?station=trajectories&example=1). Episode 1 has a gap between frames 19 and 23. Select another action or state channel to see the same interval. Choose **Export report** for JSON or **Export issues** for CSV. The example has four generated episodes. You can download its input under **File format and limits**.
 
-To examine your own data, choose **Open station** on the homepage, then drop a JSONL or CSV file onto Overview. The analysis clears when you leave Trajectories. Export before switching tools. Choose **Kinetic** in the sidebar to return to the homepage.
+To examine your own data, choose **Try product** on the homepage, then drop a JSONL or CSV file onto Overview. In the detailed Trajectories tool, the analysis clears when you leave that view. Export before switching tools. Choose **Kinetic** in the sidebar to return to the homepage.
 
 ## Make three decisions
 

@@ -5,7 +5,7 @@ import {
   RefreshCw,RotateCcw,ScanLine,ShieldCheck,StepBack,StepForward,TriangleAlert,Upload,Users,X
 } from 'lucide-react'
 import {type QueueEntry, readTake} from './storage.ts'
-import {download,pack,unpack,digest,type Capture} from './archive.ts'
+import {download,pack,unpack,digest} from './archive.ts'
 import {cap,other,time,titles} from './domain.ts'
 import {Evidence,EvidenceComparison,TaskLine,Timeline} from './view.tsx'
 import {TaskComparison} from './TaskComparison.tsx'
@@ -15,7 +15,6 @@ import {retakes} from './retakes.ts'
 import {RetakeCard} from './RetakeCard.tsx'
 import {instructionConflict} from './instruction.ts'
 import {excursionFrame,frameIndex,playerKey,stepTime,loopTime,eventWindow} from './playback.ts'
-import {offscreen,simulate} from './scene.ts'
 import {team,teamArchive,setTeamToken,TeamError,type Release,type Item,type Event as TeamEvent,type Project,type Responses,type Snapshot,type User} from './workspaceApi.ts'
 import {readRelease,type TeamManifest} from './checkRelease.ts'
 import type {Transfer} from './releaseDownload.ts'
@@ -49,31 +48,10 @@ function useNow(){
  useEffect(()=>{const id=setInterval(()=>set(Date.now()),1000);return ()=>clearInterval(id)},[])
  return now
 }
-function Intro(){
- const [final,show]=useState(false)
- const demo=useMemo<Capture>(()=>{
-  const task={object:'red',bin:'blue'} as const
-  return {origin:'fixture',scene:'detour',command:{text:'Move red to blue',source:'Fixture',task},samples:simulate(offscreen(),'detour',task)}
- },[])
- return <div className="kw-intro">
-  <small>ROBOTICS DATA REVIEW</small>
-  <h2>A correct ending can hide a bad take.</h2>
-  <Evidence c={demo} t={final?6000:3000} hidden={final}/>
-  <div className="kw-line">
-   <div className="switch">
-    <button type="button" aria-pressed={!final} className={!final?'selected':''} onClick={()=>show(false)}>Motion · 3s</button>
-    <button type="button" aria-pressed={final} className={final?'selected':''} onClick={()=>show(true)}>Final frame · 6s</button>
-   </div>
-   <span className="kw-mono">RED → BLUE</span>
-  </div>
-  <p>{final?'Red finishes in blue. The last image alone hides the extra movement.':'The operator moved green first. Reviewers can see exactly when this happened and hold the recording.'}</p>
- </div>
-}
-
-function Access({initialized,job,busy,enter}:{initialized:boolean,enter:(user:User)=>void}&Base){
+function Access({initialized,job,busy,enter,guest}:{guest:()=>void,initialized:boolean,enter:(user:User)=>void}&Base){
  const [join,setJoin]=useState(false)
  const mode=!initialized?'setup':join?'join':'login'
- const title=mode==='setup'?'Create station owner':join?'Join this workspace':'Sign in'
+ const title=mode==='setup'?'Create team workspace':join?'Join this workspace':'Sign in'
  function handle(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault()
   const f=new FormData(e.currentTarget)
@@ -84,15 +62,10 @@ function Access({initialized,job,busy,enter}:{initialized:boolean,enter:(user:Us
   })
  }
  return <div className="kw-access panel">
-  <Intro/>
   <div className="kw-access-form">
-   <div className="kw-sample-invite">
-    <a className="secondary" href="/?sample"><FlaskConical/> Try a sample review <ArrowRight/></a>
-    <p className="kw-hint">Three synthetic transfers. No account, camera or credits needed.</p>
-   </div>
-   <small><LockKeyhole size={14}/> LOCAL WORKSPACE</small>
-   <h2>{title}</h2>
-   <p>{!initialized?'The first owner manages projects, invites reviewers and freezes local releases. Use a dedicated station password.':join?'Use the invitation code from your station owner.':'Sign in with your station credentials to continue reviewing.'}</p>
+   <small><LockKeyhole size={14}/> LOCAL TEAM ACCESS</small>
+   <h2>{initialized?title:'Set up your team'}</h2>
+   <p>{!initialized?'This station has no team workspace yet. Create one to manage people and approve releases as its owner.':join?'Use the invitation code from your workspace owner.':'Use your station credentials to open your team’s projects.'}</p>
    {initialized&&<div className="switch">
     <button disabled={busy} aria-pressed={!join} className={!join?'selected':''} onClick={()=>setJoin(false)}>Sign in</button>
     <button disabled={busy} aria-pressed={join} className={join?'selected':''} onClick={()=>setJoin(true)}>Use invite</button>
@@ -103,7 +76,10 @@ function Access({initialized,job,busy,enter}:{initialized:boolean,enter:(user:Us
     <label>Password<input name="password" type="password" required minLength={12} maxLength={128} autoComplete={mode==='login'?'current-password':'new-password'} placeholder="12–128 characters"/></label>
     <button className="primary" disabled={busy}>{title} <ArrowRight/></button>
    </form>
-   <p className="kw-hint">The workspace stores shared evidence on this station. Your personal review queue stays separate.</p>
+   <div className="kw-guest">
+    <button className="secondary" onClick={guest} disabled={busy}>Continue without signing in</button>
+    <a href="/?sample"><FlaskConical/> Try a sample review <ArrowRight/></a>
+   </div>
   </div>
  </div>
 }
@@ -830,7 +806,7 @@ function Board({user,takes,leave,job,busy,handoff,retry,replacement}:BoardProps)
  </div>
 }
 
-export function Workspace({takes,handoff='',retry,replacement}:{takes:QueueEntry[],handoff?:string}&RetryFlow){
+export function Workspace({takes,handoff='',retry,replacement,guest}:{takes:QueueEntry[],guest:()=>void,handoff?:string}&RetryFlow){
  const [session,set]=useState<Session>()
  const [label,work]=useState('')
  const [failure,fail]=useState('')
@@ -869,7 +845,7 @@ export function Workspace({takes,handoff='',retry,replacement}:{takes:QueueEntry
    <p>Open Kinetic from the local station server, then reconnect.</p>
    <button className="secondary" onClick={load}>Reconnect</button></div>):
    session.user?<Board key={session.user.id} user={session.user} takes={takes} handoff={handoff} retry={retry} replacement={replacement} leave={()=>set({...session,user:null})} busy={busy} job={job}/>:
-   <Access initialized={session.initialized} enter={user=>set({...session,initialized:true,user})} busy={busy} job={job}/>}
+   <Access guest={guest} initialized={session.initialized} enter={user=>set({...session,initialized:true,user})} busy={busy} job={job}/>}
  </section>
 }
 export default Workspace

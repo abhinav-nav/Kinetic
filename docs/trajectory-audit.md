@@ -2,6 +2,12 @@
 
 Kinetic checks the structure and timing of locally exported robot telemetry and highlights action or state changes worth reviewing. The audit works without a camera, printed mat, video, network service or API key. It does not connect to a robot or send commands. A clean result only indicates that the configured data checks found no issues. It cannot establish safe operation, task success, calibration or actuator response.
 
+## Interactive episode review
+
+Overview uses this same checker. Choose **Try product** to examine a synthetic reach sequence. Step between actual samples with the transport buttons or scrub the trace. Choose **Signals** to see individual channels, or rotate the illustrative arm by dragging in the viewport. The arm uses the first three entries of Action or State as joint offsets in radians. Its base yaw, shoulder elevation and relative elbow angle are `0.36 − q0`, `1.14 + q1` and `−1.58 + q2`. The tool stays vertical. This is a reference mechanism with fixed dimensions, independent of the tabletop simulations. It has no calibration or collision model. Imported data starts in Signals. The viewer omits the arm on incompatible poses or browsers without WebGL 2.
+
+**Exclude** and **Keep** advance to the next pending episode. Integrity holds disable Keep. You can add a note, undo your latest decision or reopen any episode. **Export review** downloads `kinetic.decisions.v1` containing frame bounds, statuses, findings, review notes and decisions. Keep identifying details out of notes intended for sharing. Review files omit raw vectors and the input filename. They are local working records and have no effect on team approvals. Overview retains state in memory across station tools. Export before replacing a dataset, reloading or leaving the station.
+
 ## Input
 
 Export one row per observation as UTF-8 JSONL or simple CSV. The fields follow LeRobot naming. Convert nested arrays or Parquet records to the flat fields below before import. Preserve each episode's acquisition order, original frame indexes and timestamp units. The checker groups interleaved episodes by ID without sorting observations.

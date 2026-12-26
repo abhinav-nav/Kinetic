@@ -6,7 +6,7 @@ import {VerifyPanel} from './VerifyPanel.tsx'
 import {triage,nextBatchTake} from './batch.ts'
 import React,{lazy,Suspense,useEffect,useState,useMemo,useRef} from 'react'
 import {Brand} from './Brand.tsx'
-import {Overview} from './Overview.tsx'
+import type {Dataset} from './desk.ts'
 import {scenarios as allScenes} from './scene.ts'
 import {PanelTop,Clapperboard,FolderCheck,ChartSpline,SquarePlay,Users,AudioLines,Microscope,ArrowUpRight} from 'lucide-react'
 import {Activity,ArrowLeft,ArrowRight,Camera,CheckCircle2,ChevronRight,Download,FlaskConical,Inbox,Plus,Upload,Trash2} from 'lucide-react'
@@ -25,12 +25,13 @@ function missingSection(){
  return {default:()=> <div className="notice" role="alert">Could not load this section. Check the station and reload.
   <button className="sub" onClick={()=>window.location.reload()}>Reload station</button></div>}
 }
+const Overview=lazy(()=>import('./Overview.tsx').then(m=>({default:m.Overview})).catch(missingSection))
 const Live=lazy(()=>import('./Capture.tsx').catch(missingSection))
 const Workspace=lazy(()=>import('./Workspace.tsx').then(m=>({default:m.Workspace})).catch(missingSection))
 const SampleStation=lazy(()=>import('./SampleStation.tsx').catch(missingSection))
 const Recorder=lazy(()=>import('./Recorder.tsx').then(m=>({default:m.Recorder})).catch(missingSection))
 const TrajectoryAudit=lazy(()=>import('./TrajectoryAudit.tsx').catch(missingSection))
-const nav=['Overview','Trajectories','Capture','Review','Workspace','Recorder','Replay','Validation'] as const
+const nav=['Overview','Trajectories','Review','Capture','Recorder','Replay','Validation','Workspace'] as const
 const icon={Overview:PanelTop,Trajectories:ChartSpline,Capture:Clapperboard,Review:FolderCheck,Workspace:Users,Recorder:AudioLines,Replay:SquarePlay,Validation:Microscope}
 const stationRoute=()=>nav.find(k=>k.toLowerCase()===new URLSearchParams(location.search).get('station'))??'Overview'
 function replayScene():Scene{
@@ -96,6 +97,7 @@ function App(){
  const [handoff,sendBatch]=useState('')
  const [edition,identify]=useState<'loading'|'station'|'review'|'offline'>('loading')
  const teamAvailable=edition==='station'
+ const desk=useRef<Dataset|undefined>(undefined)
  const [input,importFile]=useState<File>()
  const [loading,pending]=useState(false),[exporting,busy]=useState(false)
  const [usage,quota]=useState<{occupied:number,available:number}>()
@@ -188,15 +190,16 @@ function App(){
  const scoped=scope?takes.filter(t=>t.batch?.id===scope).sort((a,b)=>a.batch!.item-b.batch!.item):takes
  const subset=scoped.filter(t=>filter==='all'||t.review===filter)
  const next=nextBatchTake(takes,stored)
- return <div className="station">
+ return <div className="station" data-view={route}>
  <header className="station-rail">
   <a href="/" aria-label="Kinetic home"><Brand/></a>
   <nav aria-label="Station">
    {nav.filter(n=>n!=='Workspace'||teamAvailable).map(n=>{
     const Glyph=icon[n]
-    return <button key={n} onClick={()=>pick(n)} aria-current={route===n?'page':undefined}>
+    const category=n==='Overview'?'Analysis':n==='Capture'?'Collection':n==='Replay'?'Tools':n==='Workspace'?'Team':''
+    return <React.Fragment key={n}>{category&&<span className="station-category">{category}</span>}<button onClick={()=>pick(n)} aria-current={route===n?'page':undefined}>
      <Glyph aria-hidden="true"/>{n}{n==='Review'&&takes.length>0&&<em>{takes.length}</em>}
-    </button>
+    </button></React.Fragment>
    })}
   </nav>
   <div className="station-meta">
@@ -205,17 +208,21 @@ function App(){
   </div>
  </header>
  <main className="station-main">
- <div className="row title"><div>
+ {route!=='Overview'&&<div className="row title"><div>
  <div className="eyebrow">KINETIC <ChevronRight size={12}/> {edition==='review'?'OFFLINE REVIEWER':'LOCAL STATION'}</div>
- <h1>{{Overview:'Station overview',Trajectories:'Trajectory audit',Replay:'Demonstration replay',Capture:'Capture a take',Review:stored?'Review evidence':'Review queue',Workspace:'Team workspace',Recorder:'Recorder sync',Validation:'Validation lab'}[route]}</h1>
+ <h1>{{Trajectories:'Trajectory audit',Replay:'Demonstration replay',Capture:'Capture a take',Review:stored?'Review evidence':'Review queue',Workspace:'Team workspace',Recorder:'Recorder sync',Validation:'Validation lab'}[route]}</h1>
  {route==='Replay'&&<p className="replay-intro">Check the operator’s instruction against the full motion before a take enters a training dataset.</p>}</div>
  {route==='Trajectories'?null:route==='Replay'?<div className="replay-actions">
   <a className="primary" href="/?sample"><FlaskConical/> Try a sample review</a>
   <button className="secondary" onClick={()=>pick('Capture')}><Plus/> New capture</button>
  </div>:route==='Review'&&stored?<button className="secondary" onClick={()=>pick('Review')}><ArrowLeft/> {scope?'Batch queue':'All takes'}</button>:route!=='Capture'?<button className="primary" onClick={()=>pick('Capture')}><Plus/> New capture</button>:<span className="chip"><Camera size={15}/> One transfer per clip</span>}
- </div>
+ </div>}
  {message&&<p className="notice" role="alert">{message}</p>}
- {route==='Overview'&&<Overview takes={takes} select={select} pick={pick} go={(file,kind)=>{pick(kind);importFile(file)}}/>}
+ {route==='Overview'&&<Suspense fallback={<p role="status">Opening dataset…</p>}><Overview cache={desk} go={(file,kind)=>{
+   pick(kind)
+   if(!file&&kind==='Trajectories')history.replaceState(null,'','/?station=trajectories&example=1')
+   importFile(file)
+ }}/></Suspense>}
  {route==='Trajectories'&&<Suspense fallback={<p role="status">Opening trajectory audit…</p>}><TrajectoryAudit initialFile={input}/></Suspense>}
  {route==='Replay'&&<Demo {...{scene,change,enabled,save,select}} live={()=>pick('Capture')}/>}
  {route==='Capture'&&<Suspense fallback={<p role="status">Opening capture…</p>}><Live initialVideo={input} enabled={enabled} parent={parent} save={t=>update(()=>saveTake(t,!t.batch))} open={select} reviewBatch={reviewBatch}
@@ -254,7 +261,7 @@ function App(){
  {route==='Recorder'&&<Suspense fallback={<p role="status">Opening recorder…</p>}><Recorder takes={takes}/></Suspense>}
  {route==='Validation'&&<Bench go={s=>{change(s);pick('Replay')}}/>}
  {route==='Workspace'&&!teamAvailable&&<p className="notice">{edition==='loading'?'Connecting…':'Team review requires the full station. Personal review is available on this device.'}</p>}
- {route==='Workspace'&&teamAvailable&&<Suspense fallback={<p role="status">Opening workspace…</p>}><Workspace takes={takes} handoff={handoff} replacement={replacement}
+ {route==='Workspace'&&teamAvailable&&<Suspense fallback={<p role="status">Opening workspace…</p>}><Workspace guest={()=>pick('Overview')} takes={takes} handoff={handoff} replacement={replacement}
    retry={({takeId,projectId,origin,task})=>{
     pick('Capture')
     retry({id:takeId,projectId,origin,command:{source:'Local',task,text:'Move the '+task.object+' block into the '+task.bin+' bin.'}})

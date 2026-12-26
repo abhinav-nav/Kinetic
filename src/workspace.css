@@ -38,21 +38,12 @@
 .kw .kw-consent input{width:17px;height:17px;flex-shrink:0;accent-color:var(--kw-green);margin:1px 0 0}
 .kw .kw-access,.kw .kw-create,.kw .kw-blank{overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(335px,.85fr);align-items:center}
 .kw .kw-access{max-width:1120px;margin:0 auto}
-.kw .kw-sample-invite{padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid var(--line)}
-.kw .kw-sample-invite .secondary{color:#175745;background:#f0f7ea;border-color:#c9dbc2}
-.kw .kw-access-form .kw-sample-invite p.kw-hint{margin-top:7px;text-align:center}
 .kw .kw-welcome{max-width:670px;margin:clamp(30px,8vh,104px) auto;padding:clamp(22px,5vw,50px)}
 .kw .kw-welcome h1{line-height:1.16;margin:14px 0}
 .kw .kw-welcome p{font-size:16px;margin-bottom:22px}
 .kw .kw-welcome small svg{color:#277653}
 .kw .kw-welcome progress{width:100%;accent-color:var(--kw-green);height:6px}
-.kw .kw-intro,.kw .kw-access-form,.kw .kw-create>div,.kw .kw-blank>div{padding:clamp(24px,3vw,44px);min-width:0}
-.kw .kw-intro{background:linear-gradient(142deg,#122e32,#143d38);color:white;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
-.kw .kw-intro h2{max-width:23ch;color:white;font-size:clamp(27px,2.6vw,37px);line-height:1.13;margin:13px 0 23px}
-.kw .kw-intro .kw-mono,.kw .kw-intro small{color:var(--mint)}
-.kw .kw-intro .image{background:#dce6e2;border:1px solid #a0a89d}
-.kw .kw-intro .kw-line{margin:16px 0 10px}
-.kw .kw-intro p{color:#d5e4db;min-height:3.04em}
+.kw .kw-access-form,.kw .kw-create>div,.kw .kw-blank>div{padding:clamp(24px,3vw,44px);min-width:0}
 .kw .kw-access-form h2,.kw .kw-blank h2,.kw .kw-create h2{margin:13px 0 8px}
 .kw .kw-access-form p{margin-bottom:20px}
 .kw .kw-access-form form,.kw .kw-create form,.kw .kw-blank .kw-actions{margin-top:22px}
@@ -147,8 +138,7 @@
  .kw .kw-detail .kw-checks{order:1;margin-top:0}
  .kw .kw-detail .kw-history{order:2}
  .kw .kw-access .kw-access-form{grid-row:1}
- .kw .kw-intro,.kw .kw-access-form,.kw .kw-create>div,.kw .kw-blank>div{padding:23px}
- .kw .kw-access .kw-intro h2{max-width:none}
+ .kw .kw-access-form,.kw .kw-create>div,.kw .kw-blank>div{padding:23px}
  .kw .kw-risk{padding:20px;gap:21px}
  .kw .kw-row.kw-columns{display:none}
  .kw .kw-row{grid-template-columns:1fr 1fr 1fr 18px;gap:11px 15px;border-top:1px solid var(--line);border-bottom:0;padding:15px 0}
@@ -166,8 +156,7 @@
  .kw .kw-tabs .kw-actions button{font-size:13px}
  .kw .kw-queue input[type=search]{width:100%}
  .kw .kw-pad{padding:15px}
- .kw .kw-access-form,.kw .kw-intro,.kw .kw-create>div,.kw .kw-blank>div{padding:18px}
- .kw .kw-intro h2{font-size:24px}
+ .kw .kw-access-form,.kw .kw-create>div,.kw .kw-blank>div{padding:18px}
  .kw .kw-filters button{font-size:12px;padding:7px}
  .kw .kw-row{gap:9px}
  .kw .kw-detail .visual{padding:0 8px}
