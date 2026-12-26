@@ -1,3 +1,4 @@
+import {robotChannels} from './recordingLayout.ts'
 import {auditTrajectory,motionThreshold,type TrajectoryEpisode as Episode,type TrajectoryReport as Report,type TrajectoryIssue as Issue} from './trajectoryAudit.ts'
 
 export const collections={
@@ -10,7 +11,8 @@ export type Camera={file:string,first:number,original:string,sha256:string,repea
 export type Clip={id:number,frames:number,source:string|null,part:string|null,task:string,cameras:Camera[]}
 export type Pack={version:'kinetic.field.v1',name:string,repo:string,revision:string,license:string,robot:string,format:string,fps:number,frames:number,
  actions:string[],states:string[],cameras:string[],episodes:Clip[],csv:string}
-export type Field={pack:Pack,annotations?:import('./semantic.ts').AnnotationSet,key?:Key,files?:Map<string,File>}
+type Inspection={summary:ReturnType<typeof import('./evidence.ts').planMining>['summary']}|{reason:string}
+export type Field={pack:Pack,inspection?:Inspection,annotations?:import('./semantic.ts').AnnotationSet,key?:Key,files?:Map<string,File>}
 export type FieldResult={report:Report,field:Field}
 export function sourceURL(p:Pack){return 'https://huggingface.co/datasets/'+p.repo+'/tree/'+p.revision}
 export function orientationChange(a:number[],b:number[]){
@@ -23,20 +25,22 @@ export function orientationChange(a:number[],b:number[]){
  const dot=q.reduce((s,x,i)=>s+x*r[i],0)
  return 2*Math.acos(Math.min(1,Math.abs(dot)))*180/Math.PI
 }
-// Only the pinned UR5 profile defines rotation vectors at indices 3–5.
+// Resolve the three calibrated UR5 rotation-vector components in x,y,z order.
 // Scalar changes in these components are not physical joint velocities.
-export function rotations(ep:Episode){
+type Channels=ReturnType<typeof robotChannels>
+function rotations(ep:Episode,rotation:NonNullable<Channels['rotation']>){
  const changes:Issue[]=[]
  for(const source of ['state','action'] as const){
   const steps:{distance:number,angle:number,axis:number,i:number}[]=[]
   for(let i=1;i<ep.samples.length;i++){
    const a=ep.samples[i-1],b=ep.samples[i]
    if(b.frame!==a.frame+1||b.time<=a.time)continue
-   const x=a[source]?.slice(3,6),y=b[source]?.slice(3,6)
-   if(x?.length!==3||y?.length!==3||x.includes(null)||y.includes(null))continue
+   const axes=rotation[source]
+   const x=axes.map(j=>a[source]?.[j]),y=axes.map(j=>b[source]?.[j])
+   if(x.some(n=>n==null)||y.some(n=>n==null))continue
    const diff=x.map((v,j)=>Math.abs(v!-y[j]!)),distance=Math.hypot(...diff)
    const angle=orientationChange(x as number[],y as number[])
-   steps.push({i,distance,angle,axis:diff.indexOf(Math.max(...diff))+3})
+   steps.push({i,distance,angle,axis:axes[diff.indexOf(Math.max(...diff))]})
   }
   // |q1·q2| removes sign ambiguity. The 1e-5° floor avoids acos noise at rest.
   const {limit,count}=motionThreshold(steps.map(v=>v.angle),1e-5,0)
@@ -53,12 +57,15 @@ export function rotations(ep:Episode){
  }
  return changes
 }
-export function applyUR(report:Report){
+export function alignChannels(report:Report,layout:Channels){
+ const {rotation,actionByState}=layout
  for(const e of report.episodes){
-  e.actionByState=[0,1,2,3,4,5,null,null,null,null,null,null,6]
-  const angular=rotations(e)
-  e.issues=[...angular.filter(x=>x.kind==='rotation_wrap'),...angular.filter(x=>x.kind==='rotation_step'),
-   ...e.issues.filter(x=>!(x.kind.endsWith('_jump')&&x.axis!=null&&x.axis>=3&&x.axis<=5))]
+  e.actionByState=actionByState
+  if(!rotation)continue
+  const angular=rotations(e,rotation)
+  const scalar=e.issues.filter(x=>x.kind!=='rotation_wrap'&&x.kind!=='rotation_step'&&
+   !(x.kind.endsWith('_jump')&&x.axis!=null&&x.source&&rotation[x.source].includes(x.axis)))
+  e.issues=[...angular.filter(x=>x.kind==='rotation_wrap'),...angular.filter(x=>x.kind==='rotation_step'),...scalar]
   if(e.status!=='hold')e.status=e.issues.length?'inspect':'clean'
  }
  report.issues=report.episodes.flatMap(e=>e.issues)
@@ -68,7 +75,7 @@ export function fieldData(p:Pack,key?:Key,files?:Map<string,File>):FieldResult{
  if(p?.version!=='kinetic.field.v1'||typeof p.csv!=='string'||typeof p.name!=='string'||!p.name.trim()||
     !/^[\w.-]+\/[\w.-]+$/.test(p.repo)||p.repo.split('/').some(k=>k==='.'||k==='..')||!/^[a-f0-9]{40}$/.test(p.revision)||
     typeof p.license!=='string'||typeof p.robot!=='string'||typeof p.format!=='string'||
-    !Number.isFinite(p.fps)||p.fps<1||p.fps>120||!Array.isArray(p.episodes)||![p.actions,p.states,p.cameras].every(a=>Array.isArray(a)&&a.length&&a.length<=64&&a.every(s=>typeof s==='string'&&s.length<=180)))reject()
+    !Number.isFinite(p.fps)||p.fps<1||p.fps>120||!Array.isArray(p.episodes)||![p.actions,p.states,p.cameras].every(a=>Array.isArray(a)&&a.length&&a.length<=64&&a.every(s=>typeof s==='string'&&!!s.trim()&&s.length<=180)))reject()
  if(key&&(p.repo!==collections[key].id||p.revision!==collections[key].revision||p.license!=='CC-BY-4.0'))reject()
  const report=auditTrajectory(p.csv,{fps:p.fps})
  if(report.format!=='csv'||report.synthetic||!p.csv.startsWith('episode_index,frame_index,timestamp,task_index,')||
@@ -91,7 +98,7 @@ export function fieldData(p:Pack,key?:Key,files?:Map<string,File>):FieldResult{
    seen.add(cam.file)
   }
  }
- if(key==='ur5')applyUR(report)
+ if(key)alignChannels(report,robotChannels(p))
  return {field:{pack:p,key,files},report}
 }
 export async function loadField(key:Key):Promise<FieldResult>{
@@ -122,6 +129,16 @@ export async function importFolder(files:File[]){
  const labels=files.filter(f=>f.name==='kinetic-labels.json')
  if(labels.length>1)throw Error('Choose a folder with only one kinetic-labels.json file.')
  if(labels.length)await (await import('./sidecar.ts')).importLabels(d,bytes,labels[0])
+ else{
+  const {planMining}=await import('./evidence.ts')
+  try{
+   const {summary,layout}=planMining(d)
+   alignChannels(d.report,layout)
+   d.field.inspection={summary}
+  }catch(error){
+   d.field.inspection={reason:error instanceof Error?error.message:'Unrecognized recording profile.'}
+  }
+ }
  return d
 }
 export function boundaries(e:Episode,context=6){

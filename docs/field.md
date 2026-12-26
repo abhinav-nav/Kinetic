@@ -29,6 +29,8 @@ python3 scripts/robotics/field.py /path/to/snapshot /path/to/new-folder \
 
 Supply the actual license. Select **Open LeRobot folder** and choose the newly prepared directory, one manifest per folder. The browser verifies video digests. The converter expects standard LeRobot v2.1 episode MP4s or v3.0 indexed camera chunks, contiguous zero-based frame numbers, regular 1–120 Hz timing, one to six cameras and numeric action and state arrays. Current limits include 25,000 telemetry rows, 500 episodes, 64 channels per vector, 8 MiB CSV, 15 MiB manifest and 64 MiB per proxy. Use the raw log importer to inspect incomplete trajectories. In the full source package, run `npm run audit:field` to reproduce the bundled audit summaries and draft ZIPs.
 
+When there is no label file, open **Ready for label mining** to check which camera and action channel will supply the grip evidence. A **Motion audit only** message explains any incompatible metadata. The [mining guide](mining.md#supported-30-hz-recordings) lists calibrated channel names, camera roles and tasks. Reordered channels and sparse episode IDs keep their source order in the CSVs and arrays.
+
 ## Attribution and changes
 
 - [EvntCN, UR5 Pick-and-Place](https://huggingface.co/datasets/EvntCN/ur5-pickplace-2obj/tree/cf97f1fe4c89049a58195ff6ef3c95fbaf079f39) · LeRobot v2.1 · 20,613 rows at 30 Hz. Source and segment relationships come from the publisher’s segment tags.

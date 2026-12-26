@@ -2,40 +2,59 @@ import {cycles,type Cycle} from './cycles.ts'
 import type {Pack,FieldResult} from './field.ts'
 import {concerns,type Evidence,type Label} from './semantic.ts'
 
-// Only the calibrated 30 Hz profiles and this small task vocabulary are supported.
+import {checkRecording} from './recordingLayout.ts'
+
 export function profile(d:FieldResult){
  const {pack:p}=d.field
- const same=(a:string[],s:string)=>a.join(',')===s
- const ur=same(p.actions,'target_x,target_y,target_z,target_rx,target_ry,target_rz,gripper')&&
-   same(p.states,'robot_x,robot_y,robot_z,robot_rx,robot_ry,robot_rz,q1,q2,q3,q4,q5,q6,gripper')&&same(p.cameras,'global,wrist')
- const so=same(p.actions,'shoulder_pan.pos,shoulder_lift.pos,elbow_flex.pos,wrist_flex.pos,wrist_roll.pos,gripper.pos')&&
-   same(p.states,p.actions.join(','))&&['fixed,handeye','fixed,wrist','wrist','handeye'].includes(p.cameras.join(','))
- const tasks=ur?['Put the red cylinder and the blue cube into the storage box. Leave all other objects outside the box.']:
-  ['Pick up the cube and place it in the box.','Place the blue cube in the box','Place the red cube in the box']
- if((!ur&&!so)||p.fps!==30||p.episodes.some((c,i)=>c.id!==i||!tasks.includes(c.task))||
-    d.report.episodes.some(e=>e.status==='hold'||e.samples.some(s=>s.action.at(-1)==null||ur&&![0,1].includes(s.action.at(-1)!))))
-  throw Error('Unsupported recording. Check the 30 Hz gripper, camera layout, tasks and episode numbering in docs/mining.md.')
- return {p,ur,events:d.report.episodes.map(ep=>cycles(ep,ur))}
+ const layout=checkRecording(p)
+ const {ur,gripperAction}=layout
+ const tasks=new Map<number,string>()
+ for(const [i,ep] of d.report.episodes.entries()){
+  const task=ep.samples[0].taskIndex,title=p.episodes[i].task
+  if(task==null||ep.samples.some(s=>s.taskIndex!==task)||tasks.has(task)&&tasks.get(task)!==title)
+   throw Error('Ambiguous source task in episode '+ep.episodeIndex+'. Expected one task per recording segment.')
+  tasks.set(task,title)
+  if(ep.status==='hold'||ep.samples.some(s=>s.action[gripperAction]==null||ur&&![0,1].includes(s.action[gripperAction]!)))
+   throw Error('Invalid telemetry or gripper command in episode '+ep.episodeIndex+'. Check the motion audit.')
+ }
+ return {p,...layout,events:d.report.episodes.map(ep=>cycles(ep,ur,gripperAction))}
 }
 
 export function comparisons(p:Pack,events:Cycle[][]){
  const groups=new Map<string,number[]>()
- for(const c of p.episodes){
+ for(const [i,c] of p.episodes.entries()){
   const key=c.source?'source:'+c.source:'episode:'+c.id
-  groups.set(key,[...groups.get(key)??[],c.id])
+  groups.set(key,[...groups.get(key)??[],i])
  }
  return Array.from(groups.values()).flatMap(group=>{
-  const first=group[0],last=group.at(-1)!
-  if(group.length>2||first!==last&&(p.episodes[first].part!=='pre'||p.episodes[last].part!=='post'))
+  // Segment tags establish before and after even when IDs are sparse or reordered.
+  const reversed=group.length===2&&p.episodes[group[0]].part==='post'
+  const first=reversed?group[1]:group[0],last=reversed?group[0]:group.at(-1)!
+  const before=p.episodes[first],after=p.episodes[last]
+  if(group.length>2||first!==last&&(before.part!=='pre'||after.part!=='post')||
+    first===last&&before.part!=null&&before.part!=='full')
    throw Error('Expected one continuous run or a pre/post pair for each UR5 source.')
   // Controls sample the pause between the two picks. The cut measurement uses its adjacent frames.
   if(first===last&&events[first].length<2)return []
   const left=first===last?events[first][0].open+18:p.episodes[first].frames-1
   const right=first===last?Math.min(left+25,events[first][1].close-1):0
   if(first===last&&right<=left)return []
-  return [{first,last,left,right}]
+  return [{first:before.id,last:after.id,left,right}]
  })
 }
+export function planMining(data:FieldResult){
+ const layout=profile(data)
+ const {p,ur,wrist,external,gripperAction,gripperState,events}=layout
+ const pairs=ur?comparisons(p,events):[]
+ const wristCrops=events.reduce((sum,e)=>sum+e.length,0)
+ if(!wristCrops)throw Error('No complete gripper intervals detected. Review the action trace before mining.')
+ const summary={robot:p.robot,episodes:p.episodes.length,frames:p.frames,verifiedClips:p.cameras.length*p.episodes.length,
+  wrist:p.cameras[wrist],external:wrist===external?null:p.cameras[external],gripperAction,gripperState,
+  wristCrops,pairedCuts:pairs.filter(w=>w.first!==w.last).length,
+  continuousComparisons:pairs.filter(w=>w.first===w.last).length,episodesWithoutGrip:events.filter(e=>!e.length).length}
+ return {layout,pairs,summary}
+}
+
 export function context(task:string,events:Label['events'],win?:Label['window'],prior:Label['events']=[]):Evidence{
  const linked=win&&win.first!==win.last
  const sustained=(e:Label['events'][number])=>e.open-e.close>=5

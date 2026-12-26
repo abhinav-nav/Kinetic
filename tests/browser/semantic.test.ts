@@ -2,6 +2,8 @@ import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {readFileSync} from 'node:fs'
 import {strFromU8,unzipSync} from 'fflate'
+import {join} from 'node:path'
+import {writeFixture,sparseId} from '../robotics/relayout.ts'
 import {temporaryStation} from './station.ts'
 
 test('the offline reviewer can inspect a recording cut and export exactly one confirmed recovery',async t=>{
@@ -174,4 +176,48 @@ test('phone split previews missing phrases and exports configurable per-episode 
  assert('training/train.csv' in csv&&'training/coverage.json' in csv&&!('training/train.npz' in csv))
  await page.getByLabel(/Use semantic training/).uncheck()
  assert.equal(await details.count(),0)
+})
+
+test('reordered local cameras, channels and sparse episode IDs stay bound through review and export',async t=>{
+ const {page,base,click,root}=await temporaryStation(t,true)
+ const dir=join(root,'reindexed')
+ const {attach}=writeFixture(dir,'ur5',[15,16])
+ await page.setViewportSize({width:390,height:844})
+ await page.goto(base+'/?station&set=so101&labels')
+ await page.locator('.ml-title').waitFor()
+ const sent:string[]=[]
+ page.on('request',r=>{if(r.method()!=='GET'||r.url().includes('field-ur5'))sent.push(r.url())})
+ const load=()=>page.getByLabel('LeRobot directory').setInputFiles(dir)
+ await load()
+ await page.getByText(/Ready for label mining/).click()
+ await page.getByText(/Gripper action 0, state 10/).waitFor()
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ attach()
+ await load()
+ await page.getByText(/2 eligible/).waitFor()
+ await click('Episode '+sparseId(16)+' Recovery')
+ await page.locator('.ml-copy').filter({hasText:'Return the blue cube'}).waitFor()
+ const at=async(name:string,frame:number)=>{
+  await page.getByRole('button',{name,exact:true,pressed:true}).waitFor()
+  await page.waitForFunction(n=>{
+   const v=document.querySelector<HTMLVideoElement>('.dk-film')
+   return v?.src.startsWith('blob:')&&v.readyState>=2&&!v.seeking&&Math.floor(v.currentTime*30)===n
+  },frame)
+ }
+ await at('Wrist',155)
+ await click('Open F257')
+ await at('Global',257)
+ await click('Compare the cut')
+ await page.getByText('Episode '+sparseId(15)+' · F428').waitFor()
+ await click(/Clef · wrist F155/)
+ await at('Wrist',155)
+ await click('Confirm label')
+ await click('Prepare split')
+ const [download]=await Promise.all([page.waitForEvent('download'),click('Download split ZIP')])
+ const files=unzipSync(readFileSync(await download.path()))
+ const win=JSON.parse(strFromU8(files['training/annotations.jsonl']))
+ assert.equal(win.episode_index,sparseId(16))
+ assert.equal(win.annotation.window.first,sparseId(15))
+ assert.deepEqual(JSON.parse(strFromU8(files['manifest.json'])).cameras,['wrist','global'])
+ assert.deepEqual(sent,[])
 })

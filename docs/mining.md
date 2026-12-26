@@ -50,7 +50,26 @@ Use Node 22.13 or newer and run `npm ci` in the source directory. Install FFmpeg
 
 ## Bring a compatible recording
 
-Prepare a local folder using [the field converter](field.md). For now the semantic pipeline assumes a 30 Hz tabletop view and a wrist camera last, sequential episodes from zero, the exact channel order in src/evidence.ts, and compatible framing. The supported profiles are the two-object UR5 with a binary final action and global/wrist views, and single-cube SO-101 with a final analog gripper channel and handeye or wrist view. The palette is restricted to red and blue. Use the exact source tasks in src/evidence.ts. UR5 recovery mining needs the same recording ID on the pre and post segments. Never infer an intervention from a missing source ID. Raw motion audit is available for other compatible logs.
+Prepare a local folder using [the field converter](field.md). In the source edition, inspect the folder offline before running any models.
+
+```sh
+npm run --silent mine -- --folder /path/to/prepared --check
+```
+
+This reads and verifies the manifest, camera files and any existing label file. It makes no API calls and writes nothing to the input folder. It reports the resolved camera roles, zero-based gripper channels, complete grips, paired cuts and continuous comparison count. Use **Open LeRobot folder** in either edition to see the compatibility check on a folder without labels. Other supported logs can still use Motion audit.
+
+### Supported 30 Hz recordings
+
+Use the calibrated tabletop framing, joint units and gripper convention for the matching profile. Confirm that each camera actually points where the source metadata says it does. A file digest and a matching column name cannot verify the physical setup.
+
+- **UR5** uses robot type `ur5` with `global` and `wrist` cameras. The action names are `target_x, target_y, target_z, target_rx, target_ry, target_rz, gripper`. The state names are `robot_x, robot_y, robot_z, robot_rx, robot_ry, robot_rz, q1, q2, q3, q4, q5, q6, gripper`. Rotations use radians and rotation vectors. The gripper command is 0 for close and 1 for open. The source task is “Put the red cylinder and the blue cube into the storage box. Leave all other objects outside the box.”
+- **SO-101** uses `so101_follower`, `so_follower` or `so101` with a `handeye` or `wrist` camera and an optional `fixed` camera. Both action and state use `shoulder_pan.pos, shoulder_lift.pos, elbow_flex.pos, wrist_flex.pos, wrist_roll.pos, gripper.pos`. The gripper is analog. The supported single-cube instructions are “Pick up the cube and place it in the box.”, “Place the blue cube in the box” and “Place the red cube in the box”.
+
+The order of camera, action and state channels may differ. Each name must be unique in its list. Keep each numeric channel and its declared name together. The source video feature must agree with the camera role. Exports preserve the supplied order. Use one task per segment and unique nonnegative 32-bit episode IDs. Gaps in episode IDs are fine. Frame numbers within each episode must still start at zero and be contiguous.
+
+UR5 recovery mining compares only a tagged `pre` and `post` pair from the same source recording. Either may have the lower ID. A lone segment tagged as half of a pair needs its sibling. Unpaired continuous recordings can use `full` or omit the segment tag. A missing source ID supplies no evidence of an intervention.
+
+### Generate and open labels
 
 Run `npm run mine -- --folder /path/to/prepared` for a cache-only run. For live work on authorized recordings, append `--use-credits --send-crops`. This sends selected wrist images, tabletop crops, task text, derived observations and proposals to Sarvam. A crop could include people or sensitive objects. Inspect the framing and obtain permission before sending. The CLI checks all media hashes and the supported profile before requests. It writes kinetic-labels.json alongside the manifest without overwriting an existing result. Open that folder in the station, then select Training labels. The importer verifies checksums, episode order, gripper windows, peer references and automated flags. Checksums detect changes but cannot establish authorship. Treat all imported labels as untrusted proposals.
 

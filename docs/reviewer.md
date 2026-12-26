@@ -18,6 +18,8 @@ In **Prepare split**, expand **Task coverage** to inspect instructions unique to
 
 Open [Motion audit](http://127.0.0.1:4174/?station). Inspect the rotation change between frames 20 and 21. Toggle Wrist, open Prepare split and see how the source groups affect the holdout. Select the title to switch to the SO-101 cube transfers. Use **Export review** to save notes and decisions, and **Import** on the matching dataset to resume. See [dataset sources, credits, methods and limits](docs/field.md).
 
+Choose **Open LeRobot folder** for a [prepared local recording](docs/field.md). A folder without labels shows a local compatibility check. Expand it to inspect the camera roles and gripper indices or find out why mining is unavailable. To generate labels, use the [source edition instructions](docs/mining.md#bring-a-compatible-recording).
+
 Imported CSV and JSONL logs open in Signals. The optional three-axis model is illustrative. Use it only for matching joint offsets in radians. Overview keeps your work in memory as you switch station tools. For installed datasets, **Save review in this tab** can restore decisions and notes on reload. Uncheck it to clear that dataset’s tab copy. Imported folders and logs stay in memory only. Export before you replace the data, reload or leave the station.
 
 ## Inspect a robot log

@@ -10,8 +10,7 @@ export type Robot=typeof keys[number]
 export function input(k:Robot){
  const p:Pack=JSON.parse(readFileSync('public/assets/field-'+k+'.json','utf8'))
  const d=fieldData(p,k)
- const {events}=profile(d)
- return {...d,p,events}
+ return {...d,...profile(d)}
 }
 export const root='.runtime/semantic'
 const verified=new Set<string>()
@@ -34,9 +33,12 @@ export function picture(cam:Camera,n:number,wide=false,dir='public/assets'){
 }
 const jpeg=(b:Buffer)=>'data:image/jpeg;base64,'+b.toString('base64')
 const colors={red:'Red object',blue:'Blue object',unclear:'Nothing visible in the jaws, uncertain, or another color'}
+export function pickJobs(p:Pack,events:ReturnType<typeof profile>['events'],wrist:number,k:Robot){
+ return events.flatMap((arr,i)=>arr.map((c,j)=>({key:k,id:p.episodes[i].id,index:j,...c,camera:p.episodes[i].cameras[wrist]})))
+}
 export function picks(k:Robot){
- const {p,events}=input(k)
- return events.flatMap((arr,i)=>arr.map((c,j)=>({key:k,id:p.episodes[i].id,index:j,...c,camera:p.episodes[i].cameras.at(-1)!})))
+ const {p,events,wrist}=input(k)
+ return pickJobs(p,events,wrist,k)
 }
 export type Pick=ReturnType<typeof picks>[number]
 export async function see(g:Gateway,pick:Pick,dir?:string){
@@ -45,11 +47,13 @@ export async function see(g:Gateway,pick:Pick,dir?:string){
   questions:{target:choice('What color is the object directly between the two gripper fingers near the lower center?',colors)}})
  return {id,...answer(result.target,Object.keys(colors))}
 }
+export function tableImages(p:Pack,external:number,win:ReturnType<typeof comparisons>[number],dir?:string){
+ const frame=(id:number,n:number)=>picture(p.episodes.find(c=>c.id===id)!.cameras[external],n,true,dir)
+ return [frame(win.first,win.left),frame(win.last,win.right)]
+}
 export function windows(){
- const {p,events}=input('ur5')
- return comparisons(p,events).map(({first,last,left,right})=>{
-  return {first,last,left,right,images:[picture(p.episodes[first].cameras[0],left,true),picture(p.episodes[last].cameras[0],right,true)]}
- })
+ const {p,events,external}=input('ur5')
+ return comparisons(p,events).map(w=>({...w,images:tableImages(p,external,w)}))
 }
 export async function boundary(g:Gateway,w:ReturnType<typeof windows>[number]){
  const movement={red:'Only the red cylinder was relocated',blue:'Only the blue cube was relocated',both:'Both target objects were relocated',none:'The two objects stayed in place',unclear:'Insufficient visible evidence'}

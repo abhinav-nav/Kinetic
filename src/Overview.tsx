@@ -1,3 +1,4 @@
+import {cameraRoles,robotChannels} from './recordingLayout.ts'
 import React,{lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {ArrowUpRight,ArrowUpFromLine,Box,ChartNoAxesCombined,Check,ChevronLeft,ChevronRight,ChevronsUpDown,CircleAlert,Download,FileUp,Flag,Info,MessageSquare,Pause,Play,RotateCcw,SkipBack,SkipForward,X} from 'lucide-react'
 import {trajectoryLimits,type TrajectoryEpisode as Episode} from './trajectoryAudit.ts'
@@ -58,6 +59,24 @@ function Channels({ep,row,axis,seek,select}:PlotProps&{select:(n:number)=>void})
  </div>
 }
 
+function FolderCheck({result}:{result:NonNullable<Field['inspection']>}){
+ if('reason' in result)return <details className="dk-folder-check">
+  <summary>Motion audit only · Why are training labels unavailable?</summary>
+  <p>{result.reason}</p>
+  <p>You can still review the recordings and export the original task data. No files were sent.</p>
+ </details>
+ const s=result.summary
+ return <details className="dk-folder-check">
+  <summary>Ready for label mining · {s.wristCrops} wrist {s.wristCrops===1?'frame':'frames'}{s.pairedCuts?' · '+s.pairedCuts+(s.pairedCuts===1?' recording cut':' recording cuts'):''}</summary>
+  <p>{s.verifiedClips} verified camera clips · Wrist view {s.wrist}{s.external?' · External view '+s.external:''} · Gripper action {s.gripperAction}, state {s.gripperState} (zero-based).</p>
+  {!!s.episodesWithoutGrip&&<p>Episodes without a complete grip · {s.episodesWithoutGrip}</p>}
+  <p>No kinetic-labels.json found. Check the camera framing before mining. The source edition can inspect this folder and reuse locally cached Sarvam responses.</p>
+  <code>npm run mine -- --folder "/path/to/prepared" --check</code>
+  <code>npm run mine -- --folder "/path/to/prepared"</code>
+  <p>These commands run offline. For new recordings, see docs/mining.md before sending any crops. Export your review before reopening the labelled folder.</p>
+ </details>
+}
+
 function EpisodePlayer({ep,label,related,accepted,example,field,clip,sibling,onSibling,reportDecision,reviewed,note,annotate,undo,canUndo}:{
  ep:Episode,label?:Label,related:(n:number)=>void,accepted?:string,example:boolean,field?:Field,clip?:Clip,sibling?:Clip,onSibling:()=>void,reportDecision:(d:Decision|undefined,accept?:boolean)=>void,reviewed?:Decision,note:string,
  annotate:(text:string)=>void,undo:()=>void,canUndo:boolean
@@ -66,18 +85,18 @@ function EpisodePlayer({ep,label,related,accepted,example,field,clip,sibling,onS
  const [row,setRow]=useState(()=>label?.events[0]?.frame??issueRow(ep,issue)),[playing,setPlaying]=useState(false)
  const [excerpt,limit]=useState<Excerpt>()
  const play=useCallback((next:boolean)=>{limit(undefined);setPlaying(next)},[])
+ const views=label&&field?cameraRoles(field.pack):undefined
  function preview(i:number){
   const ev=label?.events[i]
   if(!ev||!field)return
   const fps=field.pack.fps
   const from=Math.max(0,ev.close-Math.round(.4*fps))
   const through=Math.min(ep.frameCount-1,ev.open+Math.round(.6*fps))
-  // For a wrist-only dataset index zero is the wrist view.
-  watch(0);show('camera');setRow(from);limit({from,through,index:i});setPlaying(true)
+  watch(views!.external);show('camera');setRow(from);limit({from,through,index:i});setPlaying(true)
  }
  function displayAxis(v:typeof issue){return v?.source==='action'&&ep.actionByState&&v.axis!=null?Math.max(0,ep.actionByState.indexOf(v.axis)):v?.axis??0}
- const [axis,select]=useState(label?Math.max(0,(ep.stateWidth??1)-1):displayAxis(issue))
- const [camera,watch]=useState(label?.events.length&&field?field.pack.cameras.length-1:0)
+ const [axis,select]=useState(()=>label&&field?robotChannels(field.pack).gripperState:displayAxis(issue))
+ const [camera,watch]=useState(label?.events.length&&views?views.wrist:0)
  const cam=clip?.cameras[camera]
  const repeats=useMemo(()=>clip?.cameras.flatMap((c,k)=>c.repeats.map(n=>({n,k}))).sort((a,b)=>a.n-b.n)??[],[clip])
  function chooseCamera(k:number){play(false);watch(k);show('camera')}
@@ -385,6 +404,7 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
     {field&&<Training key={revision+':'+labels} data={data} labels={labels} filtered={filter!=='all'}/>}
    </div>
   </div>
+  {field?.inspection&&<FolderCheck key={revision} result={field.inspection}/>}
   {batch&&<div className="ml-switch">
    <div><button aria-pressed={!labels} onClick={()=>{setView(false);choose('all')}}>Motion audit</button><button aria-pressed={labels} onClick={()=>{setView(true);choose('all')}}>Training labels</button></div>
    <span>{labels?<>{batch.labels.filter(canUse).length} eligible · {Object.values(checks).filter(x=>x.accepted).length} confirmed</>:<>{batch.labels.filter(l=>l.proposed.kind==='recovery').length||'No'} recovery candidates</>}</span>

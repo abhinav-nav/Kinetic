@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {applyUR,type FieldResult} from './field.ts'
+import {alignChannels,type FieldResult} from './field.ts'
 import {comparisons,context,guard,profile} from './evidence.ts'
 import type {Label} from './semantic.ts'
 import {digest} from './mining.ts'
@@ -34,20 +34,22 @@ export async function importLabels(d:FieldResult,manifest:ArrayBuffer,sidecar:Fi
  d.field.annotations={labels,run,models}
 }
 export function validate(d:FieldResult,labels:Label[]){
- const {ur,p,events}=profile(d)
+ const layout=profile(d)
+ const {ur,p,events}=layout
+ const indexById=new Map(p.episodes.map((clip,i)=>[clip.id,i]))
  const windows=ur?comparisons(p,events):[]
  if(labels.length!==p.episodes.length)throw Error('Missing episode labels')
  for(const [i,l] of labels.entries()){
-  const ep=p.episodes[i],w=windows.find(x=>x.last===i),c=l.window
+  const ep=p.episodes[i],w=windows.find(x=>x.last===ep.id),c=l.window
   if(l.episode!==ep.id||l.events.length!==events[i].length||l.events.some((o,j)=>{
    const r=events[i][j]
    return r.close!==o.close||r.open!==o.open||r.wrist!==o.frame||o.color!==o.model.choice
   })||w?.first!==c?.first||w?.last!==c?.last||w?.left!==c?.left||w?.right!==c?.right||
-    l.related.some(r=>r.episode===i||!labels[r.episode]||ep.source&&ep.source===p.episodes[r.episode].source))
+    l.related.some(r=>r.episode===ep.id||!indexById.has(r.episode)||ep.source&&ep.source===p.episodes[indexById.get(r.episode)!].source))
     throw Error('Label evidence does not match the recorded frames.')
-  const e=context(ep.task,l.events,c,c?labels[c.first].events:[])
+  const e=context(ep.task,l.events,c,c?labels[indexById.get(c.first)!].events:[])
   const flags=guard(e,l.events,l.proposed,l.check,ep.part)
   if(JSON.stringify(flags)!==JSON.stringify(l.flags))throw Error('Inconsistent review flags.')
  }
- if(ur)applyUR(d.report)
+ alignChannels(d.report,layout)
 }

@@ -1,6 +1,7 @@
 import {useEffect,useRef} from 'react'
 import {ArrowUpRight,ChevronRight,Pause,Play,ScanLine,X} from 'lucide-react'
 import {canUse,omittedTargets,type Label} from './semantic.ts'
+import {cameraRoles} from './recordingLayout.ts'
 import type {Field} from './field.ts'
 import './mining.css'
 
@@ -20,7 +21,7 @@ export function LabelPanel({field,label,jump,go,preview,active,stop}:{
 }){
  const inspect=useRef<HTMLDialogElement>(null)
  const {window:w,proposed:p,check,events,flags}=label
- const pack=field.pack,last=pack.cameras.length-1
+ const pack=field.pack,{wrist,external}=cameraRoles(pack)
  const paired=w&&w.first!==w.last
  const task=pack.episodes.find(c=>c.id===label.episode)!.task
  const omitted=omittedTargets(task,label)
@@ -32,8 +33,8 @@ export function LabelPanel({field,label,jump,go,preview,active,stop}:{
   <p className="ml-copy">{p.instruction||'No instruction proposed. Check the camera frames and gripper trace.'}</p>
   {events.length>0&&<div className="ml-grips">{events.map((e,i)=>
    <div className="ml-chips" key={e.close}>
-    <button onClick={()=>jump(e.frame,last)} title="Inspect the wrist image"><i data-color={e.color}/>{e.color} · F{e.frame}</button>
-    <button onClick={()=>jump(e.open,0)} title="Inspect the gripper opening command">Open F{e.open}</button>
+    <button onClick={()=>jump(e.frame,wrist)} title="Inspect the wrist image"><i data-color={e.color}/>{e.color} · F{e.frame}</button>
+    <button onClick={()=>jump(e.open,external)} title="Inspect the gripper opening command">Open F{e.open}</button>
     <button aria-label={(active===i?'Pause':'Play')+' grip '+(i+1)} title="Play from just before closing to just after opening"
       onClick={()=>active===i?stop():preview(i)}>{active===i?<Pause/>:<Play/>}</button>
    </div>
@@ -49,14 +50,14 @@ export function LabelPanel({field,label,jump,go,preview,active,stop}:{
    {shorten&&<p className="ml-change">The highlighted target belongs to the full task. Check whether this segment should include it.</p>}
    {w&&<><div className="ml-pair">
     {[[w.first,w.left],[w.last,w.right]].map(([id,f])=>{
-     const file=pack.episodes.find(c=>c.id===id)!.cameras[0].file
+     const file=pack.episodes.find(c=>c.id===id)!.cameras[external].file
      return <figure key={id+'-'+f}><EvidenceFrame field={field} file={file} frame={f}/>
       <figcaption>Episode {id} · F{f}</figcaption></figure>
     })}
    </div>
    <p>{paired?'Tabletop crops before and after the cut. The recording skips the intervening action.':'Tabletop crops from one continuous recording.'}</p>
    <div className="ml-result"><strong>Clef · scene change</strong><span>{w.scene.choice} · {pct(w.scene.probabilities[w.scene.choice])}</span></div></>}
-   {events.map((e,i)=><button key={i} className="ml-result" onClick={()=>{inspect.current?.close();jump(e.frame,last)}}>
+   {events.map((e,i)=><button key={i} className="ml-result" onClick={()=>{inspect.current?.close();jump(e.frame,wrist)}}>
     <strong>Clef · wrist F{e.frame}</strong><span>{e.color} · {pct(e.model.probabilities[e.color])} ↗</span>
     <small>Gripper interval F{e.close}–{e.open} · {((e.open-e.close)/pack.fps).toFixed(2)} s</small>
    </button>)}

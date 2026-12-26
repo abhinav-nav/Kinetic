@@ -208,3 +208,7 @@
 .dk .split-windows p{margin:12px 0 6px}
 .dk .split-windows code{font:11px/1.55 var(--code);color:#285377;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:415px){.dk .split-shape label{flex-direction:column;align-items:stretch}}
+.dk-folder-check{border-block:1px solid var(--edge);margin:0 0 18px;padding:14px 0;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.dk-folder-check summary{font-weight:540;color:#234971;cursor:pointer}
+.dk-folder-check p{margin:9px 0;color:#515966;max-width:78ch}
+.dk-folder-check code{display:block;padding:5px 10px;background:var(--light);font:12px/1.5 var(--code);overflow-wrap:anywhere}
