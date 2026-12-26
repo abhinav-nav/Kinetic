@@ -19,6 +19,9 @@ captures/
 *.db
 *.db-*
 *.release.json
+*.audit.json
+kinetic-*.zip
+release.json
 
 __pycache__/
 *.pyc

@@ -1,16 +1,18 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {
-  ArrowLeft,ArrowRight,Check,ChevronRight,Clock3,Copy,Download,Eye,FileCheck2,
+  Archive,ArrowLeft,ArrowRight,Check,ChevronRight,Clock3,Copy,Download,Eye,FileCheck2,
   FlaskConical,FolderPlus,History,KeyRound,Layers,LockKeyhole,LogOut,Pause,Play,Plus,
   RefreshCw,RotateCcw,ScanLine,ShieldCheck,StepBack,StepForward,TriangleAlert,Upload,Users,X
 } from 'lucide-react'
 import {type QueueEntry, readTake} from './storage.ts'
-import {download,pack,digest,type Capture} from './archive.ts'
+import {download,pack,unpack,digest,type Capture} from './archive.ts'
 import {cap,time,titles} from './domain.ts'
 import {Evidence,TaskLine,Timeline} from './view.tsx'
 import {frameIndex,playerKey,stepTime,loopTime,eventWindow} from './playback.ts'
 import {offscreen,simulate} from './scene.ts'
-import {team,setTeamToken,TeamError,type Item,type Event as TeamEvent,type Project,type Responses,type Snapshot,type User} from './workspaceApi.ts'
+import {team,teamArchive,setTeamToken,TeamError,type Release,type Item,type Event as TeamEvent,type Project,type Responses,type Snapshot,type User} from './workspaceApi.ts'
+import {readRelease,type TeamManifest} from './checkRelease.ts'
+import type {Transfer} from './releaseDownload.ts'
 import './workspace.css'
 
 type Job=(label:string,run:()=>Promise<void>)=>void
@@ -176,23 +178,154 @@ function Activity({events,items,open,busy}:{events:TeamEvent[],items:Item[],open
  </section>
 }
 
-type ManifestRow={id:string,takeId:string,evidenceSha256:string,auditSha256:string}
-type CheckedManifest={id:string,rows:ManifestRow[],sha256:string}
+const fileSize=(n:number)=>n<1048576?Math.ceil(n/1024)+' KiB':(n/1048576).toFixed(1)+' MiB'
+
+function ArchiveDownload({release,verify,close,busy,job}:Base&{release:Release,verify:(signal:AbortSignal)=>Promise<void>,close:()=>void}){
+ const [pending,wait]=useState(false)
+ const [copied,copy]=useState(false)
+ const [progress,report]=useState<Transfer>()
+ const [ready,set]=useState<{url:string,sha256:string,size:number}>()
+ const command=ready?'npm run --silent verify:team -- "$HOME/Downloads/kinetic-'+release.id+'.zip" --expect-sha256 '+release.sha256+' --zip-sha256 '+ready.sha256:''
+ const [message,say]=useState('')
+ const [error,fail]=useState('')
+ const controller=useRef<AbortController|null>(null)
+ useEffect(()=>()=>controller.current?.abort(),[])
+ useEffect(()=>()=>{if(ready)URL.revokeObjectURL(ready.url)},[ready])
+ function prepare(){
+  job('Preparing private ZIP',async()=>{
+   const operation=new AbortController()
+   controller.current=operation
+   wait(true);fail('');say('');report(undefined)
+   try{
+    await verify(operation.signal)
+    operation.signal.throwIfAborted()
+    const result=await teamArchive(release,operation.signal,report)
+    operation.signal.throwIfAborted()
+    set({url:URL.createObjectURL(result.blob),sha256:result.sha256,size:result.blob.size})
+   }catch(e){
+    if(e instanceof TeamError&&e.status===401)throw e
+    if(operation.signal.aborted)say('Cancelled. No ZIP was saved.')
+    else fail(e instanceof Error?e.message:'Could not prepare the ZIP. Please retry.')
+   }finally{
+    controller.current=null
+    wait(false)
+   }
+  })
+ }
+ return <section aria-label="Private release download" className="kw-archive">
+   <h3><Archive size={17}/> {quantity(release.count,'recording')} with evidence and audits</h3>
+   <p className="kw-privacy"><b>This ZIP is unencrypted.</b> It can contain private images, transcripts and reviewer notes. Confirm you have permission to save these files on this device.</p>
+   {error&&<p className="kw-transfer-error" role="alert">{error}</p>}
+   {pending?<div className="kw-line">
+     <div className="kw-progress" role="status">
+      <span>{!progress?'Checking the manifest and preparing files…':progress.phase==='checking'?'Verifying ZIP checksum…':fileSize(progress.bytes)+' of '+fileSize(progress.total)}</span>
+      {progress?.phase==='receiving'?<progress aria-label="Receiving ZIP" max={progress.total} value={progress.bytes}/>:<progress aria-label="Preparing ZIP"/>}
+     </div>
+     <button className="secondary" onClick={()=>controller.current?.abort()}>Cancel</button>
+   </div>:ready?<div>
+    <b role="status"><Check size={16}/> ZIP size and SHA-256 match · {fileSize(ready.size)}</b>
+    <small>ZIP SHA-256</small><code>{ready.sha256}</code>
+    <div className="kw-actions">
+     <a className="primary" download={'kinetic-'+release.id+'.zip'} href={ready.url} onClick={()=>say('Download requested. Check your browser for completion.')}><Download/> Download ZIP</a>
+     <button className="sub" disabled={busy} onClick={close}>Close</button>
+    </div>
+    <details className="kw-files">
+     <summary>Verify ZIP offline</summary>
+     <p>Run this from the matching Kinetic source folder. Adjust the Downloads path if needed. The verifier checks both digests and remeasures the saved frames without extracting the ZIP.</p>
+     <code>{command}</code>
+     <button disabled={busy} className="secondary" onClick={()=>job('Copying ZIP verification command',async()=>{
+      await navigator.clipboard.writeText(command);copy(true)
+     })}><Copy/> {copied?'Copied':'Copy ZIP command'}</button>
+    </details>
+   </div>:<>
+    <p className="kw-hint">The browser prepares up to 128 MiB. For larger releases, choose Verify and save individual files.</p>
+    <div className="kw-actions">
+      <button className="primary" disabled={busy} onClick={prepare}><Archive/> Confirm and prepare ZIP</button>
+      <button className="sub" disabled={busy} onClick={close}>Cancel</button>
+    </div>
+   </>}
+   {message&&<p role="status">{message}</p>}
+ </section>
+}
+
+function ReleaseFiles({row,busy,job}:Base&{row:TeamManifest['rows'][number]}){
+ const [message,say]=useState('')
+ async function save(kind:'evidence'|'audit'){
+  say('')
+  if(kind==='audit'){
+   const {report,item}=await team('open',{id:row.id})
+   const raw=JSON.stringify(report)
+   if(item.id!==row.id||report.id!==row.takeId||await digest(raw)!==row.auditSha256)
+    throw Error('The server audit differs from the manifest. Refresh and verify again.')
+   download(row.id+'.audit.json',raw)
+  }else{
+   const {bundle}=await team('bundle',{id:row.id})
+   const take=await unpack(bundle)
+   if(take.id!==row.takeId||bundle!==await pack(take,row.evidenceSha256))
+    throw Error('The evidence differs from the manifest. Refresh and verify again.')
+   download(row.id+'.kinetic.json',bundle)
+  }
+  say(cap(kind)+' download requested. Check your browser for completion.')
+ }
+ return <details className="kw-files">
+   <summary>Individual files</summary>
+   <p>Store these private files securely. The evidence contains frames and notes. The audit contains tracking data.</p>
+   <small>EVIDENCE SHA-256</small><code>{row.evidenceSha256}</code>
+   <small>AUDIT SHA-256</small><code>{row.auditSha256}</code>
+   <div className="kw-actions">
+    <button disabled={busy} className="secondary" onClick={()=>job('Checking private evidence',()=>save('evidence'))}><Download/> Save evidence</button>
+    <button disabled={busy} className="secondary" onClick={()=>job('Checking server audit',()=>save('audit'))}><Download/> Save audit</button>
+   </div>
+   {message&&<p role="status">{message}</p>}
+ </details>
+}
+
+function VerifiedFiles({manifest,busy,job,open}:Base&{manifest:TeamManifest,open:(id:string)=>void}){
+ const [count,more]=useState(12)
+ const [copied,copy]=useState(false)
+ const command='npm run --silent verify:team -- release.json evidence audits --expect-sha256 '+manifest.sha256
+ return <div className="kw-verified">
+   <b><Check size={16}/> Manifest and accepted recordings match</b>
+   <p>Open a take to inspect it, or save its evidence and audit separately. Each file is checked against this manifest before download.</p>
+   <details className="kw-files">
+    <summary>Verify the extracted files</summary>
+    <p>From the Kinetic checkout, run this command with the paths to your private release files. It checks the manifest digest and replays the evidence against the server audits.</p>
+    <code>{command}</code>
+    <button disabled={busy} className="secondary" onClick={()=>job('Copying verification command',async()=>{
+     await navigator.clipboard.writeText(command);copy(true)
+    })}><Copy/> {copied?'Copied':'Copy command'}</button>
+   </details>
+   {manifest.rows.slice(0,count).map(row=><div key={row.id}>
+     <div className="kw-line">
+       <button disabled={busy} className="kw-link" onClick={()=>open(row.id)}>Open {nice(row.takeId)} <ArrowRight/></button>
+       <span title={row.id}>Item · {nice(row.id)}</span>
+     </div>
+     <ReleaseFiles row={row} busy={busy} job={job}/>
+   </div>)}
+   {count<manifest.rows.length&&<button className="sub" onClick={()=>more(count+12)}>Show more · {manifest.rows.length-count} remaining</button>}
+ </div>
+}
+
 function Releases({data,owner,freeze,busy,job,open,projectId}:{data:Snapshot,owner:boolean,freeze:()=>void,open:(id:string)=>void,projectId:string}&Base){
- const [verified,show]=useState<CheckedManifest>()
- async function inspect(release:Snapshot['releases'][number],save:boolean){
-  const {manifest}=await team('manifest',{id:release.id})
-  const {sha256,...body}=manifest as CheckedManifest&{projectId:string,version:string}
-  const rows=body.rows
+ const [verified,show]=useState<TeamManifest>()
+ const [archive,choose]=useState('')
+ async function inspect(release:Release,save:boolean,signal?:AbortSignal){
+  show(undefined)
+  const {manifest}=await team('manifest',{id:release.id},signal)
+  const checked=await readRelease(JSON.stringify(manifest),release.sha256)
+  signal?.throwIfAborted()
   const index=new Map(data.items.filter(eligible).map(x=>[x.id,x]))
-  if(body.projectId!==projectId||body.id!==release.id||body.version!=='kinetic.release.v1'||
-    !Array.isArray(rows)||rows.length!==release.count||new Set(rows.map(x=>x.id)).size!==rows.length||
-    rows.some(row=>!index.has(row.id)||index.get(row.id)?.takeId!==row.takeId||
-      !/^[a-f0-9]{64}$/.test(row.evidenceSha256)||!/^[a-f0-9]{64}$/.test(row.auditSha256))||
-    sha256!==release.sha256||sha256!==await digest(JSON.stringify(body)))
+  const match=checked.rows.every(row=>{
+   const item=index.get(row.id)
+   return item?.takeId===row.takeId&&item.projectId===projectId&&item.origin===row.origin&&
+    item.reviewedAt===row.reviewedAt&&item.result.at===row.decisionMs&&
+    item.task.object===row.task.object&&item.task.bin===row.task.bin
+  })
+  if(checked.projectId!==projectId||checked.id!==release.id||checked.rows.length!==release.count||
+    checked.created!==release.created||!match)
    throw Error('This manifest differs from the selected release or queue. Refresh and verify again.')
-  show({id:body.id,rows,sha256})
-  if(save)download('kinetic-manifest-'+release.id+'.json',JSON.stringify(manifest,null,2))
+  show(checked)
+  if(save)download('release.json',JSON.stringify(checked))
  }
  const [confirm,ask]=useState(false)
  const real=data.items.filter(eligible)
@@ -201,24 +334,19 @@ function Releases({data,owner,freeze,busy,job,open,projectId}:{data:Snapshot,own
  return <div className="kw-members">
    <section className="panel kw-pad">
     <h2>Frozen manifests</h2>
-    <p>Each snapshot preserves the accepted recording list at the time of release. Download a manifest for the data team.</p>
+    <p>Each release preserves a fixed set of accepted recordings. Export the full ZIP or verify the manifest to save individual files.</p>
     {!data.releases.length&&<div className="kw-zero"><Layers/><h3>No releases yet</h3><p>Accepted camera and video takes can enter a local manifest.</p></div>}
-    {data.releases.map(r=><div className="kw-release" key={r.id}>
+    {data.releases.map(r=><div className="kw-release" key={r.id+r.sha256}>
      <div className="kw-line"><strong>{nice(r.id)} · {quantity(r.count,'recording')}</strong>
       <div className="kw-actions">
        <button className="sub" disabled={busy} onClick={()=>job('Checking manifest',()=>inspect(r,false))}><ShieldCheck/> Verify</button>
        <button className="secondary" disabled={busy} onClick={()=>job('Checking manifest',()=>inspect(r,true))}><Download/> Manifest</button>
+       <button className="primary" disabled={busy} aria-expanded={archive===r.id} onClick={()=>choose(archive===r.id?'':r.id)}><Archive/> Release ZIP</button>
       </div>
      </div>
      <p>{date(r.created)} · {r.createdBy}</p><small>MANIFEST SHA-256</small><code>{r.sha256}</code>
-     {verified?.id===r.id&&<div className="kw-verified">
-       <b><Check size={16}/> Manifest and accepted IDs match</b>
-       <p>These checks cover the manifest. Open a recording to inspect the underlying evidence.</p>
-       {verified.rows.map(row=><div key={row.id} className="kw-line">
-         <button disabled={busy} className="kw-link" onClick={()=>open(row.id)}>Open {nice(row.takeId)} <ArrowRight/></button>
-         <span title={row.evidenceSha256}>Evidence · {row.evidenceSha256.slice(0,12)}…</span>
-       </div>)}
-     </div>}
+     {archive===r.id&&<ArchiveDownload release={r} busy={busy} job={job} close={()=>choose('')} verify={signal=>inspect(r,false,signal)}/>}
+     {verified?.id===r.id&&verified.sha256===r.sha256&&<VerifiedFiles manifest={verified} busy={busy} job={job} open={open}/>}
     </div>)}
    </section>
    <div className="panel kw-pad kw-stack">
@@ -410,7 +538,7 @@ function ReviewDetail({record,events,busy,user,job,act,back,refresh}:{
      <p>The downloaded bundle may include private images, instructions and notes. Keep it with authorized reviewers.</p>
      {save?<div className="kw-actions"><button className="secondary" disabled={busy} onClick={()=>job('Verifying evidence',async()=>{
       const {bundle}=await team('bundle',{id:item.id})
-      download('kinetic-'+item.takeId+'.kinetic.json',bundle);prepare(false)
+      download(item.id+'.kinetic.json',bundle);prepare(false)
      })}><Download/> Save private evidence</button><button className="sub" onClick={()=>prepare(false)}>Cancel</button></div>:<button className="secondary" disabled={busy} onClick={()=>prepare(true)}><Download/> Download evidence</button>}
     </details>
    </div>

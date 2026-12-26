@@ -7,6 +7,7 @@ import {validate,unpack,pack,type Take} from '../src/archive.ts'
 import {auditSummary,type AuditReport} from '../src/forensics.ts'
 import {requireContinuity} from '../src/continuity.ts'
 import {finalFrame,policy} from '../src/engine.ts'
+import type {TeamManifest} from '../src/checkRelease.ts'
 import type {User,Project,Item,Event,Release,Snapshot} from '../src/workspaceApi.ts'
 import {exampleTakes,recheck,RecheckError} from './recheck.ts'
 
@@ -70,6 +71,19 @@ function checkApproval(t:Take,report:AuditReport){
 }
 type Prepared={evidence:Take,report:AuditReport,source:string}
 type Checked={item:Item,take:Take,report:AuditReport}
+// Freeze and export use the same eligibility checks. A later approval may
+// create a different release, but it must never change an earlier row.
+function approvedRow({item,take:t,report}:Checked,project:string):TeamManifest['rows'][number]{
+ if(item.projectId!==project||item.hold||item.simulated||item.review!=='accepted'||
+    !item.reviewedAt||!item.reviewedBy||item.origin!==t.origin||
+    (t.origin!=='camera'&&t.origin!=='video')||t.review!=='accepted'||
+    report.source!==t.origin||report.frames.length!==t.samples.length||
+    !isDeepStrictEqual(report.reference,t.result))throw new ProjectError(409,conflict)
+ ensureRealProvenance(t)
+ checkApproval(t,report)
+ return {id:item.id,takeId:t.id,origin:t.origin,task:t.command.task,decisionMs:t.result.at,reviewedAt:item.reviewedAt,
+  evidenceSha256:digest(t),auditSha256:sha(JSON.stringify(report))}
+}
 type Dependencies={audit:typeof recheck,examples:typeof exampleTakes,now:()=>number}
 export class Projects{
  private readonly services:Dependencies
@@ -239,12 +253,9 @@ export class Projects{
    const ids=this.db.prepare("SELECT id FROM kt_items WHERE project=? AND json_extract(data,'$.review')='accepted' ORDER BY id").all(project)
    const rows=[]
    for(const row of ids){
-    const {take:t,item,report}=this.open(String(row.id))
-    if(t.origin!=='camera'&&t.origin!=='video')continue
-    if(t.review!=='accepted'||!item.reviewedAt||!item.reviewedBy)throw new ProjectError(409,conflict)
-    checkApproval(t,report)
-    rows.push({id:item.id,takeId:t.id,origin:t.origin,task:t.command.task,decisionMs:t.result.at,reviewedAt:item.reviewedAt,
-     evidenceSha256:digest(t),auditSha256:sha(JSON.stringify(report))})
+    const checked=this.open(String(row.id))
+    if(checked.take.origin!=='camera'&&checked.take.origin!=='video')continue
+    rows.push(approvedRow(checked,project))
    }
    if(!rows.length)throw new ProjectError(422,'Approve at least one camera or uploaded recording first. Simulations are excluded.')
    const snapshot=sha(JSON.stringify(rows))
@@ -260,11 +271,24 @@ export class Projects{
   })
  }
  private manifest(id:string){
-  const row=this.db.prepare('SELECT header,payload FROM kt_releases WHERE id=?').get(id)
+  const row=this.db.prepare('SELECT project,header,payload FROM kt_releases WHERE id=?').get(id)
   if(!row)throw new ProjectError(404,'Release not found.')
   const header=JSON.parse(String(row.header)) as Release
-  if(sha(String(row.payload))!==header.sha256||header.id!==id)throw new ProjectError(409,'The release checksum does not match.')
-  return {manifest:{...JSON.parse(String(row.payload)),sha256:header.sha256}}
+  const payload=JSON.parse(String(row.payload))
+  if(sha(String(row.payload))!==header.sha256||header.id!==id||payload.id!==id||
+     payload.projectId!==row.project||header.count!==payload.rows?.length||header.created!==payload.created)
+   throw new ProjectError(409,'The release checksum does not match.')
+  return {manifest:{...payload,sha256:header.sha256}}
+ }
+ // Only used by the authenticated release writer. Never trust a client-supplied
+ // list of rows or construct paths from the user-provided name of a project.
+ releasePair(project:string,row:TeamManifest['rows'][number]){
+  const checked=this.open(row.id)
+  if(!isDeepStrictEqual(approvedRow(checked,project),row))
+   throw new ProjectError(409,'An approved recording or audit no longer matches its frozen release.')
+  const bundle=JSON.stringify({version:policy.version,take:checked.take,sha256:row.evidenceSha256})
+  if(Buffer.byteLength(bundle)>maxBytes)throw new ProjectError(413,'A reviewed recording exceeds 32 MiB.')
+  return {bundle,report:JSON.stringify(checked.report)}
  }
  async handle(action:string,body:unknown,auth:()=>User):Promise<unknown>{
   const user=auth()

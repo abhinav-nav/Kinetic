@@ -1,4 +1,5 @@
 import type {Take} from './archive.ts'
+import {receiveArchive,type Progress} from './releaseDownload.ts'
 import type {AuditReport} from './forensics.ts'
 
 export type User={id:string,name:string,role:'owner'|'operator'|'reviewer'}
@@ -32,16 +33,33 @@ export function setTeamToken(value:string){
 export class TeamError extends Error{
  constructor(message:string,readonly status:number){super(message)}
 }
-export async function team<T extends keyof Responses>(action:T,body:unknown={}):Promise<Responses[T]>{
+async function post(action:keyof Responses|'archive',body:unknown,signal:AbortSignal){
  const session=token
  const response=await fetch('/api/team/'+action,{
   method:'POST',headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session}:{})},
-  body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(action==='submit'||action==='seed'?120000:30000)
+  body:JSON.stringify(body),redirect:'error',signal
  }).catch(()=>{throw new TeamError('Station unavailable. Check your connection and refresh the queue before retrying.',0)})
- const data=await response.json().catch(()=>{throw new TeamError('Unexpected station response.',502)})
  if(!response.ok){
   if(response.status===401&&token===session)setTeamToken('')
-  throw new TeamError(data.error||'Workspace request failed.',response.status)
+  const data=await response.json().catch(()=>null)
+  throw new TeamError(typeof data?.error==='string'?data.error:'Workspace request failed.',response.status)
  }
- return data as Responses[T]
+ return response
+}
+export async function team<T extends keyof Responses>(action:T,body:unknown={},signal?:AbortSignal):Promise<Responses[T]>{
+ const timeout=AbortSignal.timeout(action==='submit'||action==='seed'?120000:30000)
+ const response=await post(action,body,signal?AbortSignal.any([signal,timeout]):timeout)
+ return response.json().catch(()=>{throw new TeamError('Unexpected station response.',502)})
+}
+export async function teamArchive(release:Release,signal:AbortSignal,progress?:Progress){
+ const timeout=AbortSignal.timeout(180000)
+ const transfer=AbortSignal.any([signal,timeout])
+ try{
+  transfer.throwIfAborted()
+  const response=await post('archive',{id:release.id,sha256:release.sha256,confirm:true},transfer)
+  return await receiveArchive(response,release.sha256,transfer,progress)
+ }catch(error){
+  if(timeout.aborted)throw new TeamError('The ZIP timed out. Retry or save the files individually.',408)
+  throw error
+ }
 }

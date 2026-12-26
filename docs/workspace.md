@@ -16,7 +16,7 @@ The owner opens **Manage team** and creates a role-specific invite. Share the co
 
 | Action | Owner | Operator | Reviewer |
 | --- | --- | --- | --- |
-| View projects, notes, evidence and manifests | Yes | Yes | Yes |
+| View projects, notes and evidence, download releases | Yes | Yes | Yes |
 | Submit a take or load examples | Yes | Yes | — |
 | Claim and decide | Yes | — | Yes |
 | Manage access, create projects and freeze releases | Yes | — | — |
@@ -34,6 +34,36 @@ In **Releases**, the owner chooses **Freeze release** and confirms. The server r
 
 Choose **Verify** to compare the manifest against the release header and eligible project records. The browser checks the project, release ID, format, count, unique item IDs, matching take IDs, checksum fields and payload SHA-256. **Manifest** runs the same checks before downloading JSON. Later approvals can add eligible takes without changing an earlier snapshot.
 
-For a specific row, open its take and expand **Evidence file and checksum**. Choose **Download evidence**, then **Save private evidence**. The reviewed `.kinetic.json` bundle's embedded `sha256` should match the manifest row's `evidenceSha256`. The submission checksum shown in the player covers the original pending record. The reviewed bundle includes the decision, timestamp and final note.
+## Export the reviewed dataset
 
-The release digest covers compact JSON in the stored field order before adding the top-level `sha256`. The reviewed evidence digest covers compact JSON containing `version` and `take`. Each row also records the server report's `auditSha256`. These comparisons detect inconsistencies. They cannot establish camera provenance or prove who physically performed a task. The manifest contains references and checksums. Store the associated private bundles separately if the dataset must travel.
+Any signed-in member can download a frozen release. **The files are unencrypted.** They can include camera images, transcripts, locations of tracked objects, and reviewer notes. Save them only in a private directory on an authorized device.
+
+1. Record the **Manifest SHA-256** independently for comparison at the destination. Select **Release ZIP**, read the privacy notice and select **Confirm and prepare ZIP**.
+2. The station checks the frozen entries and prepares a ZIP of up to 128 MiB. The browser compares the selected release digest, exact transfer length, and SHA-256 of the received bytes with the station's headers. A failed check or cancellation prevents the browser from offering a partial ZIP.
+3. When the checks pass, select **Download ZIP**. Check the browser's download list for completion. The UI can confirm that the file was ready and the download was requested. Only the browser can confirm the file reached disk.
+4. Open **Verify ZIP offline** to copy a command for the matching Kinetic source folder. Change the path if the file is outside Downloads. This checks the original ZIP against both station checksums and remeasures every frame without extracting the files. See [the verifier guide](team-release.md).
+5. If you need individual files, extract `kinetic-<release UUID>.zip` into a fresh private directory. Keep the three entries below together. Each recording has a pair of files named after its **workspace item ID**. The original take ID is stored in the manifest.
+
+```text
+release.json
+evidence/<item UUID>.kinetic.json
+audits/<item UUID>.audit.json
+```
+
+### Larger releases and individual files
+
+The same layout works when a release exceeds 128 MiB or a transfer fails. Create empty `evidence` and `audits` directories beside a fresh copy of **Manifest** saved as `release.json`. Under **Verify**, expand **Individual files** for each row. Put **Save evidence** in `evidence` and **Save audit** in `audits`. Both downloads are checked against that row. Preserve the filenames, keep the UTF-8 bytes unchanged and avoid extra files, even hidden ones.
+
+You can also open a take, expand **Evidence file and checksum**, then choose **Download evidence** and **Save private evidence**. The checksum shown in the player covers the pending submission. The released evidence includes the decision, timestamp and final note.
+
+### Check the exported files offline
+
+From the Kinetic checkout with dependencies installed, pass the paths to the extracted files. The command below uses relative paths. Replace them with private paths when the files live elsewhere.
+
+```sh
+npm run --silent verify:team -- release.json evidence audits
+```
+
+Append `--expect-sha256` followed by the separately recorded **Manifest SHA-256** to check against that specific release. The **ZIP SHA-256** covers the entire downloaded file and serves a different check. The full verifier compares the file inventories and evidence to the frozen rows, reads each audit byte-for-byte, and repeats the pixel measurements. A successful full check exits with status zero, `ok` and `auditVerified` both true. A successful check against the supplied digest also returns `manifestPinned` true.
+
+The release digest covers compact JSON in stored field order before adding the top-level `sha256`. The reviewed evidence digest covers compact JSON containing `version` and `take`. Each row records the server report's `auditSha256` over compact UTF-8 JSON with no trailing newline. These checks detect inconsistencies. They cannot establish camera provenance or prove who physically performed a task.

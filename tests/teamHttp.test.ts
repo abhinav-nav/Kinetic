@@ -3,13 +3,16 @@ import {strict as assert} from 'node:assert'
 import {once} from 'node:events'
 import {spawn} from 'node:child_process'
 import {createServer} from 'node:net'
-import {mkdtempSync,rmSync,statSync} from 'node:fs'
+import {mkdtempSync,rmSync,statSync,mkdirSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {randomUUID} from 'node:crypto'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {makeSequence} from '../scripts/registration-scenes.ts'
 import {makeTake,pack,unpack} from '../src/archive.ts'
+import {unzipSync} from 'fflate'
+import {receiveArchive} from '../src/releaseDownload.ts'
+import {verifyTeam,verifyTeamZip} from '../scripts/verify-team.ts'
 
 // Full HTTP flow against a disposable origin, isolated DB and generated clips.
 // The station process gets no Sarvam key and starts outside the checkout.
@@ -71,8 +74,44 @@ test('two separate logins transfer an evidence file through independent pixel re
  assert.equal((await unpack(bundle)).review,'accepted')
  assert.equal(JSON.parse(bundle).sha256,manifest.rows[0].evidenceSha256)
  assert.equal(release.count,1)
+ const request={id:release.id,sha256:release.sha256,confirm:true}
+ await post('archive',request,'',401)
+ await post('archive',{...request,confirm:false},owner.token,400)
+ await post('archive',{...request,sha256:'f'.repeat(64)},owner.token,409)
+ await post('archive',{...request,rows:manifest.rows},owner.token,400)
+ await post('archive',request,owner.token,403,'http://localhost:'+port)
+ const response=await fetch(base+'/api/team/archive',{
+  method:'POST',headers:{Origin:base,'Content-Type':'application/json',Authorization:'Bearer '+reviewer.token},
+  body:JSON.stringify(request),signal:AbortSignal.timeout(15000)
+ })
+ assert.equal(response.status,200)
+ assert.equal(response.headers.get('Cache-Control'),'no-store')
+ assert.equal(response.headers.get('Content-Disposition'),'attachment; filename="kinetic-'+release.id+'.zip"')
+ const {blob,sha256:zipSha}=await receiveArchive(response,release.sha256,new AbortController().signal)
+ const archivePath=resolve(root,'release.zip')
+ writeFileSync(archivePath,new Uint8Array(await blob.arrayBuffer()))
+ const zipCheck=await verifyTeamZip(archivePath,release.sha256,zipSha)
+ assert(zipCheck.ok&&zipCheck.zipPinned&&zipCheck.manifestPinned&&zipCheck.auditVerified)
+ await assert.rejects(verifyTeamZip(archivePath,release.sha256,'0'.repeat(64)))
+ await assert.rejects(verifyTeamZip(archivePath,'0'.repeat(64),zipSha))
+ const files=unzipSync(new Uint8Array(await blob.arrayBuffer()))
+ const reviewed='evidence/'+id+'.kinetic.json',report='audits/'+id+'.audit.json'
+ assert.deepEqual(Object.keys(files),['release.json',reviewed,report])
+ assert.equal(Buffer.from(files[reviewed]).toString(),bundle)
+ assert.equal(Buffer.from(files[report]).toString(),JSON.stringify(initial.report))
+ assert.deepEqual(JSON.parse(Buffer.from(files['release.json']).toString()),manifest)
+ for(const dir of ['evidence','audits'])mkdirSync(resolve(root,dir))
+ for(const path of ['release.json',reviewed,report])writeFileSync(resolve(root,path),files[path])
+ const verify=()=>verifyTeam(resolve(root,'release.json'),resolve(root,'evidence'),resolve(root,'audits'),release.sha256)
+ const verified=await verify()
+ assert.equal(verified.ok,true)
+ assert.equal(verified.auditVerified,true)
+ assert.equal(verified.audits?.matched,1)
+ writeFileSync(resolve(root,report),Buffer.from(files[report]).toString()+'\n')
+ assert.equal((await verify()).ok,false)
  await post('revoke',{id:reviewer.user.id},owner.token)
  await post('open',{id},reviewer.token,401)
+ await post('archive',request,reviewer.token,401)
  await post('logout',{},owner.token)
  await post('projects',{},owner.token,401)
  assert.equal((await fetch(base+'/.runtime/team/workspace.sqlite')).status,404)

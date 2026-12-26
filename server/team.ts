@@ -6,6 +6,7 @@ import {z} from 'zod'
 import {Identity,IdentityError} from './identity.ts'
 import {ProjectError,Projects} from './projects.ts'
 import {RecheckError} from './recheck.ts'
+import {sendArchive} from './releaseZip.ts'
 
 const accounts=new Set(['setup','join','login','logout','invite','members','revoke'])
 export function openStation(dir:string){
@@ -58,6 +59,7 @@ export async function teamRequest(req:IncomingMessage,res:ServerResponse,action:
   if(action==='status')return send(200,{available:true,initialized:identity.initialized(),user:identity.user(token)})
   if(accounts.has(action))return send(200,await identity.handle(action,body,token))
   const auth=()=>identity.require(token)
+  if(action==='archive')return await sendArchive(res,projects,body,auth)
   return send(200,await projects.handle(action,body,auth))
  }catch(error){
   if(error instanceof IdentityError||error instanceof ProjectError)return send(error.status,{error:error.message})

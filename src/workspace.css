@@ -171,3 +171,20 @@
 .kw .kw-verified p{margin:5px 0 12px;font-size:13px}
 .kw .kw-verified .kw-line{border-top:1px solid #d0e2d3;padding:8px 0;font:12px var(--mono)}
 .kw .kw-verified .kw-link{margin:0}
+.kw .kw-archive{border:1px solid #ccdad5;background:#f7faf8;border-radius:10px;padding:15px;display:grid;grid-template-columns:minmax(0,1fr);gap:11px;margin:14px 0}
+.kw .kw-archive p{margin:0}
+.kw .kw-archive h3,.kw .kw-archive b[role=status]{display:flex;align-items:center;gap:7px;font-size:14px}
+.kw .kw-archive b[role=status]{color:var(--kw-green);margin-bottom:11px}
+.kw .kw-archive svg{flex-shrink:0}
+.kw .kw-archive p.kw-transfer-error{color:#933517;font-weight:600}
+.kw .kw-archive code,.kw .kw-files code{user-select:all}
+.kw .kw-progress{display:grid;gap:6px;flex:1 1 150px;font-size:13px}
+.kw .kw-progress progress{width:100%;height:8px;accent-color:var(--kw-green)}
+.kw .kw-verified .kw-files{padding-bottom:9px}
+.kw .kw-files summary{cursor:pointer;font-size:13px;font-weight:580;padding:3px 0}
+.kw .kw-files p{font-size:13px}
+.kw .kw-files .secondary{min-height:36px;padding:7px 10px;font-size:13px}
+@media(max-width:450px){
+ .kw .kw-archive .primary{white-space:normal;padding:9px 11px}
+ .kw .kw-release .kw-actions{gap:7px}
+}

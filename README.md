@@ -30,7 +30,11 @@ On macOS, **Start Kinetic.command** opens the running station or builds and star
 
 Open **Workspace** on the full station. The first local user creates the owner account. Set it up on a trusted computer. Create a project and choose **Load three examples**. All three demonstrations end correctly. The server independently measures the images and holds two. Choose **Inspect hidden risk**, compare the incident and ending, claim a review and record the reason for exclusion. The examples stay out of releases.
 
-For a collection run, use **Submit local take** to add a consented recording. The owner can invite operators and reviewers, review evidence and freeze a local manifest of accepted recordings. A frozen manifest includes evidence hashes and task labels. Freezing never publishes files. Use the [team workspace guide](docs/workspace.md), [account model](docs/identity.md), [server pixel check](docs/recheck.md) and [offline release verifier](docs/team-release.md).
+For a collection run, use **Submit local take** to add a consented recording. The owner can invite operators and reviewers. Once the reviewers have made their decisions, the owner selects **Releases → Freeze release**. Each snapshot fixes the approved recording IDs, task labels, timing and evidence hashes. Later decisions can enter a new snapshot. Freezing keeps everything local.
+
+**Hand the decision to a data engineer.** Choose **Release ZIP** to prepare the reviewed evidence, pixel reports and manifest together. Open **Verify ZIP offline** for the command that checks this exact download. On a matching installation, it verifies both digests and remeasures every stored JPEG. A changed frame can fail the replay even if the saved motion trace still looks correct. All downloads are unencrypted. The 128 MiB ZIP limit has a per-file fallback.
+
+Use the [workspace guide](docs/workspace.md), [account model](docs/identity.md), [server pixel check](docs/recheck.md) and [offline release verifier](docs/team-release.md). For station recovery, the [backup procedure](docs/team-backup.md) snapshots committed SQLite data while work continues. A restore uses a fresh directory and clears old sessions and invitations. The backup includes private accounts and team records, so keep it separate from a training release.
 
 ## Three-minute walkthrough
 
