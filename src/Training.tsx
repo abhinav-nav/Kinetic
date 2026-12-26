@@ -3,9 +3,33 @@ import {Download,Split,X} from 'lucide-react'
 import type {Dataset} from './desk.ts'
 import {fieldStats} from './field.ts'
 import {plan,exportSplit,taskCoverage} from './training.ts'
+import {gripCounts,gripTargets} from './grips.ts'
 import {bytesPerAnchor,countWindows,defaultWindows,maxArrayBytes} from './actionWindows.ts'
 import forecast from '../scripts/semantic/forecast.py?raw'
 import reader from '../scripts/semantic/read_training.py?raw'
+
+function GripCoverage({data,result,horizon}:{data:Dataset,result:ReturnType<typeof plan>,horizon?:number}){
+ const grips=gripTargets(data,result),all=gripCounts(grips,horizon??1)
+ const train=gripCounts(grips.filter(g=>g.split==='train'),horizon??1)
+ const returns=new Set(result.items.filter((item,i)=>item.rows&&data.field!.annotations!.labels[i].proposed.kind==='recovery').map(x=>x.episode))
+ const rows=result.items.reduce((n,x)=>n+(returns.has(x.episode)?x.rows:0),0)
+ const scoped=gripCounts(grips.filter(g=>returns.has(g.episode_index)),horizon??1)
+ const legend=[['Return',scoped.returnFrames],['Place',scoped.frames-scoped.returnFrames],['Outside grips',rows-scoped.frames]] as const
+ const n=(v:number)=>v.toLocaleString('en-US')
+ return <details className="split-windows split-grips">
+  <summary>Grip targets · {n(all.grips)} intervals · {n(all.frames)} rows</summary>
+  {rows>0&&<>
+   <p><strong>{n(scoped.returnFrames)} of {n(rows)} rows</strong> in recovery episodes fall inside a return grip. Keep the full motion for the episode task.</p>
+   <div className="split-bars" aria-hidden="true">{legend.map(([key,count])=><i key={key} style={{width:count/rows*100+'%'}}/>)}</div>
+   <div className="split-legend">{legend.map(([key,count])=><span key={key}><i/>{key} {n(count)}</span>)}</div>
+  </>}
+  <p>Each entry in <b>training/grips.jsonl</b> pairs a verb and object with its wrist frame. {data.field!.pack.robot==='ur5'?'Intervals run from the close command up to the opening command.':'Intervals are estimated from the gripper trace.'} Contact is unverified.</p>
+  {horizon&&<>
+   <p><strong>{n(all.complete)} complete {horizon}-step chunks</strong> stay inside one grip · {n(train.complete)} train and {n(all.complete-train.complete)} validation.{rows>0?' Of these, '+n(all.returnComplete)+' are returns.':''} Mask targets after the grip ends.</p>
+   <code>python3 read_training.py . <span>--grips</span>{result.pending&&<> <span>--allow-draft</span></>}</code>
+  </>}
+ </details>
+}
 
 export function Training({data,labels=false,filtered=false}:{data:Dataset,labels?:boolean,filtered?:boolean}){
  const field=data.field!,p=field.pack
@@ -65,6 +89,7 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
       <div>{g.instruction}</div>
      </div>)}</>:<p>{result.validation?'All validation instructions also occur in training.':'No validation episodes selected.'}</p>}
    </details>}
+   {semantic&&result.rows>0&&<GripCoverage data={data} result={result} horizon={options.windows?.horizon}/>}
    {semantic&&<details className="split-windows">
     <summary>{arrays?'NumPy · '+history+' state '+(history===1?'frame':'frames')+' · '+horizon+' action '+(horizon===1?'step':'steps'):'NumPy arrays off'}</summary>
     <label><input type="checkbox" checked={arrays} onChange={e=>setArrays(e.target.checked)}/>Include NumPy arrays and padding masks</label>

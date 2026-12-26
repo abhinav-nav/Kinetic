@@ -12,7 +12,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/semantic'))
-from read_training import load_windows  # noqa: E402
+from read_training import load_windows, load_grips, examples  # noqa: E402
 from forecast import report, matches, evaluate, samples, fit, predict, ALPHA  # noqa: E402
 
 
@@ -169,6 +169,91 @@ class TrainingInterop(unittest.TestCase):
         file.write_text(json.dumps(label) + '\n')
         with self.assertRaisesRegex(ValueError, 'Unsupported return'):
             load_windows(path, 'validation')
+
+    def test_grip_masks_stop_at_the_command_and_scope_the_correct_verb(self):
+        totals = np.zeros(6, dtype=int)
+        for key in ('ur5', 'so101', 'd1v1'):
+            for part in ('train', 'validation'):
+                a = load_grips(self.folder / key, part, allow_draft=True)
+                tags, mask = a['grip_index'], a['grip_action_mask']
+                self.assertEqual(tags.dtype, np.int32)
+                self.assertEqual(mask.dtype, np.bool_)
+                self.assertFalse((mask & a['action_is_pad']).any())
+                self.assertFalse(mask[tags < 0].any())
+                for i, g in enumerate(a['grips']):
+                    active = (a['episode_index'] == g['episode_index']) & (a['frame_index'] >= g['close']) & (
+                        a['frame_index'] < g['open'])
+                    np.testing.assert_array_equal(tags == i, active)
+                    valid = (a['frame_index'][active, None] + np.arange(16)) < g['open']
+                    np.testing.assert_array_equal(mask[active], valid)
+                    ret = int(g['verb'] == 'return')
+                    totals += [1, active.sum(), valid.sum(), valid.all(axis=1).sum(), active.sum()*ret,
+                               valid.all(axis=1).sum()*ret]
+        self.assertEqual(totals.tolist(), [163, 14619, 214344, 12174, 916, 796])
+
+    def test_confirmed_grip_and_empty_partition_at_64_steps(self):
+        for robot, part, other in [('so101', 'train', 'validation'), ('ur5', 'validation', 'train')]:
+            folder = self.folder / (robot + '-fixture')
+            a = load_grips(folder, part)
+            g, = a['grips']
+            self.assertEqual(g['review'], 'confirmed')
+            self.assertEqual(g['boundary'], 'estimated_valley' if robot == 'so101' else 'binary_command')
+            self.assertEqual(g['verb'], 'place' if robot == 'so101' else 'return')
+            self.assertEqual(a['grip_action_mask'].shape, (len(a['action']), 64))
+            self.assertEqual((a['grip_index'] == 0).sum(), g['endExclusive'] - g['first'])
+            self.assertEqual(a['grip_action_mask'].all(axis=1).sum(), max(0, g['endExclusive'] - g['first'] - 63))
+            empty = load_grips(folder, other)
+            self.assertEqual(empty['grips'], [])
+            self.assertEqual(empty['grip_action_mask'].shape, (0, 64))
+        with self.assertRaisesRegex(ValueError, 'Unreviewed'):
+            load_grips(self.folder / 'ur5')
+
+    def test_grip_sidecar_tampering_fails_before_first_training_row(self):
+        path = self.copy('ur5-fixture')
+        file = path / 'training/grips.jsonl'
+        raw = file.read_text()
+        grip = json.loads(raw)
+        for key, bad in [('verb', 'place'), ('order', True), ('split', 'train'), ('object', 'cylinder'),
+                         ('first', 0), ('wrist_id', 'xyz'), ('witnesses', []), ('scene_id', None),
+                         ('review', 'draft'), ('grip_index', 1), ('endExclusive', 258)]:
+            file.write_text(json.dumps({**grip, key: bad}))
+            with self.assertRaisesRegex(ValueError, 'Grip target'):
+                next(examples(path, 'validation'))
+        file.write_text(raw + raw)
+        with self.assertRaisesRegex(ValueError, 'additional grip'):
+            load_grips(path, 'validation')
+        file.unlink()
+        with self.assertRaisesRegex(ValueError, 'Missing or unsupported grip'):
+            next(examples(path, 'validation'))
+        # Original episode windows remain readable for legacy exports.
+        labels = path / 'training/annotations.jsonl'
+        row = json.loads(labels.read_text())
+        row.pop('grip_schema')
+        labels.write_text(json.dumps(row))
+        self.assertEqual(len(load_windows(path, 'validation')['action']), 316)
+        with self.assertRaisesRegex(ValueError, 'Missing or unsupported grip'):
+            load_grips(path, 'validation')
+
+    def test_agreeing_json_files_cannot_move_a_binary_grip_off_the_recorded_command(self):
+        path = self.copy('ur5-fixture')
+        labels = path / 'training/annotations.jsonl'
+        grips = path / 'training/grips.jsonl'
+        row, target = json.loads(labels.read_text()), json.loads(grips.read_text())
+        target['open'] = target['endExclusive'] = row['annotation']['events'][0]['open'] = 256
+        labels.write_text(json.dumps(row))
+        grips.write_text(json.dumps(target))
+        with self.assertRaisesRegex(ValueError, 'gripper command at episode 16 F256'):
+            load_grips(path, 'validation')
+
+    def test_gripper_intervals_cannot_overlap(self):
+        path = self.copy('ur5')
+        file = path / 'training/annotations.jsonl'
+        rows = [json.loads(line) for line in file.read_text().splitlines()]
+        grips = next(r for r in rows if r['episode_index'] == 14)['annotation']['events']
+        grips[1]['close'] = grips[0]['open'] - 1
+        file.write_text(''.join(json.dumps(r) + '\n' for r in rows))
+        with self.assertRaisesRegex(ValueError, 'overlapping grip'):
+            load_grips(path, allow_draft=True)
 
     def test_confirmed_trimmed_episode_retains_original_frames(self):
         path = self.folder / 'so101-fixture'

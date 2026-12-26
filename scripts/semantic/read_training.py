@@ -61,12 +61,21 @@ def check_returns(lab, labels, items, decisions):
         displacement = window['scene']['choice']
         if displacement not in ('red', 'blue', 'both'):
             raise ValueError('Unresolved scene change')
+        previous = 0
         for event in earlier['events']:
-            if (not 0 <= event['close'] <= event['frame'] <= event['open'] < decisions[first]['frames'] or
+            if (not all(type(event[k]) is int for k in ('close', 'open', 'frame')) or
+                    not previous <= event['close'] <= event['frame'] < event['open'] < decisions[first]['frames'] or
                     event['model']['choice'] != event['color']):
                 raise ValueError('Invalid earlier grip')
+            previous = event['open']
             if event['open'] - event['close'] >= 5:
                 prior.add(event['color'])
+    previous = 0
+    for event in ann['events']:
+        if (not all(type(event[k]) is int for k in ('close', 'open', 'frame')) or
+                not previous <= event['close'] <= event['frame'] < event['open'] < decisions[ep]['frames']):
+            raise ValueError('Invalid or overlapping grip interval in episode ' + str(ep))
+        previous = event['open']
     colors = [event['color'] for event in ann['events']]
     if (not colors or any(e['open'] - e['close'] < 5 or e['model']['choice'] != e['color'] or
                           e['color'] not in ('red', 'blue') for e in ann['events']) or
@@ -91,10 +100,56 @@ def check_returns(lab, labels, items, decisions):
     if (kind != ann['proposed']['kind'] or len(words) != sum(v == 'return' for v, _ in expected) or
             (kind == 'recovery' and (verbs != expected or re.search(r"\b(?:not|never|avoid|don't|skip)\b", text)))):
         raise ValueError('Unsupported return wording in episode ' + str(ep))
+    return expected
+
+
+def verify_grips(base, manifest, items, labels, steps, split, result):
+    """Rebuild each verb, time range and evidence link from the checked annotations."""
+    path = base / 'grips.jsonl'
+    schemas = {lab.get('grip_schema') for lab in labels.values()}
+    if not path.exists() and schemas == {None} and result is None:
+        return  # CSVs and NumPy windows from before the grip layer.
+    if schemas != {'kinetic.grips.v1'} or not path.is_file() or not steps:
+        raise ValueError('Missing or unsupported grip data. Export a new semantic split.')
+    counters = {'train': 0, 'validation': 0}
+    boundary = 'binary_command' if manifest['robot'] == 'ur5' else 'estimated_valley'
+    with path.open(encoding='utf8') as stream:
+        for ep, item in items.items():
+            lab = labels[ep]
+            ann, part = lab['annotation'], lab['split']
+            earlier = lab.get('prior_grips')
+            for order, (verb, color) in enumerate(steps[ep]):
+                event = ann['events'][order]
+                first, end = max(item['first'], event['close']), min(item['endExclusive'], event['open'])
+                if end <= first:
+                    continue
+                obj = 'cylinder' if color == 'red' and 'cylinder' in item['task'] else 'cube'
+                witnesses = []
+                scene = None
+                if verb == 'return':
+                    scene = ann['window']['scene']['id']
+                    witnesses = [dict(episode_index=earlier['episode_index'], frame=g['frame'], wrist_id=g['model']['id'])
+                                 for g in earlier['events'] if g['color'] == color and g['open'] - g['close'] >= 5]
+                row = dict(split=part, grip_index=counters[part], episode_index=ep, review=lab['review'],
+                           order=order, verb=verb, color=color, object=obj, close=event['close'], open=event['open'],
+                           frame=event['frame'], wrist_id=event['model']['id'], witnesses=witnesses, scene_id=scene,
+                           first=first, endExclusive=end, boundary=boundary)
+                line = stream.readline()
+                if not line or json.dumps(json.loads(line), sort_keys=True) != json.dumps(row, sort_keys=True):
+                    raise ValueError('Grip target disagrees with annotation in episode ' + str(ep))
+                counters[part] += 1
+                if result is not None and part == split:
+                    result.append(row)
+        if stream.readline():
+            raise ValueError('Unexpected additional grip targets')
 
 
 def examples(folder, split='train', allow_draft=False):
     """Yield numeric rows, instructions and source video offsets after checking references."""
+    yield from _examples(folder, split, allow_draft, None)
+
+
+def _examples(folder, split, allow_draft, grips):
     root = Path(folder)
     m = json.loads((root / 'manifest.json').read_text(encoding='utf8'))
     if m['version'] != 'kinetic.split.v1' or not m.get('semantics') or split not in ('train', 'validation'):
@@ -155,16 +210,19 @@ def examples(folder, split='train', allow_draft=False):
                      item['decision'] == 'keep' and r.get('accepted') == lab['task'])
         if not confirmed and not (allow_draft and m['draft'] and lab['review'] == 'draft' and item['decision'] == 'pending'):
             raise ValueError('Label confirmation mismatch')
+    steps = {}
     if rule or any('prior_grips' in lab for lab in labels.values()):
-        for lab in labels.values():
-            check_returns(lab, labels, all_items, decisions)
+        for ep, lab in labels.items():
+            steps[ep] = check_returns(lab, labels, all_items, decisions)
     check_coverage(base, m, items, labels, tasks)
+    verify_grips(base, m, items, labels, steps, split, grips)
     expected = ((ep, n) for ep, i in items.items() if i['split'] == split
                 for n in range(i['first'], i['endExclusive']))
     with (base / (split + '.csv')).open(newline='') as csvfile, (root / (split + '.csv')).open(newline='') as source:
         rows, raw = csv.reader(csvfile), csv.reader(source)
         header = next(rows)
         width = len(m['actions'])
+        gripper = m['actions'].index('gripper') if m['robot'] == 'ur5' and steps else None
         fields = (['episode_index', 'frame_index', 'timestamp', 'task_index'] +
                   ['action.' + str(i) for i in range(width)] +
                   ['observation.state.' + str(i) for i in range(len(m['states']))])
@@ -183,6 +241,13 @@ def examples(folder, split='train', allow_draft=False):
             values = list(map(float, row[4:]))
             if not all(math.isfinite(v) for v in values + [float(row[2])]):
                 raise ValueError('Nonfinite sample')
+            if gripper is not None:
+                # Validate retained portions of the binary command against the actual
+                # action channel, even if both JSON files have the same wrong times.
+                for event in labels[ep]['annotation']['events']:
+                    close, opened = event['close'], event['open']
+                    if close - 1 <= n <= opened and values[gripper] != int(n < close or n == opened):
+                        raise ValueError('Grip does not match the gripper command at episode %s F%s' % (ep, n))
             yield dict(episode_index=ep, frame_index=n, timestamp=float(row[2]), task_index=int(row[3]),
                        task=labels[ep]['task'], action=values[:width], state=values[width:],
                        cameras=[(c['original'], n + c['first']) for c in items[ep]['cameras']])
@@ -190,7 +255,11 @@ def examples(folder, split='train', allow_draft=False):
 
 def load_windows(folder, split='train', allow_draft=False):
     """Return verified arrays. Gather action[action_row] and skip action_is_pad positions."""
-    stream = examples(folder, split, allow_draft)
+    return _load_windows(folder, split, allow_draft, None)
+
+
+def _load_windows(folder, split, allow_draft, grips):
+    stream = _examples(folder, split, allow_draft, grips)
     first = next(stream, None)  # Run review and draft checks before opening any array.
     import numpy as np
     root = Path(folder)
@@ -253,14 +322,40 @@ def load_windows(folder, split='train', allow_draft=False):
     return a
 
 
+def load_grips(folder, split='train', allow_draft=False):
+    """Return verified windows plus split-local grip IDs and a True = use target mask.
+
+    Grip boundaries use future recording information. Use only to supervise or
+    evaluate predictions. An index of -1 means outside any retained grip.
+    """
+    grips = []
+    a = _load_windows(folder, split, allow_draft, grips)
+    import numpy as np
+    ep = a['episode_index']
+    starts = np.flatnonzero(ep[1:] != ep[:-1]) + 1
+    offsets = {int(ep[i]): int(i) - int(a['frame_index'][i]) for i in [0, *starts]} if ep.size else {}
+    tags = np.full(len(ep), -1, dtype=np.int32)
+    for grip in grips:
+        offset = offsets[grip['episode_index']]
+        tags[offset + grip['first']:offset + grip['endExclusive']] = grip['grip_index']
+    keep = (tags[:, None] >= 0) & (tags[a['action_row']] == tags[:, None]) & ~a['action_is_pad']
+    return dict(a, grips=grips, grip_index=tags, grip_action_mask=keep)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
     parser.add_argument('--allow-draft', action='store_true')
     parser.add_argument('--arrays', action='store_true', help='Verify NumPy arrays, padding and camera offsets')
+    parser.add_argument('--grips', action='store_true', help='Verify arrays and show per-grip action coverage')
     args = parser.parse_args()
     for part in ('train', 'validation'):
-        if args.arrays:
+        if args.grips:
+            a = load_grips(args.folder, part, args.allow_draft)
+            mask = a['grip_action_mask']
+            print(part, len(a['grips']), 'grips ·', int(mask[:, 0].sum()), 'grip rows ·',
+                  int(mask.all(axis=1).sum()), 'complete chunks ·', int(mask.sum()), 'usable targets')
+        elif args.arrays:
             arrays = load_windows(args.folder, part, args.allow_draft)
             print(part, len(arrays['task_index']), 'verified windows ·',
                   int(arrays['action_is_pad'].sum()), 'masked targets')

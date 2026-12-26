@@ -76,6 +76,33 @@ Indices are local to one partition and repeat the nearest retained sample at eit
 
 For the combined drafts, substitute `"ur5"`, `"so101"` or `"d1v1"` for `"."` and explicitly set `allow_draft=True` for offline inspection. Run `npm run test:training` from source with NumPy installed to reproduce the boundary comparison. Across six partitions the default settings give 54,689 complete windows and 2,224 with some padding. Padding only the outer edges of each flat partition would mix episodes in 2,128 windows. Checking every exported row showed zero crossings. The masks exclude 16,680 action positions and 139 state positions. These results measure data integrity and do not estimate policy performance.
 
+## Training by grip
+
+In UR5 episode 14 the wrist labels and scene change support two separate actions. Kinetic proposes placing the blue cube for frames 42 through 124 and returning the red cylinder for frames 216 through 311. The motion between them still belongs to the full task. In the eight eligible recovery episodes the draft contains 2,997 rows. Of these, 916 fall inside proposed return grips, 460 inside placements of the other object, and 1,621 outside either kind of grip.
+
+Each semantic split includes `training/grips.jsonl`. The associated annotation declares `grip_schema` as `kinetic.grips.v1`. A record joins the proposal by `episode_index` and the zero-based event `order`. Its `grip_index` is local to a partition, starting at zero in each. It carries the split, review state, object, color, verb, wrist frame and Clef response ID. A return also points to matching earlier wrist observations and the scene comparison. These links are for auditing. Earlier episodes can be omitted. The reader checks the sidecar against the selected clips, reviewed annotations and evidence.
+
+The source command interval is `[close, open)`. The retained interval `[first, endExclusive)` intersects that interval with any trim. Fully removed grips have no targets. Frame numbers stay relative to the original episode. The reader checks retained UR5 boundaries and closed intervals against the original gripper action channel. SO-101 intervals are estimated from valleys in the gripper trace. Neither establishes physical contact. A confirmed label records an instruction decision and leaves the timing estimate unchanged.
+
+Run `python3 read_training.py . --grips` on a station export with arrays. For a confirmed training set, the following gathers a batch and constructs a loss mask.
+
+```python
+import numpy as np
+from read_training import load_grips
+
+a = load_grips(".", "train")
+rows = np.flatnonzero(a["grip_index"] >= 0)[:32]
+states = a["state"][a["state_row"][rows]]
+observed = ~a["state_is_pad"][rows]
+actions = a["action"][a["action_row"][rows]]
+keep = a["grip_action_mask"][rows]
+labels = [a["grips"][i] for i in a["grip_index"][rows]]
+```
+
+A grip index of −1 means no active grip. Filter it out before indexing the list. Use `keep` for per-grip targets. A true entry means the target is inside the same retained grip as the anchor and is unpadded. Average loss over valid positions only. Use the ordinary action padding mask when training on the entire task. Boundaries, future observations, masks and proposed outcomes are supervision or evaluation data. Keep them out of inference inputs.
+
+Across the three unreviewed drafts there are 163 intervals covering 14,619 rows and 12,174 complete 16-step chunks. Of those, 796 cover possible returns. The mask retains 214,344 target positions and excludes 19,560 positions past a grip boundary in 2,445 partial chunks. Counts describe overlapping windows. They do not measure task accuracy. The command forecast below uses the original windows without grip labels.
+
 ## Test the export on a held-out command
 
 After extracting the combined drafts, install NumPy and run the following in the extracted folder.

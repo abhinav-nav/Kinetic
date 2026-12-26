@@ -18,6 +18,10 @@ Select **Try product** to inspect [UR5 episode 16](http://127.0.0.1:4174/?statio
 
 Choose **Flag label** to pin a concern to the current camera frame. A saved flag blocks the episode from every split, including drafts. **Export flags** produces JSONL for a separate review. Use **Import** on the same dataset to preview any decisions that would be replaced. See [how to reopen a flag](docs/mining.md#flag-a-label-for-correction).
 
+**Inspect one action at a time.** In UR5 episode 14 choose **Compare the cut**. The first wrist image supports a blue cube placement at F42–124. The second supports a possible return of the red cylinder at F216–311. The opening command falls outside each interval. Use **Compare wrist grips** to check the earlier red grip at episode 13 F112. The scene change and color match provide evidence for the proposal. Confirming an instruction does not certify physical success.
+
+In **Prepare split**, expand **Grip targets** to compare proposed returns with other placements and motion outside those grips. A complete chunk stays inside the anchor grip for the full action horizon. Changing **Action steps** updates these counts. The full episode and its original actions are preserved. See [Training by grip](mining.md#training-by-grip) for how to use the masks.
+
 In **Prepare split**, expand **Task coverage** to inspect instructions unique to validation. Open **NumPy** to adjust the observation and action lengths or disable arrays. Extract a confirmed labelled split, install NumPy and run `python3 read_training.py . --arrays` in the extracted folder. Use the included masks to remove padded actions from the loss. For an explicitly requested draft, append `--allow-draft` to inspect unconfirmed data.
 
 Open [Motion audit](http://127.0.0.1:4174/?station). Inspect the rotation change between frames 20 and 21. Toggle Wrist, open Prepare split and see how the source groups affect the holdout. Select the title to switch to the SO-101 cube transfers. Use **Export review** to save notes and decisions, and **Import** on the matching dataset to resume. See [dataset sources, credits, methods and limits](docs/field.md).

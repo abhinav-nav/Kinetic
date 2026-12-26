@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {ArrowUpRight,ChevronRight,Pause,Play,ScanLine,X} from 'lucide-react'
 import {canUse,omittedTargets,returnConflict,type Label} from './semantic.ts'
+import {gripSteps} from './grips.ts'
 import {cameraRoles} from './recordingLayout.ts'
 import type {Field} from './field.ts'
 import type {LabelFlag} from './labelFlags.ts'
@@ -33,6 +34,7 @@ export function LabelPanel({field,label,blocker,jump,go,preview,active,stop,flag
   return earlier.filter(first=>first.color===current.color).map(first=>({first,current}))
  }):[]
  const task=pack.episodes.find(c=>c.id===label.episode)!.task
+ const steps=canUse(label)?gripSteps(task,label,prior):[]
  const omitted=omittedTargets(task,label)
  const shorten=omitted.length>0
  const missing=new Set(omitted.map(c=>task.includes('cylinder')&&c==='red'?'red cylinder':c+' cube'))
@@ -91,7 +93,7 @@ export function LabelPanel({field,label,blocker,jump,go,preview,active,stop,flag
    </>}
    {events.map((e,i)=><button key={i} className="ml-result" onClick={()=>{inspect.current?.close();jump(e.frame,wrist)}}>
     <strong>Clef · wrist F{e.frame}</strong><span>{e.color} · {pct(e.model.probabilities[e.color])} ↗</span>
-    <small>Gripper interval F{e.close}–{e.open} · {((e.open-e.close)/pack.fps).toFixed(2)} s</small>
+    <small>{steps[i]?(steps[i].verb==='return'?'Return ':'Place ')+steps[i].color+' '+steps[i].object:'Grip'} · {pack.robot==='ur5'?'':'estimated '}F{e.close}–{e.open-1} · {e.open-e.close} rows</small>
    </button>)}
    <div className="ml-result"><strong>Sarvam 105B</strong><span>{p.repair?'Rewritten by 105B Conversations':'Label generation'}</span>
    <small>{p.reason} {p.constraint?'Original constraint retained.':''}</small></div>

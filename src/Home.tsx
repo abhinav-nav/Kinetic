@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {ArrowUpRight,ArrowRight,Menu,X,Play,Pause,Download,ArrowDown} from 'lucide-react'
+import {GripPlayer} from './GripPlayer.tsx'
 import {Forecast} from './Forecast.tsx'
 import {Brand} from './Brand.tsx'
 import {Orbit} from './Orbit.tsx'
@@ -130,28 +131,13 @@ const stack=[
  ['EmbeddingGemma 2','Find similar instructions in other recordings so a reviewer can compare examples.']
 ]
 function Sarvam(){
- const frame=useRef<HTMLVideoElement>(null)
- useEffect(()=>{
-  const v=frame.current!
-  const observe=new IntersectionObserver(([e])=>{
-   if(e.isIntersecting){
-    v.src='/assets/field-ur5-16-1.mp4'
-    observe.disconnect()
-   }
-  },{rootMargin:'350px'})
-  observe.observe(v)
-  return ()=>observe.disconnect()
- },[])
  return <section id="sarvam" className="section-block">
   <div className="section-id"><span>02</span> Recovery mining</div>
   <h2>Powered by Sarvam</h2>
   <p className="lead">The task says to move two objects. After a break in the recording, the robot handles only the blue cube. What should the training label say?</p>
   <div className="sv-grid">
    <div>
-    <a className="sv-frame" href={example} aria-label="Open wrist evidence for episode 16">
-     <video ref={frame} muted playsInline preload="auto" onLoadedMetadata={e=>e.currentTarget.currentTime=155.1/30}/>
-     <span className="micro">UR5 &nbsp; / &nbsp; Wrist &nbsp; / &nbsp; F155</span>
-    </a>
+    <GripPlayer href={example}/>
     <span className="micro">Proposed label &nbsp; / &nbsp; Episode 16</span>
     <p>“Return the blue cube to the box. Leave all other objects outside the box.”</p>
     <a className="text-link" href={example}>Inspect this recovery <ArrowUpRight/></a>
@@ -222,7 +208,7 @@ function Benchmarks(){
 }
 
 const paths=[
- ['Training exports','Check Sarvam’s proposals against the footage. Flag a camera frame to block an episode, or confirm the label and export NumPy arrays with padding masks.',example],
+ ['Training exports','Check Sarvam’s proposals against the footage. Export the full motion and mask each action chunk to the grip that matches its verb and object.',example],
  ['Trajectory audit','Find missing frames, time gaps and sudden changes in robot actions. Load a CSV or JSONL file and export the flagged intervals.','/?station=trajectories'],
  ['Demonstration review','Sarvam turns an operator’s words into a task. Kinetic checks both objects against it, frame by frame, on a fixed tabletop.','/?station=capture'],
  ['Recorder alignment','Match a captured incident to its original robot episode. Inspect the timing error before using the frame numbers.','/?station=recorder']

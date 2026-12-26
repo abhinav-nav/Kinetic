@@ -12,6 +12,7 @@ import {canUse,checkReturns,returnConflict,type Label} from '../src/semantic.ts'
 import {context,guard,profile} from '../src/evidence.ts'
 import {decide,fromField,restoreReview,reviewFile,queue,reviewed} from '../src/desk.ts'
 import {countWindows,defaultWindows} from '../src/actionWindows.ts'
+import {gripCounts,gripTargets} from '../src/grips.ts'
 import {plan,exportSplit,taskCoverage} from '../src/training.ts'
 import {hash} from '../scripts/semantic/gateway.ts'
 import results from '../src/mined.json'
@@ -466,4 +467,51 @@ test('nonsequential IDs and reordered cameras preserve the correct recovery depe
  assert.equal(split.items[3].blockedBy?.episode,sparseId(15))
  assert.equal(split.items[3].blockedBy?.camera,0)
  assert.equal(split.rows,p.episodes[1].frames)
+ const grips=gripTargets(changed,split)
+ assert.deepEqual(grips.map(g=>g.episode_index),[sparseId(14),sparseId(14)])
+ assert.equal(grips[1].witnesses[0].episode_index,sparseId(13))
+})
+
+test('mixed episodes use action-specific return evidence and preserve source rows',async()=>{
+ const {d,labels}=await recording()
+ const data=decide(fromField(d,14),'keep',true)
+ const zip=unzipSync(exportSplit(data,opt))
+ const grips=strFromU8(zip['training/grips.jsonl']).trim().split('\n').map(line=>JSON.parse(line))
+ assert.deepEqual(grips.map(g=>[g.grip_index,g.order,g.verb,g.color,g.object,g.first,g.endExclusive]),[
+  [0,0,'place','blue','cube',42,125],[1,1,'return','red','cylinder',216,312]])
+ assert.deepEqual(grips[0].witnesses,[])
+ assert.equal(grips[0].scene_id,null)
+ assert.equal(grips[1].scene_id,labels[14].window!.scene.id)
+ assert.deepEqual(grips[1].witnesses,[{episode_index:13,frame:112,wrist_id:labels[13].events.find(e=>e.frame===112)!.model.id}])
+ assert.equal(grips[1].review,'confirmed')
+ const raw=unzipSync(exportSplit(data,{...opt,semantic:false}))
+ assert.deepEqual(zip['train.csv'],raw['train.csv'])
+ assert(!('training/grips.jsonl' in raw))
+})
+test('a trim clips supervision to retained rows without rewriting the original evidence',async()=>{
+ const {d}=await recording()
+ const data=decide(fromField(d,14),'keep',true)
+ const split=plan(data,opt)
+ Object.assign(split.items[14],{first:167,endExclusive:246,rows:79})
+ const grips=gripTargets(data,split)
+ assert.deepEqual(grips.map(g=>[g.order,g.grip_index,g.first,g.endExclusive,g.close,g.open]),[[1,0,216,246,216,312]])
+ assert.deepEqual(gripCounts(grips,16),{grips:1,frames:30,complete:15,returns:1,returnFrames:30,returnComplete:15})
+ assert.equal(gripCounts(grips,32).complete,0)
+ assert.equal(gripCounts(grips,1).complete,30)
+})
+test('grip targets conserve counts across the recorded partitions and all six action horizons',async()=>{
+ for(const key of ['ur5','so101','d1v1'] as const){
+  const {d}=await recording(key)
+  const data=fromField(d)
+  const grips=gripTargets(data,plan(data,{...opt,pending:true}))
+  for(const split of ['train','validation']){
+   const rows=grips.filter(g=>g.split===split)
+   assert(rows.every((r,i)=>r.grip_index===i&&r.review==='draft'&&r.first<=r.frame&&r.frame<r.endExclusive))
+   for(const k of [1,8,16,32,50,64]){
+    const counts=gripCounts(rows,k)
+    assert.equal(counts.complete,rows.flatMap(g=>Array.from({length:g.open-g.close},(_,j)=>g.close+j+k<=g.open)).filter(Boolean).length)
+   }
+  }
+  if(key==='ur5')assert.deepEqual(gripCounts(grips,16),{grips:64,frames:7329,complete:6369,returns:8,returnFrames:916,returnComplete:796})
+ }
 })

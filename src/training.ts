@@ -3,6 +3,7 @@ import {reviewFile,type Dataset} from './desk.ts'
 import {boundaries,sourceURL} from './field.ts'
 
 import {canUse} from './semantic.ts'
+import {gripSchema,gripTargets} from './grips.ts'
 import {linkedHold} from './labelFlags.ts'
 import {buildWindows,type WindowShape} from './actionWindows.ts'
 export type Options={pending:boolean,trim:boolean,semantic?:boolean,windows?:WindowShape}
@@ -23,7 +24,7 @@ export function plan(data:Dataset,{pending,trim,semantic}:Options){
   const blockedBy=prior?{episode:prior.episode,reason:prior.reason,camera:prior.camera,frame:prior.frame}:undefined
   const accepted=!prior&&decision==='keep'&&!!label&&data.checks[clip.id]?.accepted===label.proposed.instruction
   const allowed=!prior&&decision!=='flag'&&!data.checks[clip.id]?.flag&&(!semantic||canUse(label)&&(accepted||pending&&decision==='pending'))
-  const split=!allowed||e.status==='hold'||decision==='exclude'||(!pending&&decision==='pending')?'omit':
+  const split:'omit'|'train'|'validation'=!allowed||e.status==='hold'||decision==='exclude'||(!pending&&decision==='pending')?'omit':
    holdout.has(keys[i])?'validation':'train'
   const {a,b}=trim&&split!=='omit'?boundaries(e):{a:0,b:e.frameCount}
   return {episode:clip.id,accepted:semantic?accepted:undefined,blockedBy,group:keys[i],part:clip.part,decision,status:e.status,split,task:clip.task,
@@ -93,7 +94,7 @@ export function exportSplit(data:Dataset,options:Options,reader?:string,forecast
     const w=label.window
     const earlier=w&&w.first!==w.last?{episode_index:w.first,events:priorById.get(w.first)}:undefined
     if(earlier&&!earlier.events)throw Error('Missing earlier grip evidence')
-    evidence.push({episode_index:item.episode,task_index,task:name,source_task:item.task,split:item.split,
+    evidence.push({grip_schema:gripSchema,episode_index:item.episode,task_index,task:name,source_task:item.task,split:item.split,
      review:item.accepted?'confirmed':'draft',first:item.first,endExclusive:item.endExclusive,prior_grips:earlier,annotation:label})
    }
    cursor+=p.episodes[i].frames
@@ -103,6 +104,8 @@ export function exportSplit(data:Dataset,options:Options,reader?:string,forecast
   if(reader)semanticFiles['read_training.py']=strToU8(reader)
   if(options.windows&&forecast)semanticFiles['forecast.py']=strToU8(forecast)
   const jsonLines=(rows:unknown[])=>strToU8(rows.map(x=>JSON.stringify(x)).join('\n')+'\n')
+  const grips=gripTargets(data,report)
+  semanticFiles['training/grips.jsonl']=grips.length?jsonLines(grips):new Uint8Array()
   semanticFiles['training/tasks.jsonl']=jsonLines(tasks.map((task,task_index)=>({task_index,task})))
   semanticFiles['training/annotations.jsonl']=jsonLines(evidence)
   for(const key of ['train','validation'] as const)semanticFiles['training/'+key+'.csv']=strToU8(splits[key].join('\n')+'\n')

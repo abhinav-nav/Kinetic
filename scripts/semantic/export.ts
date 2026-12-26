@@ -7,6 +7,7 @@ import {attach} from '../../src/mining.ts'
 import {plan,exportSplit,taskCoverage} from '../../src/training.ts'
 import {hash} from './gateway.ts'
 import {keys} from './evidence.ts'
+import {gripTargets,gripCounts} from '../../src/grips.ts'
 import {defaultWindows,countWindows} from '../../src/actionWindows.ts'
 
 const out=process.argv[2]??'.runtime/robotics'
@@ -25,7 +26,9 @@ for(const key of keys){
  if(items.some(x=>x.split==='validation'&&groups.has(x.group)))throw Error('Shared recording across splits.')
  const zip=exportSplit(data,options)
  for(const [name,file] of Object.entries(unzipSync(zip)))files[key+'/'+name]=file
- summary.push({key,train,validation,pending,withheld:items.length-train-validation,rows,coverage:taskCoverage(data,report),
+ const grips=gripTargets(data,report)
+ const count=(split:string)=>gripCounts(grips.filter(g=>g.split===split),defaultWindows.horizon)
+ summary.push({grips:{train:count('train'),validation:count('validation')},key,train,validation,pending,withheld:items.length-train-validation,rows,coverage:taskCoverage(data,report),
   windows:{...defaultWindows,train:countWindows(items,'train',defaultWindows),validation:countWindows(items,'validation',defaultWindows)},
   source:d.field.pack.repo,revision:d.field.pack.revision,license:d.field.pack.license})
 }
@@ -62,6 +65,28 @@ valid_actions = ~data["action_is_pad"][indices]
 \`\`\`
 
 Exclude padded actions from loss. The arrays come from unreviewed drafts. The examples are for checking your pipeline. Run \`python3 read_training.py ur5 --allow-draft --arrays\` to compare both partitions against the source CSVs and verify the boundaries. This optional check requires NumPy.
+
+## Select just the return actions
+
+In UR5 episode 14, frames 42 through 124 are a proposed blue cube placement. Frames 216 through 311 are a proposed red cylinder return. Use \`training/grips.jsonl\` to join each retained interval to an annotation by episode and event order. Inspect the linked earlier wrist and scene references before confirming a return. Frames are original episode positions. The closing frame is included and the opening frame is excluded. UR5 uses binary commands. SO-101 uses estimated gripper valleys. Contact and task success are unverified.
+
+Run \`python3 read_training.py ur5 --allow-draft --grips\` with NumPy installed. For this draft, the code below selects the 668 return rows in the UR5 training partition. Of these, 578 have all 16 actions inside the same grip.
+
+\`\`\`python
+import numpy as np
+from read_training import load_grips
+
+a = load_grips("ur5", "train", allow_draft=True)
+ids = [g["grip_index"] for g in a["grips"] if g["verb"] == "return"]
+rows = np.flatnonzero(np.isin(a["grip_index"], ids))
+states = a["state"][a["state_row"][rows]]
+observed = ~a["state_is_pad"][rows]
+actions = a["action"][a["action_row"][rows]]
+keep = a["grip_action_mask"][rows]
+print(len(rows), keep.all(axis=1).sum())
+\`\`\`
+
+Grip IDs are local to one partition. A value of −1 means no grip. Entries in \`keep\` are true only for unpadded actions within the anchor grip. Mask out other positions when computing the per-grip loss. For full-episode training use the regular action padding mask. Never feed future-derived masks, interval ends or outcome labels to a policy as observations. All three archives retain their original actions.
 
 ## Test a motion forecast
 

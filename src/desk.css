@@ -212,3 +212,11 @@
 .dk-folder-check summary{font-weight:540;color:#234971;cursor:pointer}
 .dk-folder-check p{margin:9px 0;color:#515966;max-width:78ch}
 .dk-folder-check code{display:block;padding:5px 10px;background:var(--light);font:12px/1.5 var(--code);overflow-wrap:anywhere}
+.dk .split-bars{display:flex;overflow:hidden;border-radius:4px;height:9px;margin:12px 0 10px}
+.dk .split-legend{display:flex;flex-wrap:wrap;gap:7px 14px;font-size:12px;font-variant-numeric:tabular-nums}
+.dk .split-legend i{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%}
+.dk .split-bars i:nth-child(1),.dk .split-legend span:nth-child(1) i{background:#1557bb}
+.dk .split-bars i:nth-child(2),.dk .split-legend span:nth-child(2) i{background:#bc651e}
+.dk .split-bars i:nth-child(3),.dk .split-legend span:nth-child(3) i{background:#c1c7cf}
+.dk .split-grips code span{white-space:nowrap}
+.dk .split-grips p b{font-weight:550;overflow-wrap:anywhere}
