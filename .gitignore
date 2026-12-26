@@ -9,6 +9,8 @@ dist/
 captures/
 *.kinetic.json
 *.interrupted.json
+*.qa.json
+*.qa.html
 .runtime/
 
 __pycache__/

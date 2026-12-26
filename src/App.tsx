@@ -1,6 +1,7 @@
 import {LanguageReport} from './Language.tsx'
 import {ReviewInsights} from './ReviewInsights.tsx'
 import {RecoveryPanel} from './RecoveryPanel.tsx'
+import {QAPanel} from './QAPanel.tsx'
 import {triage,nextBatchTake} from './batch.ts'
 import {Recorder} from './Recorder.tsx'
 import React,{useEffect,useState,useMemo,useRef} from 'react'
@@ -181,6 +182,7 @@ function App(){
   {scope&&<span>{scoped.filter(t=>t.review==='pending').length} awaiting review · {scoped.filter(t=>triage(t)==='hold').length} on hold</span>}
  </div>}
  <ReviewInsights key={scope} takes={scoped} select={select}/>
+ <QAPanel key={'qa-'+scope} scope={scope} takes={scoped}/>
  <div className="row"><div className="switch">{['all','pending','accepted','excluded'].map(x=><button key={x} className={filter===x?'selected':''} onClick={()=>filterBy(x)}>{cap(x)}</button>)}</div>
  <div className="source"><label className="secondary"><Upload/> Import evidence<input type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];if(f)void load(f);e.target.value=''}}/></label>
  <button className="secondary" disabled={!accepted.length||exporting} onClick={index}><Download/> {scope?'All accepted':'Accepted index'} ({accepted.length})</button></div></div>

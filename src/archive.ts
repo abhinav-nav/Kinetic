@@ -61,13 +61,17 @@ export const partialCaptureSchema=schema.pick({id:true,parent:true,origin:true,c
 export function makeTake(c:Capture,id:string=crypto.randomUUID()):Take{
  return validate({...c,id,created:new Date().toISOString(),result:evaluate(c.samples,c.command.task,true),review:'pending',note:''})
 }
-async function digest(data:string){
- const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data))
- return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')
+export function digest(data:string){
+ return crypto.subtle.digest('SHA-256',new TextEncoder().encode(data))
+  .then(hash=>Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join(''))
+}
+// Callers supply a validated take in canonical archive field order.
+export function evidenceDigest(take:Take){
+ return digest(JSON.stringify({version:policy.version,take}))
 }
 export async function pack(t:Take){
  const payload={version:policy.version,take:validate(t)}
- return JSON.stringify({...payload,sha256:await digest(JSON.stringify(payload))})
+ return JSON.stringify({...payload,sha256:await evidenceDigest(payload.take)})
 }
 export async function unpack(s:string):Promise<Take>{
  if(s.length>32*1024*1024)throw Error('File exceeds 32 MiB')
@@ -75,8 +79,8 @@ export async function unpack(s:string):Promise<Take>{
  if(version!==policy.version||sha256!==await digest(JSON.stringify({version,take})))throw Error('File checksum or version mismatch')
  return validate(take)
 }
-export function download(name:string,raw:string){
- const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}))
+export function download(name:string,raw:string,type:'application/json'|'text/html'='application/json'){
+ const url=URL.createObjectURL(new Blob([raw],{type}))
  const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)
 }
 export function acceptedIndex(takes:Take[]){

@@ -43,6 +43,10 @@ In **Capture → Batch videos**, select up to 24 local videos of the same transf
 
 Download the triage report before leaving, then open **Review this batch**. The report separates operator uploads and simulations and records duplicates, failures and cancellations. Each saved take carries its source digest and position in the batch. Use a fixed aligned view and clips up to 12 seconds each. See [browser batch review](docs/video.md#browser-batch-review) for limits, repeatability and privacy.
 
+## Hand off a reviewed collection
+
+Choose **Review → Check & prepare** for the whole station or one batch. Download a printable report and a QA JSON snapshot. The station validates the saved evidence, separates simulations and highlights missing batch positions. Load an earlier report to compare later decisions. A recipient can verify a directory of exported takes against the snapshot with `npm run verify:qa -- report.qa.json evidence-folder`. See [review reports](docs/qa.md) for the accepted-only check and privacy limits.
+
 ## Engineering
 
 - `src/engine.ts` segments colored pixels, extracts connected components and estimates normalized footprints. A deterministic temporal rule checks visibility, displacement relative to the initial footprint, dwell and bin overlap. Policy constants, the decision frame and the onset are explicit.

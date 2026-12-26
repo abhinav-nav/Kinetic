@@ -1,6 +1,6 @@
-import {acceptedIndex,validate,type Take} from './archive.ts'
+import {acceptedIndex,evidenceDigest,validate,type Take} from './archive.ts'
 
-export type QueueEntry=Omit<Take,'frames'>&{jpegBytes:number}
+export type QueueEntry=Omit<Take,'frames'>&{jpegBytes:number,evidenceSha256?:string}
 const name='kinetic-station'
 const metadata='queue'
 const evidence='takes'
@@ -63,14 +63,23 @@ export async function atomic<T>(stores:string[],mode:IDBTransactionMode,run:Quer
   })
  }finally{db.close()}
 }
-export function readTake(id:string):Promise<Take>{
- return atomic([evidence],'readonly',(tx,done,fail)=>{
+function checkProjection(raw:Take,header:QueueEntry){
+ const {evidenceSha256,...cached}=header
+ if(JSON.stringify(summary(raw))!==JSON.stringify(cached))throw Error('Queue and evidence disagree')
+ return validate(raw)
+}
+export async function readTake(id:string):Promise<Take>{
+ const {take,expected}=await atomic<{take:Take,expected?:string}>([metadata,evidence],'readonly',(tx,done,fail)=>{
+  const header=tx.objectStore(metadata).get(id)
   const read=tx.objectStore(evidence).get(id)
   read.onsuccess=()=>{
    if(!read.result)return fail('Take no longer available. Refresh the review queue.')
-   try{done(validate(read.result))}catch{fail('Stored evidence failed validation. Approval is blocked.')}
+   try{done({take:checkProjection(read.result,header.result),expected:header.result.evidenceSha256})}
+   catch{fail('Stored evidence failed validation. Approval is blocked.')}
   }
  })
+ if(expected!==undefined&&await evidenceDigest(take)!==expected)throw Error('Stored evidence failed validation. Checksum mismatch.')
+ return take
 }
 function records(store:IDBObjectStore,done:(list:QueueEntry[])=>void){
  const read=store.getAll()
@@ -89,6 +98,7 @@ function sameCapture(a:Take,b:Take){
 }
 export async function saveTake(take:Take,fromCapture=false):Promise<QueueEntry[]>{
  const item=validate(take)
+ const evidenceSha256=await evidenceDigest(item)
  const stores=fromCapture?[metadata,evidence,drafts,chunks]:[metadata,evidence]
  return atomic(stores,'readwrite',(tx,done,fail)=>{
   const queue=tx.objectStore(metadata),full=tx.objectStore(evidence)
@@ -106,7 +116,7 @@ export async function saveTake(take:Take,fromCapture=false):Promise<QueueEntry[]
     // Failed final writes leave the last committed prefix available for recovery.
     if(fromCapture)clearDraft(tx,item.id)
     full.put(item)
-    queue.put(summary(item))
+    queue.put({...summary(item),evidenceSha256})
     records(queue,done)
    }
    // Missing ancestors are allowed for independent evidence imports. Reject
@@ -142,29 +152,49 @@ export function removeTake(t:Take):Promise<QueueEntry[]>{
   }
  })
 }
-export function exportIndex():Promise<ReturnType<typeof acceptedIndex>>{
- // One read-only snapshot. Do not trust the cached review badge to stand in
- // for actual evidence, and never hold more than one decoded take at a time.
- return atomic([metadata,evidence],'readonly',(tx,done,fail)=>{
-  const full=tx.objectStore(evidence)
+type Scan<T>={record:T,expected?:string,hash:Promise<string|null>}
+// All reads occur in one IDB snapshot. Start Web Crypto on each validated
+// record, then release it. Awaiting crypto inside the transaction would let
+// the browser close it. Projections must not retain media.
+export async function verifiedRows<T>(
+ include:(row:QueueEntry)=>boolean,project:(take:Take)=>T,
+ failure:string,signal?:AbortSignal
+){
+ const scans=await atomic<Scan<T>[]>([metadata,evidence],'readonly',(tx,done,fail)=>{
+  const full=tx.objectStore(evidence),keys=full.getAllKeys()
   records(tx.objectStore(metadata),rows=>{
-   const ids=rows.filter(t=>t.review==='accepted'&&(t.origin==='camera'||t.origin==='video')).map(t=>t.id)
-   const result:ReturnType<typeof acceptedIndex>=[]
-   const invalid=()=>fail('An accepted take has missing or invalid evidence. No index was exported.')
+   const ids=new Set(keys.result)
+   if(ids.size!==rows.length||rows.some(row=>!ids.has(row.id)))return fail(failure)
+   const selected=rows.filter(include),scans:Scan<T>[]=[]
    function step(i:number){
-    if(i===ids.length)return done(result)
-    const q=full.get(ids[i])
+    if(signal?.aborted)return fail('Report cancelled.')
+    if(i===selected.length)return done(scans)
+    const header=selected[i],q=full.get(header.id)
     q.onsuccess=()=>{
      try{
-      if(!q.result)return invalid()
-      const entry=acceptedIndex([q.result])[0]
-      if(!entry||entry.id!==ids[i])return invalid()
-      result.push(entry)
+      const take=checkProjection(q.result,header)
+      scans.push({record:project(take),expected:header.evidenceSha256,hash:evidenceDigest(take).catch(()=>null)})
       step(i+1)
-     }catch{invalid()}
+     }catch{fail(failure)}
     }
    }
    step(0)
   })
  })
+ const hashes=await Promise.all(scans.map(s=>s.hash))
+ signal?.throwIfAborted()
+ return scans.map(({record,expected},i)=>{
+  const sha256=hashes[i]
+  if(!sha256||expected!==undefined&&sha256!==expected)throw Error(failure)
+  return {record,sha256,matched:expected!==undefined}
+ })
+}
+export async function exportIndex():Promise<ReturnType<typeof acceptedIndex>>{
+ const failure='The archive has missing or invalid evidence. No index was exported.'
+ const scans=await verifiedRows(t=>t.review==='accepted'&&(t.origin==='camera'||t.origin==='video'),take=>{
+  const entry=acceptedIndex([take])[0]
+  if(!entry)throw Error(failure)
+  return entry
+ },failure)
+ return scans.map(({record})=>record)
 }

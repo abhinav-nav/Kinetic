@@ -15,7 +15,7 @@ for(const file of pub){
  if(!staticAsset(url))throw Error('Local server cannot serve '+url)
 }
 for(const file of files.concat(pub)){
- if(/(^|\/)\.env($|\.(?!example$))|\.runtime\/|\.(kinetic|interrupted)\.json$|\.pem$/.test(file))throw Error('Private path in release '+file)
+ if(/(^|\/)\.env($|\.(?!example$))|\.runtime\/|\.(kinetic|interrupted)\.json$|\.qa\.(json|html)$|\.pem$/.test(file))throw Error('Private path in release '+file)
  const data=readFileSync(file)
  if(key&&data.includes(key))throw Error('Sensitive content in '+file)
 }
