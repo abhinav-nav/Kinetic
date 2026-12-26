@@ -12,6 +12,8 @@
 
 **[Plan reviews for a split](docs/mining.md#plan-reviews-for-a-split).** In **Prepare split → Plan reviews**, choose a motion forecast or a UR5 grip study. See which independent recordings are missing, open a proposed label at its wrist frame and return to the plan after deciding. Each review updates the counts without moving recordings between partitions.
 
+**[Fit a forecast on your own split](docs/mining.md#score-your-current-split-in-the-browser).** Select **Prepare split → Forecast** to fit a motion model on this device, compare it with repeating the last command, and inspect the largest miss on the recorded camera and trace. The exported Python reader can refit the model and verify the browser report.
+
 **[Inspect an unsupported return](http://127.0.0.1:4173/?station&set=ur5&episode=43&labels&queue=returns)**. In episode 43 Prism accepted red as the current target. The earlier wrist frame shows a blue cube. Kinetic retained the evidence and blocked the proposed return. **[Test the training export](http://127.0.0.1:4173/#forecast)** to trace a held-out prediction error back to the exact robot frames.
 
 **[Motion audit](http://127.0.0.1:4173/?station)** opens all 53 UR5 episodes. Step from frame 20 to 21, switch to Wrist or use the dataset title to switch between the two SO-101 collections. See [dataset credits, measurement assumptions, offline import and export formats](docs/field.md).

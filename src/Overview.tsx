@@ -333,7 +333,9 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  })
  useEffect(()=>{if(arrival)arrive(undefined)},[arrival])
  const [study,resetStudy]=useState(()=>forecastFor(initial,Number(new URLSearchParams(location.search).get('forecast'))))
- const forecast=labels&&study&&study.key===field?.key&&study.episode===clip?.id?study:undefined
+ const [visit,track]=useState<Visit>()
+ const local=visit?.forecast&&visit.checks===data.checks&&visit.target.n===data.episode?visit.forecast:undefined
+ const forecast=labels?local??(study&&study.key===field?.key&&study.episode===clip?.id?study:undefined):undefined
  const sibling=clip?.source?pack?.episodes.find(c=>c.source===clip.source&&c.id!==clip.id):undefined
  useEffect(()=>{
   cache.current=data
@@ -344,7 +346,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   }
   if(route!==''&&route!=='project')return
   if(browserOnly&&(field?.files||data.file)){history.replaceState(null,'','/?station=import');return}
-  if(field?.key)history.replaceState(null,'','/?station&set='+field.key+'&episode='+clip!.id+(labels?'&labels':'')+(forecast?'&forecast='+forecast.step:'')+(filter==='all'?'':'&queue='+filter))
+  if(field?.key)history.replaceState(null,'','/?station&set='+field.key+'&episode='+clip!.id+(labels?'&labels':'')+(forecast?.key?'&forecast='+forecast.step:'')+(filter==='all'?'':'&queue='+filter))
   else if(!data.report.synthetic)history.replaceState(null,'','/?station')
  },[cache,data,field,clip,labels,filter,forecast])
  const [replace,ask]=useState<Dataset>()
@@ -352,7 +354,6 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  const [revision,bump]=useState(0)
  const [queueOpen,toggleQueue]=useState(false)
  const [splitOpen,toggleSplit]=useState(false)
- const [visit,track]=useState<Visit>()
  const back=useRef<HTMLButtonElement>(null)
  useEffect(()=>{
   if(!visit)return
@@ -538,7 +539,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
      track(next)
      if(!next)return
      const {n,frame,camera}=next.target
-     say('');setView(true);choose('all');resetStudy(undefined);arrive({frame,camera});change(n);restart(i=>i+1)
+     say('');setView(true);choose('all');resetStudy(undefined);arrive({frame,camera,axis:next.forecast?.axis});change(n);restart(i=>i+1)
     }}/>}
    </div>
   </div>
@@ -573,10 +574,10 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   </div>}
   {visit&&<section className="sr-visit" aria-label="Split review" inert={!!replace||busy}>
    <div><b>Episode {visit.target.episode} · {visit.target.split}</b>
-    <span role="status">{linkedHold(data,visit.target.n)?'Recovery on hold':checks[visit.target.episode]?.accepted?'Label confirmed':
+    <span role="status">{visit.forecast?(visit.checks===checks?'Forecast · +'+visit.forecast.step+(visit.forecast.step===1?' frame':' frames'):'Review changed · rerun the forecast'):linkedHold(data,visit.target.n)?'Recovery on hold':checks[visit.target.episode]?.accepted?'Label confirmed':
      checks[visit.target.episode]?.decision==='exclude'?'Excluded':checks[visit.target.episode]?.flag?'Flagged':
       idx===visit.target.episode?'Check the wrist evidence':'Review in progress'}</span></div>
-   <button ref={back} onClick={()=>{visit.back();track(undefined)}}>Back to plan <ChevronRight/></button>
+   <button ref={back} onClick={()=>{visit.back();track(undefined)}}>{visit.forecast?'Back to forecast':'Back to plan'} <ChevronRight/></button>
   </section>}
   <div className="dk-layout" inert={!!replace||busy}>
    <div className="dk-episodes">

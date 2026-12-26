@@ -1,11 +1,13 @@
 import {useMemo} from 'react'
 import {ArrowRight,Check,ChevronRight} from 'lucide-react'
+import type {ForecastCase} from './Forecast.tsx'
 import type {Dataset} from './desk.ts'
 import {reviewPlan,type Goal,type Suggestion} from './splitPlanner.ts'
 import type {WindowShape} from './actionWindows.ts'
 import './splitReviews.css'
 
-export type Visit={target:Suggestion,back:()=>void}
+export type Visit={target:Pick<Suggestion,'n'|'episode'|'split'|'camera'|'frame'>,back:()=>void,
+ forecast?:ForecastCase,checks?:Dataset['checks']}
 const num=(n:number)=>n.toLocaleString('en-US')
 const roles={return:'returns',place:'placements',motion:'motion'}
 

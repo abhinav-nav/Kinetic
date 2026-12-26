@@ -148,6 +148,27 @@ For example, [UR5 episode 16](http://127.0.0.1:4173/?station&set=ur5&episode=16&
 
 These checks help build an offline diagnostic. Keep a separate untouched evaluation set for claims about generalization. Neither eligibility nor a successful model fit establishes a physical grasp or policy improvement.
 
+## Score your current split in the browser
+
+1. Open a labelled UR5 or SO-101 project and select **Prepare split**. Choose trimming, history, action steps and whether to copy camera clips in **Export ZIP**. The camera option changes the export manifest. The forecast itself never uses images.
+2. Open **Forecast**. It uses confirmed proposals by default. If just one partition has usable examples, choose **Find eligible reviews**. To explore pending labels explicitly, enable the draft option. Excluded, flagged, unsupported and held proposals stay out.
+3. Choose **Run forecast**. A worker on this device fits one model for each available offset among 1, 8 and the last step in the window. Compare error against holding the previous command. Expand the recording breakdown to check whether a difference is concentrated in one run. Episode IDs stand in when source recording IDs are missing.
+4. Open **Largest miss**. Inspect the input frame, jump to the target and replay the motion. The highlight is the window with the highest mean normalized error across channels. The displayed channel contributed the largest error in that window. A miss can reflect an abrupt but valid movement. Review the evidence before changing a decision.
+5. Use **Back to forecast** to select another offset. Changes to review decisions, the data or split settings invalidate the fit. The current fit is kept in memory. Save **Report JSON** and its matching **Download split ZIP** or **Download draft ZIP** before leaving.
+
+To check an earlier result, run the same selection and choose **Verify the forecast → Check report**. This compares the manifest hash, metadata, all scores, window counts, groups and highlighted frames. Only measurements admit a tolerance of 0.000001. The incoming report cannot change the selection or any review. The JSON contains recording and model run identifiers, episode IDs and command values. Treat it as project data.
+
+For an independent check, extract the ZIP and place `kinetic-forecast.json` beside `forecast.py`. From that folder, with NumPy available, run the command for the matching review status.
+
+```sh
+# Confirmed split
+python3 forecast.py . --check kinetic-forecast.json
+# Draft split, only after explicitly choosing to inspect pending data
+python3 forecast.py . --allow-draft --check kinetic-forecast.json
+```
+
+The browser reads the same numeric rows and episode boundaries as the export. It rounds state and action channels to the float32 precision of the training arrays, then uses float64 for fitting. The worker uses a Cholesky solve with the same regularization, no lagged observation from a sibling and no access to future observations as input. The Python check reconstructs examples from the downloaded NumPy arrays. The manifest hash links a report to a split configuration and its recorded provenance. This diagnostic does not establish recording authenticity or robot success.
+
 ## Test the export on a held-out command
 
 After extracting the combined drafts, install NumPy and run the following in the extracted folder.

@@ -1,0 +1,74 @@
+.dk .split-dialog .sr-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dk .sr-nav button{padding-inline:4px}
+.dk .sf-open{width:100%;justify-content:space-between;gap:8px;background:#f3f7fd;border-color:#d5e2f1;box-shadow:none;text-align:left;color:#25476d;font-size:12px;margin-bottom:12px}
+.sf-open span{white-space:nowrap}
+.sf-panel{font-size:13px}
+.sf-panel b{font-weight:570}
+.sf-head,.sf-comp,.sf-bar,.sf-actions,.sf-steps{display:flex;align-items:center;gap:9px;justify-content:space-between}
+.sf-head{flex-wrap:wrap}
+.sf-head b{font-size:18px;letter-spacing:-.025em}
+.sf-head>span{padding:4px 8px;border-radius:6px;background:#e5f4ed;color:#1c644c;font-size:12px;font-weight:520}
+.sf-head>span[data-draft=true]{background:#fff0db;color:#854710}
+.sf-meta{font-size:13px;line-height:1.55;color:#455568;margin-top:5px}
+.sf-meta div{font-size:12px}
+.dk .sf-panel p{font-size:13px;line-height:1.48;margin:10px 0}
+.dk .sf-panel .sf-warning,.dk .sf-panel [role=alert]{background:#fff4e7;color:#804709;padding:9px 12px;border-radius:7px;font-size:12px}
+.dk .sf-panel label,.dk .sf-panel label small{font:400 13px/1.42 var(--body)}
+.dk .sf-panel label{padding:13px 0 0;margin-top:14px}
+.dk .sf-panel label small{font-size:12px}
+.dk .sf-panel .sf-primary{width:100%;background:#17202b;color:white;min-height:40px}
+.dk .sf-panel .sf-primary:hover:not(:disabled){background:#2d3b49}
+.sf-steps{gap:7px;margin:14px 0}
+.dk .sf-steps button{display:grid;justify-items:center;flex:1;gap:2px;padding:8px 2px;color:#405064;box-shadow:none}
+.sf-steps span{font-size:11px;font-weight:400}
+.dk .sf-steps button[aria-pressed=true]{color:#154881;background:#ecf4ff;border-color:#7fa6d1}
+.sf-result{border-radius:9px;padding:14px;background:#f4f6f8}
+.sf-comp{margin-bottom:13px;align-items:baseline;flex-wrap:wrap;gap:5px}
+.sf-comp b{font-size:15px;letter-spacing:-.02em}
+.sf-comp span{font-size:11px;color:#516177}
+.sf-bar{display:grid;grid-template-columns:38px 1fr minmax(53px,max-content);justify-content:normal;gap:10px;font-size:12px;color:#253950}
+.sf-bar+.sf-bar{margin-top:9px}
+.sf-bar b{font:500 12px var(--code);text-align:right}
+.sf-bar i{display:block;height:8px;border-radius:2px;background:#dde4ed}
+.sf-bar i i{background:#8498ad}
+.sf-bar:last-child i i{background:#366aa9}
+.sf-panel details{margin:10px 0;font-size:12px}
+.sf-panel summary{font-weight:500;line-height:1.5;cursor:pointer;color:#345373}
+.sf-panel table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse;table-layout:fixed}
+.sf-panel :is(td,th){font-size:12px;text-align:right;padding:6px 3px;overflow-wrap:anywhere;border-top:1px solid #e2e6ea}
+.sf-panel :is(td,th):first-child{text-align:left}
+.sf-panel th{color:#465973;font-weight:520}
+.dk .sf-panel button.sf-inspect{width:100%;justify-content:space-between;gap:8px;border:1px solid #cedae9;border-radius:9px;text-align:left;color:#24466f;padding:11px 14px;margin-top:14px}
+.sf-inspect>span>span{display:block;font:12px/1.5 var(--code);margin-top:4px;overflow-wrap:anywhere}
+.sf-actions{margin-top:14px;flex-wrap:wrap;gap:6px}
+.sf-actions button{min-height:40px}
+.dk .sf-panel .sf-actions button{padding:7px 9px;flex:1 0 auto}
+.dk .sf-panel .sf-actions button.sf-primary{width:auto;flex-grow:2}
+.sf-verify code{display:block;white-space:normal;overflow-wrap:anywhere;color:#174a7d;font:12px/1.6 var(--code);user-select:all}
+.dk .sf-panel .sf-verify{margin-bottom:0}
+@media(max-width:480px){
+ .dk .split-dialog{padding:16px}
+ .dk .sr-nav button{font-size:12px;padding:5px 3px}
+ .dk .sf-panel p{font-size:12px}
+ .dk .sf-panel .sf-primary{padding:8px}
+ .sf-meta{font-size:12px}
+ .sf-result{padding:11px}
+ .sf-comp b{font-size:14px}
+ .dk .sf-steps button{font-size:12px}
+ .sf-head b{font-size:16px}
+ .sf-head>span{font-size:11px}
+ .dk .sf-panel :is(td,th){font-size:11px}
+}
+@media(max-width:360px){
+ .dk .split-dialog .sr-nav{grid-template-columns:1fr 1.2fr 1fr}
+ .sf-panel .sf-actions button{width:100%}
+ .sf-steps{gap:4px}
+}
+
+.dk .sf-panel .sf-verify button{min-height:34px;padding-inline:12px}
+@media(max-width:360px){
+ .dk .split-dialog .sr-nav{grid-template-columns:1fr 1.2fr 1fr;gap:2px}
+ .dk .split-dialog .sr-nav button,.dk .sf-steps button{padding-inline:0;font-size:11px}
+ .dk .sf-steps button{align-self:stretch;gap:4px}
+ .dk .sf-panel .sf-actions button{width:100%}
+}

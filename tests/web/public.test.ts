@@ -594,3 +594,33 @@ test('a guest can inspect a matching train instruction on a phone and keep the s
  assert.deepEqual([m.train,m.validation,m.draft,m.options.semantic],[1,1,false,true])
  assert.deepEqual(m.options.windows,{history:8,horizon:64})
 })
+
+test('a guest scores the actual SO-101 draft offline and the largest miss opens without a reference forecast link',async t=>{
+ const {page,click,download}=await session(t)
+ await page.setViewportSize({width:390,height:852})
+ await page.goto(base+'/?station&set=d1v1&labels')
+ await click('Prepare split')
+ await click('Forecast')
+ await page.getByLabel(/Include unreviewed/).check()
+ await click('Run forecast')
+ const panel=page.locator('.sf-panel')
+ const file=JSON.parse((await download('Report JSON')).toString())
+ const ref=JSON.parse(readFileSync('src/forecast.json','utf8')).datasets.d1v1
+ assert.deepEqual(file.datasets.local,ref)
+ assert.equal(await panel.locator('.sf-steps button').count(),3)
+ await panel.locator('.sf-groups summary').click()
+ await panel.locator('.sf-verify summary').click()
+ assert.equal(await panel.locator('tbody tr').count(),10)
+ for(const width of [320,390,650]){
+  await page.setViewportSize({width,height:850})
+  assert(await page.locator('.split-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth))
+ }
+ const {episode,anchor,target}=ref.scores[2].worst
+ await click('Inspect forecast in episode '+episode)
+ assert.equal(await page.getByLabel('Episode playhead').inputValue(),String(anchor))
+ assert(!page.url().includes('forecast='))
+ await click('Target F'+target)
+ assert.equal(await page.getByLabel('Episode playhead').inputValue(),String(target))
+ await click('Back to forecast')
+ await panel.getByText('Draft · 49 pending').waitFor()
+})

@@ -4,6 +4,7 @@ import type {Dataset} from './desk.ts'
 import type {Key} from './field.ts'
 import {cameraRoles} from './recordingLayout.ts'
 import report from './forecast.json'
+import type {OffsetResult} from './commandForecast.ts'
 import './forecast.css'
 
 const names={ur5:'UR5 · Two objects',so101:'SO-101 · Red cube',d1v1:'SO-101 · Blue cube'}
@@ -39,7 +40,7 @@ export function Forecast(){
  return <section className="section-block" id="forecast">
   <div className="section-id"><span>05</span> Training check</div>
   <h2>Can recent motion predict the next command?</h2>
-  <p className="lead">We fitted a ridge regression to the exported motion data. Does it beat holding the last command on held-out episodes?</p>
+  <p className="lead">Does a ridge model beat repeating the last command? These results use three draft splits. On a labelled dataset, choose <strong>Prepare split → Forecast</strong> to run the same check in your browser.</p>
   <div className="fc-controls">
    <div role="group" aria-label="Forecast horizon">{offsets.map(n=><button key={n} aria-pressed={n===step} onClick={()=>pick(n)}>{n} {n===1?'frame':'frames'}</button>)}</div>
    <span className="micro">{Math.round(step/30*1000)} ms ahead · {count(rows.reduce((s,r)=>s+r.validationWindows,0))} validation windows</span>
@@ -69,22 +70,28 @@ export function forecastFor(data:Dataset,step:number){
  const field=data.field
  if(!field?.key||field.files)return
  const set=report.datasets[field.key],result=set.scores.find(s=>s.step===step)
- const ep=data.report.episodes[data.episode]
  if(!result||field.pack.revision!==set.revision||field.pack.repo!==set.repo||field.annotations?.run!==set.run)return
- const w=result.worst,action=field.pack.actions.indexOf(w.channel),axis=ep.actionByState?.indexOf(action)??-1
+ const sample=forecastCase(data,data.episode,result)
+ if(sample)return {...sample,key:field.key}
+}
+
+export function forecastCase(data:Dataset,n:number,result:Pick<OffsetResult,'step'|'worst'>){
+ const {field}=data,ep=data.report.episodes[n],{step,worst:w}=result
+ if(!field||!ep)return
+ const action=field.pack.actions.indexOf(w.channel),axis=ep.actionByState?.indexOf(action)??-1
  if(ep.episodeIndex!==w.episode||w.target!==w.anchor+step||axis<0||action<0)return
  for(const [index,amount] of [[w.anchor-1,w.held],[w.target,w.recorded]]){
   const v=ep.samples[index]?.action[action]
   if(v==null||Math.abs(Math.fround(v)-amount)>1e-6)return
  }
- return {...w,key:field.key,step,axis,view:cameraRoles(field.pack).external}
+ return {...w,step,axis,view:cameraRoles(field.pack).external}
 }
 
-export type ForecastCase=NonNullable<ReturnType<typeof forecastFor>>
+export type ForecastCase=NonNullable<ReturnType<typeof forecastCase>>&{key?:Key}
 export function ForecastEvidence({item,go,play,active}:{item:ForecastCase,go:(n:number)=>void,play:()=>void,active:boolean}){
  const c=item
  return <section className="fc-case" aria-label="Held-out motion forecast">
-  <div><strong>Largest miss · {c.channel}</strong><a href={'/?ahead='+c.step+'#forecast'} target="_blank" rel="noopener" title="Open forecasts in another tab"><ArrowLeft/>All forecasts</a></div>
+  <div><strong>Largest miss · {c.channel}</strong>{c.key?<a href={'/?ahead='+c.step+'#forecast'} target="_blank" rel="noopener" title="Open forecasts in another tab"><ArrowLeft/>All forecasts</a>:<span>Your split</span>}</div>
   <p>Hold {c.held.toFixed(4)} · Ridge {c.forecast.toFixed(4)} · Recorded {c.recorded.toFixed(4)}</p>
   <div><button onClick={()=>go(c.anchor)}>Input F{c.anchor}</button><button onClick={()=>go(c.target)}>Target F{c.target}</button>
    <button onClick={play}>{active?<Pause/>:<Play/>}{active?'Pause':'Replay'}</button></div>

@@ -295,6 +295,22 @@ class TrainingInterop(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'at least two train recordings'):
             study_step(train, test, 15, episodes)
 
+    def test_browser_forecasts_verify_against_the_independent_numpy_reader(self):
+        for key in ('ur5', 'so101'):
+            with self.subTest(key=key):
+                path = self.folder / (key + '-scored')
+                with ZipFile(path.with_suffix('.zip')) as archive:
+                    archive.extractall(path)
+                browser = json.loads(path.with_suffix('.json').read_text())
+                actual = report(path)
+                self.assertTrue(matches(actual, browser))
+                local = browser['datasets']['local']
+                self.assertFalse(local['draft'])
+                self.assertEqual(local['history'], 1 if key == 'ur5' else 8)
+                self.assertEqual([r['step'] for r in local['scores']], [1, 7] if key == 'ur5' else [1, 8, 63])
+                local['scores'][-1]['worst']['target'] += 1
+                self.assertFalse(matches(actual, browser))
+
     def test_forecasts_reproduce_every_group_and_highlight(self):
         reference = json.loads((self.folder / 'forecast.json').read_text())
         self.assertEqual(reference, json.loads((ROOT / 'src/forecast.json').read_text()))

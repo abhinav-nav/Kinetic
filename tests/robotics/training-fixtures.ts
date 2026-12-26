@@ -6,6 +6,8 @@ import {attach} from '../../src/mining.ts'
 import {fromField,decide} from '../../src/desk.ts'
 import {makeFlag} from '../../src/labelFlags.ts'
 import {exportSplit} from '../../src/training.ts'
+import {forecastJSON,forecastReport,prepareForecast} from '../../src/forecastReport.ts'
+import {evaluate} from '../../src/commandForecast.ts'
 
 // Temporary test cases only. No decisions in the product or distributed archives.
 for(const [key,episode] of [['so101',27],['ur5',16]] as const){
@@ -15,6 +17,15 @@ for(const [key,episode] of [['so101',27],['ur5',16]] as const){
  const data=decide(fromField(d,episode),'keep',true)
  const bytes=exportSplit(data,{pending:false,trim:true,semantic:true,windows:{history:8,horizon:64}})
  writeFileSync(join(process.argv[2],key+'-fixture.zip'),bytes)
+ // Independently refit these cases in Python, including off-default
+ // history, trimming and a fully reviewed one-group holdout.
+ let tested=data
+ for(const episode of key==='ur5'?[14,18]:[4])tested=decide({...tested,episode},'keep',true)
+ const options={semantic:true,trim:true,pending:false,windows:{history:key==='ur5'?1:8,horizon:key==='ur5'?8:64}}
+ const prepared=await prepareForecast(tested,options,false)
+ const report=forecastReport(prepared,evaluate(prepared.input))
+ writeFileSync(join(process.argv[2],key+'-scored.zip'),exportSplit(tested,options))
+ writeFileSync(join(process.argv[2],key+'-scored.json'),forecastJSON(report))
  if(key==='ur5'){
   const pin=makeFlag(d.field,15,{reason:'wording',frame:337,camera:1,comment:'Offline reader test',suggestion:''})
   const changed=decide({...data,episode:15},'flag',false,'all',true,pin)

@@ -6,6 +6,9 @@ import {plan,exportSplit,exportWithCameras,cameraLimitMiB,taskCoverage} from './
 import {gripCounts,gripTargets} from './grips.ts'
 import {bytesPerAnchor,countWindows,defaultWindows,maxArrayBytes} from './actionWindows.ts'
 import {forecastCoverage,type Goal} from './splitPlanner.ts'
+import {SplitForecast} from './SplitForecast.tsx'
+import {forecastCase} from './Forecast.tsx'
+import type {LocalReport} from './forecastReport.ts'
 import {SplitReviews,WindowSettings,type Visit} from './SplitReviews.tsx'
 import forecast from '../scripts/semantic/forecast.py?raw'
 import reader from '../scripts/semantic/read_training.py?raw'
@@ -41,10 +44,12 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
 }){
  const field=data.field!,p=field.pack
  const dialog=useRef<HTMLDialogElement>(null)
- const [shown,show]=useState(false),[planning,screen]=useState(false)
+ const [shown,show]=useState(false)
+ const [tab,screen]=useState<'export'|'plan'|'forecast'>('export')
+ const planning=tab==='plan'
  const [goal,select]=useState<Goal>(p.robot==='ur5'&&field.annotations?.labels.some(l=>l.proposed.kind==='recovery')?'study':'forecast')
- function display(asPlan:boolean){
-  fail('');screen(asPlan);show(true);visible(true)
+ function display(next:typeof tab){
+  fail('');screen(next);show(true);visible(true)
   dialog.current?.showModal()
  }
  useLayoutEffect(()=>{
@@ -52,7 +57,7 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
    dialog.current.scrollTop=0
    dialog.current.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({preventScroll:true})
   }
- },[shown,planning])
+ },[shown,tab])
  const [trim,setTrim]=useState(false),[pending,setPending]=useState(false),[error,fail]=useState('')
  const stats=useMemo(()=>fieldStats({field,report:data.report}),[field,data.report])
  const [semantic,setSemantic]=useState(labels)
@@ -77,6 +82,11 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
  const omitted=p.episodes.length-result.train-result.validation
  const withMedia=!!options.windows&&cameras
  const clipCount=(result.train+result.validation)*p.cameras.length
+ // The clip being inspected may change without changing the split.
+ // Invalidate results on any review edit, dataset or export option change.
+ const identity=useMemo(()=>({}),[data.checks,data.report,field,trim,pending,semantic,arrays,cameras,history,horizon])
+ const [scored,store]=useState<{identity:object,report:LocalReport,step:number}>()
+ const current=scored?.identity===identity?scored:undefined
  async function save(){
   if(controller.current)return
   const job=new AbortController()
@@ -94,18 +104,31 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
   finally{if(controller.current===job){controller.current=null;update('')}}
  }
  return <>
-  <button onClick={()=>{review(undefined);setPending(false);includeCameras(false);setSemantic(labels);display(false)}}><Split/>Prepare split</button>
+  <button onClick={()=>{review(undefined);setPending(false);includeCameras(false);setSemantic(labels);display('export')}}><Split/>Prepare split</button>
   <dialog className="split-dialog" data-plan={planning} onClose={()=>{if(dialog.current?.open)return;controller.current?.abort();controller.current=null;update('');show(false);visible(false)}} onChange={()=>fail('')} ref={dialog} aria-label="Prepare split">
    <div className="dk-line"><h2>Prepare split</h2><button onClick={()=>dialog.current?.close()} aria-label="Close split"><X/></button></div>
    <p>{p.name} · {p.frames.toLocaleString('en-US')} rows · {p.episodes.length} episodes</p>
    {field.annotations&&<div className="sr-nav" role="group" aria-label="Split tools">
-    <button disabled={!!progress} aria-pressed={!planning} onClick={()=>screen(false)}>Export ZIP</button>
-    <button disabled={!!progress} aria-pressed={planning} onClick={()=>screen(true)}>Plan reviews</button>
+    <button disabled={!!progress} aria-pressed={tab==='export'} onClick={()=>screen('export')}>Export ZIP</button>
+    <button disabled={!!progress} aria-pressed={planning} onClick={()=>screen('plan')}>Plan reviews</button>
+    <button disabled={!!progress} aria-pressed={tab==='forecast'} onClick={()=>screen('forecast')}>Forecast</button>
    </div>}
-   {shown&&(planning?<SplitReviews {...{data,goal,select,shape,change,trim}} open={target=>{
+   {shown&&(tab==='forecast'?<SplitForecast key={[semantic,arrays,pending,trim,history,horizon,cameras].join('-')}
+    {...{data,options,withMedia,result,oversize,save,progress,error}} view={current} show={value=>store({...value,identity})}
+    usable={!!usable?.forecast} setDraft={setPending} enable={()=>{setSemantic(true);setPending(false);setArrays(true)}}
+    planView={()=>screen('plan')} exportView={()=>screen('export')}
+    inspect={row=>{
+     const n=p.episodes.findIndex(c=>c.id===row.worst.episode)
+     const sample=n<0?undefined:forecastCase(data,n,row)
+     if(!sample){fail('The forecast no longer matches this recording. Reopen the split.');return}
+     dialog.current?.close()
+     review({target:{n,episode:sample.episode,frame:sample.anchor,camera:sample.view,split:'validation'},
+      forecast:sample,checks:data.checks,back:()=>display('forecast')})
+    }}/>:
+    planning?<SplitReviews {...{data,goal,select,shape,change,trim}} open={target=>{
     dialog.current?.close()
-    review({target,back:()=>display(true)})
-   }} exportView={()=>{setSemantic(true);setPending(false);setArrays(true);screen(false)}}/>:<>
+    review({target,back:()=>display('plan')})
+   }} exportView={()=>{setSemantic(true);setPending(false);setArrays(true);screen('export')}}/>:<>
    {p.local&&<p><strong>Local source · {p.revision.slice(0,12)}</strong><br/>Check exported rows and clips against the prepared folder after extraction.<code className="ko-command">python3 read_training.py . --verify-source ../prepared</code></p>}
    {filtered&&<p><strong>Entire dataset</strong> · The episode filter only affects the review queue. This split includes eligible decisions from all episodes.</p>}
    {stats.groups?<><h3>{stats.groups} original recordings</h3>
@@ -118,6 +141,7 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
    {field.annotations&&<label><input type="checkbox" checked={semantic} onChange={e=>setSemantic(e.target.checked)}/><span>Use semantic training labels<small>Includes confirmed labels and their frame evidence. Drafts can include supported pending proposals. Flagged labels always stay out.</small></span></label>}
    <label><input type="checkbox" checked={pending} onChange={e=>setPending(e.target.checked)}/><span>Include unreviewed episodes as a draft <small>Held and excluded episodes always stay out.</small></span></label>
    <div className="split-counts">{[[result.train,'Train'],[result.validation,'Validation'],[omitted,'Omitted'],[result.rows.toLocaleString('en-US'),'Rows']].map(([n,s])=><div key={s}><b>{n}</b>{s}</div>)}</div>
+   {usable?.forecast&&!oversize&&<button className="sf-open" onClick={()=>screen('forecast')}>Test this split in the browser <span>Forecast →</span></button>}
    {flagged>0&&<p><strong>{flagged} flagged · omitted</strong> from both partitions. The review file in this ZIP retains flags and comments.</p>}
    {!!holds.length&&<details className="split-windows ml-held-list">
     <summary>{holds.length} linked {holds.length===1?'recovery':'recoveries'} on hold · omitted</summary>

@@ -136,7 +136,9 @@ export async function exportWithCameras(data:Dataset,options:Options,reader:stri
 export function exportSplit(data:Dataset,options:Options,reader?:string,forecast?:string){
  return packageSplit(data,options,reader,forecast)
 }
-function packageSplit(data:Dataset,options:Options,reader?:string,forecast?:string,media?:Zippable){
+// Both export and browser scoring must use the same trimmed, grouped rows
+// and exactly the same UTF-8 manifest. Camera bundling affects its hash.
+function partition(data:Dataset,options:Options){
  if(options.windows&&!options.semantic)throw Error('Action windows require a semantic export.')
  if(!data.field||data.report.synthetic)throw Error('A recorded field dataset is required.')
  const p=data.field.pack,report=plan(data,options)
@@ -152,10 +154,39 @@ function packageSplit(data:Dataset,options:Options,reader?:string,forecast?:stri
   offset+=c.frames
  }
  if(offset!==lines.length||train.length+validation.length-2!==report.rows)throw Error('Unexpected row count.')
- const semanticFiles:Record<string,Uint8Array>={}
  if(p.local&&!data.field.manifestHash)throw Error('Reopen the verified local folder before exporting.')
+ return {p,report,header,lines,train,validation}
+}
+
+function splitManifest(data:Dataset,options:Options,report:ReturnType<typeof plan>,media:number){
+ const {pack:p,annotations:batch}=data.field!
+ return {
+  version:'kinetic.split.v1',semantics:options.semantic&&batch?{run:batch.run,models:batch.models,returnRule:'kinetic.return.v1',
+   mapping:'training/*.csv uses task_index from training/tasks.jsonl. Root CSVs retain the source task indices. No validation of physical success.'}:undefined,source:sourceURL(p),repo:p.repo,revision:p.revision,license:p.license,
+  local:p.local,fieldSha256:p.local?data.field!.manifestHash:undefined,
+  licenseURL:p.license==='CC-BY-4.0'?'https://creativecommons.org/licenses/by/4.0/':undefined,
+  transformations:'Flattened Parquet action/state arrays. Original episode, frame, task and timestamps retained. '+(media?'Complete viewing clips included for selected episodes.':'Video references only.')+' Camera SHA-256 values identify the Kinetic viewing proxies.',
+  media:media?{directory:'cameras',files:media,trimmed:false}:undefined,
+  format:p.format,robot:p.robot,fps:p.fps,cameras:p.cameras,actions:p.actions,states:p.states,
+  options,draft:!!report.pending,partition:'Every fifth distinct source in index order for validation (last if 2–4 groups). Episode ID where source is unknown. Assigned before exclusions. Overlap is the hypothetical count from splitting every fifth episode instead.',
+  intervals:'Zero-based [first,endExclusive) per episode. Add camera.first for source file frame. Trim preserves six unchanged samples before/after movement plus the boundary. Omitted episodes have zero rows.',
+  ...report}
+}
+
+export function forecastTables(data:Dataset,options:Options,includeCameras:boolean){
+ if(!options.semantic||!options.windows||!data.field?.annotations)throw Error('Enable training labels and arrays first.')
+ const {report,train,validation}=partition(data,options)
+ if(!report.train||!report.validation)throw Error('Include both train and validation episodes.')
+ const clips=includeCameras?report.items.reduce((n,r)=>n+(r.rows?r.cameras.length:0),0):0
+ const manifest=splitManifest(data,options,report,clips)
+ return {manifest,train:train.slice(1),validation:validation.slice(1)}
+}
+
+function packageSplit(data:Dataset,options:Options,reader?:string,forecast?:string,media?:Zippable){
+ const {p,report,header,lines,train,validation}=partition(data,options)
+ const batch=data.field!.annotations
+ const semanticFiles:Record<string,Uint8Array>={}
  if(p.local&&reader)semanticFiles['read_training.py']=strToU8(reader)
- const batch=data.field.annotations
  if(options.semantic){
   if(!batch)throw Error('Missing semantic inference results.')
   const priorById=new Map(batch.labels.map(l=>[l.episode,l.events]))
@@ -193,17 +224,7 @@ function packageSplit(data:Dataset,options:Options,reader?:string,forecast?:stri
   semanticFiles['training/annotations.jsonl']=jsonLines(evidence)
   for(const key of ['train','validation'] as const)semanticFiles['training/'+key+'.csv']=strToU8(splits[key].join('\n')+'\n')
  }
- const manifest={
-  version:'kinetic.split.v1',semantics:options.semantic&&batch?{run:batch.run,models:batch.models,returnRule:'kinetic.return.v1',
-   mapping:'training/*.csv uses task_index from training/tasks.jsonl. Root CSVs retain the source task indices. No validation of physical success.'}:undefined,source:sourceURL(p),repo:p.repo,revision:p.revision,license:p.license,
-  local:p.local,fieldSha256:p.local?data.field.manifestHash:undefined,
-  licenseURL:p.license==='CC-BY-4.0'?'https://creativecommons.org/licenses/by/4.0/':undefined,
-  transformations:'Flattened Parquet action/state arrays. Original episode, frame, task and timestamps retained. '+(media?'Complete viewing clips included for selected episodes.':'Video references only.')+' Camera SHA-256 values identify the Kinetic viewing proxies.',
-  media:media?{directory:'cameras',files:Object.keys(media).length,trimmed:false}:undefined,
-  format:p.format,robot:p.robot,fps:p.fps,cameras:p.cameras,actions:p.actions,states:p.states,
-  options,draft:!!report.pending,partition:'Every fifth distinct source in index order for validation (last if 2–4 groups). Episode ID where source is unknown. Assigned before exclusions. Overlap is the hypothetical count from splitting every fifth episode instead.',
-  intervals:'Zero-based [first,endExclusive) per episode. Add camera.first for source file frame. Trim preserves six unchanged samples before/after movement plus the boundary. Omitted episodes have zero rows.',
-  ...report}
+ const manifest=splitManifest(data,options,report,media?Object.keys(media).length:0)
  return zipSync({
   ...media,...semanticFiles,
   'manifest.json':strToU8(JSON.stringify(manifest,null,2)),
