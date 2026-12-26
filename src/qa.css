@@ -9,4 +9,21 @@
 .qa-result .source,.qa-changes{margin:13px 0 0}
 .qa-panel .secondary{min-height:38px;padding:9px 12px;font-size:13px}
 .qa-changes{padding:10px 12px;font-size:13px;background:#e8f1e8;border-radius:8px;overflow-wrap:anywhere}
+.qa-delivery{margin-top:15px;border-top:1px solid #dbe2dc;padding:14px 0 0;font-size:13px}
+.qa-delivery summary{cursor:pointer;display:flex;align-items:center;gap:8px;font-weight:650;color:#09584d}
+.qa-delivery summary:after{content:'+';margin-left:auto;font-size:17px}
+.qa-delivery[open] summary:after{content:'−'}
+.qa-delivery .row{margin:13px 0;color:#435f58}
+.qa-delivery select{font-weight:550;padding:9px;min-width:0}
+.qa-delivery .check{font-size:13px}
+.qa-delivery a.primary{min-height:38px;padding:9px 12px;white-space:normal}
+.qa-delivery summary:focus-visible{outline:2px solid #619ed7;outline-offset:4px}
+.qa-verify{border-top:0;border-bottom:1px solid var(--line);padding:0 1px 13px;margin:15px 0 19px}
+.bench .qa-verify p{font-size:13px;margin:8px 0;color:#4a625b}
+.qa-verify .qa-warn{padding:10px 14px;margin-top:12px;border-radius:8px;background:#fff0da;color:#85411a;overflow-wrap:anywhere}
+.bench .qa-verify .qa-warn p{color:#85411a}
+.qa-verify .secondary{font-size:13px;padding:8px 12px;min-height:38px}
+.batch-scope{margin:14px 0 18px;font-size:13px;flex-wrap:wrap;gap:8px}
+.batch-scope select{padding:8px 10px}
+.batch-scope strong{overflow-wrap:anywhere}
 @media(max-width:640px){.qa-panel{padding:12px}.qa-panel .source>*{width:100%}}

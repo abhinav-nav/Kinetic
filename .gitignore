@@ -11,6 +11,8 @@ captures/
 *.interrupted.json
 *.qa.json
 *.qa.html
+*.kinetic.zip
+*.qa-check.json
 .runtime/
 
 __pycache__/

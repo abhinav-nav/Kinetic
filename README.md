@@ -45,7 +45,7 @@ Download the triage report before leaving, then open **Review this batch**. The 
 
 ## Hand off a reviewed collection
 
-Choose **Review → Check & prepare** for the whole station or one batch. Download a printable report and a QA JSON snapshot. The station validates the saved evidence, separates simulations and highlights missing batch positions. Load an earlier report to compare later decisions. A recipient can verify a directory of exported takes against the snapshot with `npm run verify:qa -- report.qa.json evidence-folder`. See [review reports](docs/qa.md) for the accepted-only check and privacy limits.
+Choose **Review → Check & prepare** for the whole station or one batch. Download a printable report and a QA JSON snapshot. The station validates the saved evidence, separates simulations and highlights missing batch positions. Load an earlier report to compare later decisions. Expand **Package evidence files** to download an unencrypted ZIP of accepted recordings or the complete review set. The archive contains the matching receipt and sensitive evidence. After extracting it, a recipient can choose **Review → Verify a received delivery** without importing anything. The equivalent local command is `npm run verify:qa -- report.qa.json evidence-folder`. See [review reports](docs/qa.md) for the accepted-only check and privacy limits.
 
 ## Engineering
 

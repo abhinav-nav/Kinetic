@@ -3,6 +3,7 @@ import {ClipboardCheck,Download,FileCheck2,Printer,RefreshCw} from 'lucide-react
 import {compareReports,createQAReport,readQAReport,maxReportSize,type QAReport} from './qa.ts'
 import {qaHtml} from './qaHtml.ts'
 import {download} from './archive.ts'
+import {DeliveryPanel} from './DeliveryPanel.tsx'
 import type {QueueEntry} from './storage.ts'
 import './qa.css'
 
@@ -73,6 +74,7 @@ export function QAPanel({scope,takes}:{scope:string,takes:QueueEntry[]}){
     {(['added','changed','missing'] as const).map(key=>comparison[key].length>0&&<p key={key}>{key.toUpperCase()} &nbsp; {comparison[key].map(id=>id.slice(0,8)).join(' · ')}</p>)}
    </div>}
    <p>Reports omit images, audio, instruction text and notes. They retain identifiers and checksums. To print, open the downloaded HTML.</p>
+   <DeliveryPanel key={report.sha256} report={report} byId={byId} stale={!!stale}/>
   </div>}
  </section>
 }

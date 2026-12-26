@@ -69,9 +69,11 @@ export function digest(data:string){
 export function evidenceDigest(take:Take){
  return digest(JSON.stringify({version:policy.version,take}))
 }
-export async function pack(t:Take){
+export async function pack(t:Take,expected?:string){
  const payload={version:policy.version,take:validate(t)}
- return JSON.stringify({...payload,sha256:await evidenceDigest(payload.take)})
+ const sha256=await evidenceDigest(payload.take)
+ if(expected!==undefined&&expected!==sha256)throw Error('Evidence changed. Rebuild the report before exporting.')
+ return JSON.stringify({...payload,sha256})
 }
 export async function unpack(s:string):Promise<Take>{
  if(s.length>32*1024*1024)throw Error('File exceeds 32 MiB')

@@ -26,8 +26,8 @@ function table(rows:QAEntry[],group:QAReport['recorded'],title:string){
   '<div class="scroll"><table><thead><tr><th>Take</th><th>Task</th><th>Motion</th><th>Visual audit</th><th>Review</th><th>SHA-256</th></tr></thead>'+
   '<tbody>'+rows.map(item).join('')+'</tbody></table></div></section>'
 }
-export function qaHtml(r:QAReport){
- const scope=r.batchId?'Batch '+r.batchId:'All local takes'
+export function qaHtml(r:QAReport,delivery:'accepted'|'all'='all'){
+ const scope=(delivery==='accepted'?'Accepted recordings only · ':'')+(r.batchId?'Batch '+r.batchId:delivery==='accepted'?'Station':'All local takes')
  const absent=r.batches.filter(b=>b.absent.length)
  const warning=[
   ...absent.map(b=>'Batch '+b.id.slice(0,7)+' has '+b.saved+' of '+b.total+' positions. Absent items '+b.absent.join(', ')+'.'),
@@ -43,6 +43,7 @@ export function qaHtml(r:QAReport){
   '</style></head><body><main><header><strong>Kinetic</strong> &nbsp; / &nbsp; QA &nbsp; · &nbsp; Policy '+escape(r.policy)+
   '<h1>Review report</h1><p>'+escape(scope)+' · '+escape(r.created)+'</p></header>'+
   '<p><strong>'+r.eligibleIds.length+' accepted camera or upload takes</strong> · '+r.rows.length+' total records · '+r.simulations.total+' simulations excluded from eligibility</p>'+
+  (delivery==='accepted'?'<p>Only eligible records are included. Other batch positions and retry parents may be deliberately omitted.</p>':'')+
   (warning.length?'<aside>'+warning.map(w=>'<p>'+escape(w)+'</p>').join('')+'</aside>':'')+
   table(r.rows.filter(row=>!simulated(row)),r.recorded,'Camera and uploads')+
   table(r.rows.filter(simulated),r.simulations,'Simulations · excluded from release')+

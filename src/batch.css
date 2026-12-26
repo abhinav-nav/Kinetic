@@ -20,7 +20,4 @@
 .batch-report p:last-child{margin-bottom:0}
 .batch-run progress{width:100%;accent-color:#136951;margin:10px 0}
 .batch-run{font-size:14px}
-.batch-scope{margin:14px 0 18px;font-size:13px;flex-wrap:wrap;gap:8px}
-.batch-scope select{padding:8px 10px}
-.batch-scope strong{overflow-wrap:anywhere}
 @media(max-width:620px){.batch{padding:15px}.batch .primary,.batch .secondary{white-space:normal}}

@@ -2,9 +2,9 @@ import {LanguageReport} from './Language.tsx'
 import {ReviewInsights} from './ReviewInsights.tsx'
 import {RecoveryPanel} from './RecoveryPanel.tsx'
 import {QAPanel} from './QAPanel.tsx'
+import {VerifyPanel} from './VerifyPanel.tsx'
 import {triage,nextBatchTake} from './batch.ts'
-import {Recorder} from './Recorder.tsx'
-import React,{useEffect,useState,useMemo,useRef} from 'react'
+import React,{lazy,Suspense,useEffect,useState,useMemo,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Activity,ArrowLeft,ArrowRight,Camera,CheckCircle2,ChevronRight,Download,FlaskConical,Inbox,Plus,Upload,Trash2} from 'lucide-react'
 import {Player,shortId,StatusPill,TaskLine} from './view.tsx'
@@ -13,9 +13,14 @@ import {type Take,unpack,download} from './archive.ts'
 import {type Command,cap,titles} from './domain.ts'
 import {simulate,offscreen,scenarios,type Scene} from './scene.ts'
 import {evaluate} from './engine.ts'
-import Live from './Capture.tsx'
 import fixture from './fixture.json'
 import './style.css'
+function missingSection(){
+ return {default:()=> <div className="notice" role="alert">Could not load this section. Check the station and reload.
+  <button className="sub" onClick={()=>window.location.reload()}>Reload station</button></div>}
+}
+const Live=lazy(()=>import('./Capture.tsx').catch(missingSection))
+const Recorder=lazy(()=>import('./Recorder.tsx').then(m=>({default:m.Recorder})).catch(missingSection))
 const nav=['Replay','Capture','Review','Recorder','Validation'] as const
 type Route=typeof nav[number]
 const command={...fixture,task:{object:'red',bin:'blue'},source:'Fixture'} as const
@@ -160,7 +165,7 @@ function App(){
  </div>
  {message&&<p className="notice" role="alert">{message}</p>}
  {route==='Replay'&&<Demo {...{scene,change,enabled,save,select}} live={()=>pick('Capture')}/>}
- {route==='Capture'&&<Live enabled={enabled} parent={parent} save={t=>update(()=>saveTake(t,!t.batch))} open={select} reviewBatch={reviewBatch}/>}
+ {route==='Capture'&&<Suspense fallback={<p role="status">Opening capture…</p>}><Live enabled={enabled} parent={parent} save={t=>update(()=>saveTake(t,!t.batch))} open={select} reviewBatch={reviewBatch}/></Suspense>}
  {route==='Review'&&(loading?<p className="notice" role="status">Loading and validating evidence…</p>:stored?<>
   {stored.batch&&<div className="row batch-scope">
    <button className="sub" onClick={()=>reviewBatch(stored.batch!.id)}>Batch {stored.batch.id.slice(0,7)} · Clip {stored.batch.item} of {stored.batch.total}</button>
@@ -183,6 +188,7 @@ function App(){
  </div>}
  <ReviewInsights key={scope} takes={scoped} select={select}/>
  <QAPanel key={'qa-'+scope} scope={scope} takes={scoped}/>
+ <VerifyPanel/>
  <div className="row"><div className="switch">{['all','pending','accepted','excluded'].map(x=><button key={x} className={filter===x?'selected':''} onClick={()=>filterBy(x)}>{cap(x)}</button>)}</div>
  <div className="source"><label className="secondary"><Upload/> Import evidence<input type="file" accept=".json" onChange={e=>{const f=e.target.files?.[0];if(f)void load(f);e.target.value=''}}/></label>
  <button className="secondary" disabled={!accepted.length||exporting} onClick={index}><Download/> {scope?'All accepted':'Accepted index'} ({accepted.length})</button></div></div>
@@ -190,7 +196,7 @@ function App(){
  {subset.map(t=><button key={t.id} className="take" onClick={()=>select(t)}><div><small>{t.batch?'#'+t.batch.item+' · ':''}{shortId(t)} · {t.origin==='fixture'||t.origin==='test'?'SIMULATION':t.origin.toUpperCase()}</small><p>{new Date(t.created).toLocaleString()}</p></div><TaskLine task={t.command.task}/>{t.audit?.level==='discrepancy'?<span className="chip block">Audit hold</span>:t.review==='pending'&&t.audit?.level==='inspect'&&t.result.status==='ready'?<span className="chip review">Inspect</span>:<StatusPill status={t.result.status}/>}<span>{cap(t.review)}</span><ChevronRight/></button>)}
  <p className="footnote">Stored on this device only. Accepted index excludes simulations. Import verifies the checksum and replays the decision. Imported files require fresh review.</p>
  </section>)}
- {route==='Recorder'&&<Recorder takes={takes}/>}
+ {route==='Recorder'&&<Suspense fallback={<p role="status">Opening recorder…</p>}><Recorder takes={takes}/></Suspense>}
  {route==='Validation'&&<Bench go={s=>{change(s);pick('Replay')}}/>}
  <footer><span> Kinetic · Station 01</span><span><Activity size={14}/> Local motion analysis &nbsp; / &nbsp; v0.1</span></footer>
  </main></>

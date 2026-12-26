@@ -116,6 +116,13 @@ export async function readQAReport(raw:string):Promise<QAReport>{
   return rebuilt
  }catch{throw Error('Invalid QA report. Check its version, checksum and totals.')}
 }
+export async function deliveryReport(snapshot:QAReport,scope:'accepted'|'all'){
+ const checked=await readQAReport(JSON.stringify(snapshot))
+ if(scope==='all')return checked
+ const permitted=new Set(checked.eligibleIds)
+ if(!permitted.size)throw Error('No accepted camera or upload evidence in this selection.')
+ return report(checked.rows.filter(row=>permitted.has(row.id)),checked.batchId,checked.created)
+}
 export function compareReports(prior:QAReport,current:QAReport){
  if(prior.batchId!==current.batchId)throw Error('Select the same batch or station scope as the saved report.')
  const before=new Map(prior.rows.map(r=>[r.id,r.evidenceSha256])),after=new Map(current.rows.map(r=>[r.id,r.evidenceSha256]))
