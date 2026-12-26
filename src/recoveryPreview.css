@@ -1,0 +1,65 @@
+.kh .hero:has(.recovery-preview){padding-top:clamp(23px,4svh,72px);padding-bottom:clamp(62px,8vw,122px);justify-content:flex-start}
+.kh .hero .sv-badge{margin:0}
+.kh .hero:has(.recovery-preview) h1{margin:clamp(15px,2.3vh,36px) 0 13px}
+.kh .hero-links{display:flex;align-items:center;justify-content:center;gap:26px;margin:clamp(18px,2.8svh,40px) 0 clamp(28px,4.2svh,75px)}
+.kh .hero .hero-links .launch.try,.kh .hero .hero-links .web-import-cta{margin:0}
+.kh .home-end .orbit{margin:0 auto 28px;max-width:470px}
+.kh .home-end .orbit canvas{width:100%;height:clamp(165px,39vw,230px);min-height:0}
+.kh .recovery-preview{width:min(100%,1040px);text-align:left;font:400 15px/1.45 var(--body);letter-spacing:-.018em}
+.rp-monitor{border-radius:13px;overflow:hidden;background:#101216;color:white;box-shadow:0 18px 40px -24px #0d10173b,0 2px 3px #0d10171a}
+.rp-head,.rp-head a,.rp-controls,.rp-foot{display:flex;align-items:center}
+.rp-head{gap:14px;padding:14px 22px}
+.rp-head>span:nth-child(2),.rp-head i,.rp-time span,.rp-grip span{color:#b3bac4}
+.rp-head i{margin:0 5px;font-style:normal}
+.rp-head>span:nth-child(2){font:12px var(--code);letter-spacing:0}
+.kh .rp-head a{display:flex;gap:6px;margin-left:auto;font-size:14px}
+.rp-head a svg{width:16px;height:16px}
+.kh .rp-head a:hover,.kh .rp-controls button:hover{color:#9bc7ff}
+.rp-views{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.rp-views>div{position:relative;min-width:0;background:#181a1e}
+.rp-views video{display:block;aspect-ratio:16/9;object-fit:contain;width:100%;height:auto}
+.rp-views span{position:absolute;bottom:12px;left:14px;padding:5px 8px;color:#fff;background:#121418db;border-radius:4px;font:11px var(--code);letter-spacing:.02em}
+.rp-controls{padding:13px 22px;gap:20px}
+.rp-controls>button:first-child{flex:none;display:grid;place-items:center;width:35px;height:35px;border-radius:50%;border:1px solid #5c6067}
+.rp-controls svg{width:14px;height:14px}
+.rp-controls button:disabled{opacity:.45}
+.rp-track{position:relative;flex:1;isolation:isolate;height:44px}
+.rp-track svg{width:100%;height:100%}
+.rp-track path{fill:none;vector-effect:non-scaling-stroke;stroke-width:1.65}
+.rp-track input{cursor:ew-resize;position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0}
+.rp-track:focus-within{outline:2px solid #c6e4ff;outline-offset:4px}
+.rp-time,.kh .rp-grip{font:13px/1.45 var(--code);letter-spacing:0;white-space:nowrap}
+.rp-time{min-width:58px}
+.rp-time span,.rp-grip span{display:block;font-size:12px}
+.kh .rp-grip{text-align:left;font-size:14px}
+.rp-grip span{font:13px/1.4 var(--body)}
+.rp-grip[data-active=true] span{color:#8ab9ff}
+.rp-issue{padding:18px 22px}
+.rp-issue a,.rp-foot a{text-decoration:underline;text-underline-offset:2px}
+.recovery-preview figcaption{display:grid;grid-template-columns:1fr 1fr;font-size:clamp(17px,1.4vw,21px);gap:6%;margin:26px 0 22px;line-height:1.35}
+.recovery-preview figcaption span{display:block;font:12px var(--code);letter-spacing:.04em;text-transform:uppercase;margin-bottom:8px}
+.recovery-preview figcaption div:first-child{color:#636770}
+.recovery-preview figcaption div:last-child span{color:#1652a9}
+.rp-foot{border-top:1px solid #dedede;color:#60636b;font-size:13px;justify-content:space-between;padding-top:13px;gap:8px;flex-wrap:wrap}
+@media(max-width:740px){
+ .kh .hero:has(.recovery-preview){padding-top:23px}
+ .kh .hero:has(.recovery-preview) h1{margin-top:17px}
+ .kh .hero-links{flex-direction:column;gap:11px;margin:21px auto 25px}
+ .rp-head{padding:11px 13px;font-size:13px}
+ .rp-head>span:nth-child(2){display:none}
+ .kh .rp-head a{font-size:13px}
+ .rp-controls{gap:11px;padding:10px 12px}
+ .rp-controls>button:first-child{width:30px;height:30px}
+ .rp-track{height:38px}
+ .rp-time{min-width:0}
+ .rp-time span{display:none}
+ .rp-views span{left:5px;bottom:5px;padding:3px 5px;font-size:10px}
+ .kh .rp-grip,.rp-grip span{font-size:11px}
+ .recovery-preview figcaption{grid-template-columns:1fr;gap:16px;margin:20px 0}
+ .recovery-preview figcaption span{font-size:11px;margin-bottom:5px}
+ .rp-foot{font-size:12px}
+}
+@media(max-width:370px){
+ .rp-controls{gap:8px}
+ .rp-head{padding:10px;gap:8px}
+}

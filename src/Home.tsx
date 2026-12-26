@@ -4,6 +4,7 @@ import {GripStudy} from './GripStudy.tsx'
 import {GripPlayer} from './GripPlayer.tsx'
 import {Forecast} from './Forecast.tsx'
 import {Brand} from './Brand.tsx'
+import {RecoveryPreview} from './RecoveryPreview.tsx'
 import {Orbit} from './Orbit.tsx'
 import {loadField,boundaries,type FieldResult} from './field.ts'
 import './home.css'
@@ -227,12 +228,14 @@ export default function Home(){
   <Top/>
   <main>
    <section className="hero">
-    <Orbit/>
-    <h1>Quality control for robot data</h1>
-    <p>Find recoveries, correct task labels and export robot data for training.</p>
-    <a className="launch try" href={example}>Try product <ArrowUpRight/></a>
-    {hosted&&<a className="web-import-cta" href={intake}>Analyze my own data <ArrowUpRight/></a>}
     <a href="#sarvam" className="sv-badge"><i/>Powered by <b>Sarvam</b><ArrowDown/></a>
+    <h1>Quality control for robot data</h1>
+    <p>Find recovery attempts, review task labels and export training data.</p>
+    <div className="hero-links">
+     <a className="launch try" href={example}>Try product <ArrowUpRight/></a>
+     <a className="web-import-cta" href={intake}>Analyze my own data <ArrowUpRight/></a>
+    </div>
+    <RecoveryPreview href={example}/>
    </section>
    <div className="page-width">
     <section id="method" className="section-block">
@@ -250,7 +253,7 @@ export default function Home(){
     <Benchmarks/>
     <Forecast/>
     <GripStudy/>
-    <section className="home-end"><h2>Make the call.</h2><p>Review 153 physical robot episodes. No account, camera or API key needed.</p>
+    <section className="home-end"><Orbit/><h2>Start a review.</h2><p>Review 153 physical robot episodes. No account, camera or API key needed.</p>
      <a className="launch" href="/?station&set=so101">Open SO-101 <ArrowRight/></a>
     </section>
    </div>

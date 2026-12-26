@@ -271,3 +271,36 @@ test('an independent saved copy can replay a prepared folder, reopen a pending e
  assert.equal(JSON.parse(strFromU8(split['manifest.json'])).rows,316)
  assert.equal(JSON.parse(strFromU8(split['training/grips.jsonl'])).verb,'return')
 })
+
+test('the landing monitor plays synced UR5 footage, supports reduced motion and opens the selected frame in review',async t=>{
+ const {page,click}=await session(t)
+ await page.emulateMedia({reducedMotion:'reduce'})
+ await page.goto(base)
+ const seek=page.getByLabel('Recovery preview frame')
+ const pinned=async(n:number)=>{
+  await page.waitForFunction(target=>{
+   const videos=Array.from(document.querySelectorAll<HTMLVideoElement>('.rp-views video'))
+   return videos.length===2&&videos.every(v=>v.readyState>=2&&v.paused&&!v.seeking&&Math.floor(v.currentTime*30)===target)
+  },n)
+  assert.equal(await seek.inputValue(),String(n))
+ }
+ await pinned(155)
+ await click('Play recovery preview')
+ await page.waitForFunction(()=>{
+  const [a,b]=document.querySelectorAll<HTMLVideoElement>('.rp-views video')
+  return !a.paused&&!b.paused&&a.currentTime>5.5&&Math.abs(a.currentTime-b.currentTime)<.06
+ })
+ await click('Pause recovery preview')
+ await click('Jump to grip command')
+ await pinned(137)
+ await seek.press('ArrowRight')
+ await pinned(138)
+ await page.setViewportSize({width:390,height:844})
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await page.getByRole('link',{name:'Inspect frame',exact:true}).click()
+ await page.waitForFunction(()=>{
+  const v=document.querySelector<HTMLVideoElement>('.dk-film')
+  return v?.readyState&&v.readyState>=2&&!v.seeking&&Math.floor(v.currentTime*30)===138
+ })
+ assert.equal(await page.getByLabel('Episode playhead').inputValue(),'138')
+})

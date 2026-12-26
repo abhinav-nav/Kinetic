@@ -79,7 +79,9 @@ export function Orbit(){
   const resize=new ResizeObserver(()=>{
    const ratio=Math.min(window.devicePixelRatio||1,2)
    el.width=Math.round(el.clientWidth*ratio);el.height=Math.round(el.clientHeight*ratio)
-   dirty=true;start()
+   dirty=true
+   if(!inView||frozen.current)trace(ctx!,phase,y,x)
+   else start()
   })
   resize.observe(el)
   const intersection=new IntersectionObserver(([e])=>{inView=e.isIntersecting;start()})
