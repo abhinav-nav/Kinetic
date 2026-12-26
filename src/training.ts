@@ -19,7 +19,7 @@ export function plan(data:Dataset,{pending,trim,semantic}:Options){
   const clip=p.episodes[i],decision=data.checks[clip.id]?.decision??'pending'
   const label=data.field?.annotations?.labels[i]
   const accepted=decision==='keep'&&!!label&&data.checks[clip.id]?.accepted===label.proposed.instruction
-  const allowed=!semantic||canUse(label)&&(accepted||pending&&decision==='pending')
+  const allowed=decision!=='flag'&&!data.checks[clip.id]?.flag&&(!semantic||canUse(label)&&(accepted||pending&&decision==='pending'))
   const split=!allowed||e.status==='hold'||decision==='exclude'||(!pending&&decision==='pending')?'omit':
    holdout.has(keys[i])?'validation':'train'
   const {a,b}=trim&&split!=='omit'?boundaries(e):{a:0,b:e.frameCount}

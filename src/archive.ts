@@ -83,7 +83,7 @@ export async function unpack(s:string):Promise<Take>{
  if(version!==policy.version||sha256!==await digest(JSON.stringify({version,take})))throw Error('File checksum or version mismatch')
  return validate(take)
 }
-export function download(name:string,raw:string,type:'application/json'|'text/html'='application/json'){
+export function download(name:string,raw:string,type:'application/json'|'application/x-ndjson'|'text/html'='application/json'){
  const url=URL.createObjectURL(new Blob([raw],{type}))
  const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)
 }

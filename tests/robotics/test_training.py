@@ -95,6 +95,15 @@ class TrainingInterop(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'padding'):
             load_windows(path, 'validation')
 
+    def test_flagged_episode_cannot_be_reintroduced_by_a_stale_manifest(self):
+        path = self.copy('ur5-fixture')
+        file = path / 'review.json'
+        data = json.loads(file.read_text())
+        data['episodes'][16]['flag'] = {'reason': 'evidence', 'frame': 257}
+        file.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, 'Flagged episode'):
+            load_windows(path, 'validation')
+
     def test_missing_validation_phrase_is_rejected(self):
         path = self.copy('ur5')
         file = path / 'training/coverage.json'

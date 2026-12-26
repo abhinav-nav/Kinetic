@@ -192,7 +192,7 @@ function Benchmarks(){
 }
 
 const paths=[
- ['Training exports','Review Sarvam’s proposed labels and open Prepare split. Export NumPy arrays with padding masks so action targets stop at each episode boundary.',example],
+ ['Training exports','Check Sarvam’s proposals against the footage. Flag a camera frame to block an episode, or confirm the label and export NumPy arrays with padding masks.',example],
  ['Trajectory audit','Find missing frames, time gaps and sudden changes in robot actions. Load a CSV or JSONL file and export the flagged intervals.','/?station=trajectories'],
  ['Demonstration review','Sarvam turns an operator’s words into a task. Kinetic checks both objects against it, frame by frame, on a fixed tabletop.','/?station=capture'],
  ['Recorder alignment','Match a captured incident to its original robot episode. Inspect the timing error before using the frame numbers.','/?station=recorder']

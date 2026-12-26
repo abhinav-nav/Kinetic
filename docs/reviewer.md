@@ -14,6 +14,8 @@ There is no npm install, cloud account or device permission needed for this walk
 
 Select **Try product** to inspect [UR5 episode 16](http://127.0.0.1:4174/?station&set=ur5&episode=16&labels). Compare the cut, check the grip and the placement, and confirm or exclude the proposal. **Prepare split** uses confirmed labels by default in this view. The draft option also includes pending proposals that cleared the automated checks. Saved Sarvam inference is available offline. See [methods](docs/mining.md) and the included Python reader.
 
+Choose **Flag label** to pin a concern to the current camera frame. A saved flag blocks the episode from every split, including drafts. **Export flags** produces JSONL for a separate review. Use **Import** on the same dataset to preview any decisions that would be replaced. See [how to reopen a flag](docs/mining.md#flag-a-label-for-correction).
+
 In **Prepare split**, expand **Task coverage** to inspect instructions unique to validation. Open **NumPy** to adjust the observation and action lengths or disable arrays. Extract a confirmed labelled split, install NumPy and run `python3 read_training.py . --arrays` in the extracted folder. Use the included masks to remove padded actions from the loss. For an explicitly requested draft, append `--allow-draft` to inspect unconfirmed data.
 
 Open [Motion audit](http://127.0.0.1:4174/?station). Inspect the rotation change between frames 20 and 21. Toggle Wrist, open Prepare split and see how the source groups affect the holdout. Select the title to switch to the SO-101 cube transfers. Use **Export review** to save notes and decisions, and **Import** on the matching dataset to resume. See [dataset sources, credits, methods and limits](docs/field.md).

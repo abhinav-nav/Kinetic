@@ -1,8 +1,9 @@
 import {auditTrajectory,trajectoryDemo,type TrajectoryEpisode as Episode,type TrajectoryIssue as Issue,type TrajectoryReport as Report} from './trajectoryAudit.ts'
 
-export type Decision='keep'|'exclude'
+import {checkedFlag,type LabelFlag} from './labelFlags.ts'
+export type Decision='keep'|'exclude'|'flag'
 import {canUse,omittedTargets} from './semantic.ts'
-export type Review={decision?:Decision,note?:string,accepted?:string}
+export type Review={decision?:Decision,note?:string,accepted?:string,flag?:LabelFlag}
 import type {Field,FieldResult} from './field.ts'
 export function fromField(d:FieldResult,episodeId=0):Dataset{
  return {...d,checks:{},name:d.field.pack.name,episode:Math.max(0,d.report.episodes.findIndex(e=>e.episodeIndex===episodeId))}
@@ -22,12 +23,12 @@ export function reviewFile(data:Dataset){
   episodes:report.episodes.map(e=>{
    const review=checks[e.episodeIndex]
    return {episode:e.episodeIndex,frames:e.frameCount,firstFrame:e.firstFrame,lastFrame:e.lastFrame,status:e.status,
-    accepted:review?.accepted,decision:review?.decision??'pending',note:review?.note?.trim()||undefined,issues:e.issues}
+    accepted:review?.accepted,flag:review?.flag,decision:review?.decision??'pending',note:review?.note?.trim()||undefined,issues:e.issues}
   })
  }
 }
 export function reviewed(check:Review|undefined,semantic:boolean){
- return !!check?.decision&&(!semantic||check.decision==='exclude'||!!check.accepted)
+ return !!check?.decision&&(!semantic||check.decision==='exclude'||check.decision==='flag'||!!check.accepted)
 }
 export function queue(data:Dataset,filter:string,semantic:boolean){
  const {field,checks,report}=data
@@ -37,7 +38,8 @@ export function queue(data:Dataset,filter:string,semantic:boolean){
    case 'all':return true
    case 'recovery':return semantic&&label?.proposed.kind==='recovery'
    case 'unresolved':return semantic&&!canUse(label)
-   case 'eligible':return semantic&&canUse(label)&&v.status!=='hold'
+   case 'flagged':return checks[v.episodeIndex]?.decision==='flag'
+   case 'eligible':return semantic&&canUse(label)&&v.status!=='hold'&&checks[v.episodeIndex]?.decision!=='flag'
    case 'subset':return semantic&&!!clip&&!!omittedTargets(clip.task,label).length
    case 'paired':return clip?.part==='pre'||clip?.part==='post'
    case 'wrap':return v.issues.some(x=>x.kind==='rotation_wrap')
@@ -47,15 +49,24 @@ export function queue(data:Dataset,filter:string,semantic:boolean){
   }
  })
 }
-export function decide(data:Dataset,decision:Decision|undefined,accept=false,filter='all',semantic=accept):Dataset{
+export function decide(data:Dataset,decision:Decision|undefined,accept=false,filter='all',semantic=accept,flag?:LabelFlag):Dataset{
  const id=data.report.episodes[data.episode].episodeIndex
  if(decision==='keep'&&data.report.episodes[data.episode].status==='hold')throw Error('Resolve the data integrity issue before keeping this episode.')
  const label=data.field?.annotations?.labels[data.episode]
  if(accept&&(decision!=='keep'||!canUse(label)))throw Error('Only a supported instruction can be confirmed.')
- const checks={...data.checks,[id]:{...data.checks[id],decision,accepted:accept?label!.proposed.instruction:undefined}}
- const pending=queue(data,filter,semantic).filter(({v})=>!reviewed(checks[v.episodeIndex],semantic))
- const next=decision?(pending.find(x=>x.n>data.episode)??pending[0])?.n:data.episode
- return {...data,checks,episode:next??data.episode}
+ const prior=data.checks[id]
+ if(prior?.flag&&decision&&decision!=='flag')throw Error('Reopen the flagged label before making a decision.')
+ if((decision==='flag')!==!!flag||flag&&(!semantic||!data.field))throw Error('Flag decisions require matching label evidence.')
+ const review:Review={...prior,decision,accepted:accept?label!.proposed.instruction:undefined}
+ if(flag)review.flag=checkedFlag(data.field!,data.episode,flag)
+ else delete review.flag
+ const checks={...data.checks,[id]:review}
+ const visible=queue({...data,checks},filter,semantic)
+ const pending=visible.filter(({v})=>!reviewed(checks[v.episodeIndex],semantic))
+ const after=(list:typeof visible)=>(list.find(x=>x.n>data.episode)??list[0])?.n
+ const stay=visible.some(x=>x.n===data.episode)
+ const next=decision&&decision!=='flag'?after(pending):undefined
+ return {...data,checks,episode:next??(stay?data.episode:after(visible)??data.episode)}
 }
 export const names:Record<Issue['kind'],string>={
  rotation_step:'Orientation step',rotation_wrap:'Rotation wrap',idle_edge:'Stationary edge',missing_frames:'Missing frames',timing_gap:'Timing gap',time_order:'Clock order',frame_order:'Frame order',
@@ -133,11 +144,17 @@ export function restoreReview(data:Dataset,body:string):Dataset{
  for(const [i,e] of data.report.episodes.entries()){
   const r=json.episodes[i]
   if(!r||r.episode!==e.episodeIndex||r.frames!==e.frameCount||r.firstFrame!==e.firstFrame||r.lastFrame!==e.lastFrame||
-    !['keep','exclude','pending'].includes(r.decision)||(r.decision==='keep'&&e.status==='hold')||
+    !['keep','exclude','pending','flag'].includes(r.decision)||(r.decision==='keep'&&e.status==='hold')||
     (r.note!==undefined&&(typeof r.note!=='string'||r.note.length>600)))return wrong()
   const batch=data.field?.annotations
   if(r.accepted!==undefined&&(!batch||json.semanticRun!==batch.run||!canUse(batch.labels[i])||r.decision!=='keep'||r.accepted!==batch.labels[i].proposed.instruction))return wrong()
-  checks[e.episodeIndex]={...(r.accepted?{accepted:r.accepted}:{}),decision:r.decision==='pending'?undefined:r.decision,note:r.note}
+  if((r.decision==='flag')!==(r.flag!==undefined))return wrong()
+  const review:Review={...(r.accepted?{accepted:r.accepted}:{}),decision:r.decision==='pending'?undefined:r.decision,note:r.note}
+  if(r.decision==='flag'){
+   if(!batch||json.semanticRun!==batch.run)return wrong()
+   try{review.flag=checkedFlag(data.field!,i,r.flag)}catch{return wrong()}
+  }
+  checks[e.episodeIndex]=review
  }
  // Recompute all findings from the active data. Only reviewer input can be restored.
  return {...data,checks,episode:Math.max(0,data.report.episodes.findIndex(e=>!checks[e.episodeIndex].decision))}

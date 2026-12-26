@@ -22,6 +22,7 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
  const a=count('train'),b=count('validation')
  const oversize=!!options.windows&&result.rows*bytesPerAnchor(p,{history,horizon})>maxArrayBytes
  const protectedCount=a.crossings+b.crossings
+ const flagged=result.items.filter(i=>i.decision==='flag').length
  const omitted=p.episodes.length-result.train-result.validation
  function save(){
   try{
@@ -47,6 +48,7 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
    {field.annotations&&<label><input type="checkbox" checked={semantic} onChange={e=>setSemantic(e.target.checked)}/><span>Use semantic training labels<small>Includes confirmed labels and their frame evidence. Drafts can include supported pending proposals. Flagged labels always stay out.</small></span></label>}
    <label><input type="checkbox" checked={pending} onChange={e=>setPending(e.target.checked)}/><span>Include unreviewed episodes as a draft <small>Held and excluded episodes always stay out.</small></span></label>
    <div className="split-counts">{[[result.train,'Train'],[result.validation,'Validation'],[omitted,'Omitted'],[result.rows.toLocaleString('en-US'),'Rows']].map(([n,s])=><div key={s}><b>{n}</b>{s}</div>)}</div>
+   {flagged>0&&<p><strong>{flagged} flagged · omitted</strong> from both partitions. The review file in this ZIP retains flags and comments.</p>}
    {coverage&&result.rows>0&&<details className="split-windows">
     <summary>Task coverage · {coverage.train.instructions} in train · {coverage.validationOnly.length} validation only</summary>
     <p>Recovery episodes · {coverage.train.recoveries} train and {coverage.validation.recoveries} validation.</p>

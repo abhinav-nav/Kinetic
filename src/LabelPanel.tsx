@@ -5,7 +5,7 @@ import {cameraRoles} from './recordingLayout.ts'
 import type {Field} from './field.ts'
 import './mining.css'
 
-function EvidenceFrame({field,file,frame}:{field:Field,file:string,frame:number}){
+export function EvidenceFrame({field,file,frame}:{field:Field,file:string,frame:number}){
  const ref=useRef<HTMLVideoElement>(null)
  useEffect(()=>{
   const v=ref.current!,local=field.files?.get(file)
@@ -16,8 +16,8 @@ function EvidenceFrame({field,file,frame}:{field:Field,file:string,frame:number}
  return <video ref={ref} muted playsInline preload="auto" onLoadedMetadata={ev=>ev.currentTarget.currentTime=(frame+.1)/field.pack.fps}/>
 }
 const pct=(x:number)=>Math.round(x*100)+'%'
-export function LabelPanel({field,label,jump,go,preview,active,stop}:{
- field:Field,label:Label,jump:(n:number,k:number)=>void,go:(n:number)=>void,preview:(index:number)=>void,active?:number,stop:()=>void
+export function LabelPanel({field,label,jump,go,preview,active,stop,flagged}:{
+ field:Field,label:Label,flagged:boolean,jump:(n:number,k:number)=>void,go:(n:number)=>void,preview:(index:number)=>void,active?:number,stop:()=>void
 }){
  const inspect=useRef<HTMLDialogElement>(null)
  const {window:w,proposed:p,check,events,flags}=label
@@ -67,7 +67,7 @@ export function LabelPanel({field,label,jump,go,preview,active,stop}:{
    <small>Checks the proposed target order and destination against wrist labels. Scores are model probabilities. They cannot establish a successful grasp or placement.</small></div>
    {label.related.length>0&&<><h3>Similar instructions · EmbeddingGemma 2</h3><div className="ml-chips">{label.related.map(x=>
     <button key={x.episode} onClick={()=>{inspect.current?.close();go(x.episode)}}>Ep {x.episode} · {x.score.toFixed(2)} <ArrowUpRight/></button>)}</div></>}
-   <p>{canUse(label)?'Review the instruction and footage before confirming.':'Withheld from semantic export. '+flags.join(' · ')}</p>
+   <p>{flagged?'A reviewer flagged this episode. Resolve the flag before confirming.':canUse(label)?'Review the instruction and footage before confirming.':'Withheld from semantic export. '+flags.join(' · ')}</p>
    <small>Saved Sarvam run · {field.annotations!.run.slice(0,12)}</small>
   </dialog>
  </>

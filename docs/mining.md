@@ -10,6 +10,17 @@ The triangle beside each wrist reference plays that grip in context. Playback st
 
 Choose **Review recoveries** to inspect the nine possible re-picks. One includes a one-frame pulse and stays withheld. **Keep** in Motion audit accepts the recording only. **Confirm label** in Training labels also accepts the exact wording. If you kept the motion first, return to **Training labels** to confirm its instruction directly. Reopen an episode to change a decision. **Prepare split** defaults to confirmed labels in this view. Explicitly enabling the draft checkbox can add eligible pending episodes. No draft includes holds, exclusions or flagged semantic labels. Each split includes original CSVs, training CSVs with remapped task indices, a task dictionary, evidence records, source offsets, checksums and review decisions. Video stays separate. Use the included Python reader on an extracted labelled ZIP.
 
+## Flag a label for correction
+
+1. In **Training labels**, pause on the frame that best shows the issue. For instance, open F257 in UR5 episode 16 to inspect the release. Choose **Flag label**. The dialog shows the camera and frame that will be pinned. Choose a reason and optionally add a comment or suggested instruction.
+2. **Save flag** withdraws an earlier confirmation or exclusion and blocks this episode from every new split, including drafts and raw splits. It leaves the saved model output unchanged. Existing downloaded archives are independent copies, so export the split again after any change. **Undo** restores the previous decision.
+3. Select **Flagged** or the flag counter to focus the queue. The orange marker on the timeline shows the pinned frame. Select **Open** in the flag to return to that view. To relocate the marker, seek to a better frame, choose **Edit flag**, select **Use** for the new frame and save.
+4. **Edit flag → Clear flag → Remove and reopen** removes the correction and returns the original proposal to pending review. A withheld proposal stays withheld. A supported proposal may now appear in an opt-in draft. Confirmation is a separate action. Suggestions never become training targets automatically.
+
+**Export flags** downloads one JSONL record per flagged episode. Each record includes the reason, suggested wording, flag comment, model evidence, dataset revision, inference run, camera digest and original and local frame numbers. Camera videos and general review notes are separate. Use **Import** with the same labelled dataset open. The preview shows the existing decisions that would change. Expand a row to inspect its comment or suggestion. Applying the file replaces decisions only on listed episodes and preserves general notes. A duplicate, mismatched or damaged record rejects the entire file. Kinetic checks consistency with local evidence. It does not authenticate the person who prepared the file.
+
+**Export review** retains the complete review, including flags. ZIPs also retain a review file covering omitted episodes. Treat both exports as private if they contain operator comments.
+
 ## Review a subset
 
 **Fewer targets** filters to 19 UR5 proposals that omit a color named in the full task. The evidence dialog highlights the omitted object. This is a prompt for inspection, since the uncut task spans multiple segments. **Eligible** and **Withheld** show the automated checks. Decisions advance to the next pending item in the selected queue, wrapping once. Undo returns to that item. A filter changes what you review. The split is always calculated across the dataset.

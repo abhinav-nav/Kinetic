@@ -76,6 +76,8 @@ def examples(folder, split='train', allow_draft=False):
         lab = labels[ep]
         ann = lab['annotation']
         r = decisions[ep]
+        if r.get('flag') is not None or r['decision'] == 'flag':
+            raise ValueError('Flagged episode in training data')
         if (item['decision'] != r['decision'] or item['status'] != r['status'] or
                 not 0 <= item['first'] < item['endExclusive'] <= r['frames'] or
                 len(item['cameras']) != len(m['cameras']) or any(c['first'] < 0 for c in item['cameras'])):

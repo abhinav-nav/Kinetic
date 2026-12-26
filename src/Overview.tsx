@@ -6,6 +6,8 @@ import {dataset,decide,issueRow,names,reviewFile,scale,series,type Dataset,type 
 import {collections,sourceURL,loadField,importFolder,type Key,type Field,type Clip,type FieldResult} from './field.ts'
 import {fromField,command,restoreReview,queue,reviewed as isReviewed} from './desk.ts'
 import {Recording,type Excerpt} from './Recording.tsx'
+import {FlagEditor,FlagPreview} from './FlagEditor.tsx'
+import {exportFlags,flagReasons,isFlagFile,previewFlags,type LabelFlag} from './labelFlags.ts'
 import {LabelPanel} from './LabelPanel.tsx'
 import {canUse,omittedTargets,type Label} from './semantic.ts'
 import {readTabReview,saveTabReview} from './reviewSession.ts'
@@ -77,12 +79,12 @@ function FolderCheck({result}:{result:NonNullable<Field['inspection']>}){
  </details>
 }
 
-function EpisodePlayer({ep,label,related,accepted,example,field,clip,sibling,onSibling,reportDecision,reviewed,note,annotate,undo,canUndo}:{
- ep:Episode,label?:Label,related:(n:number)=>void,accepted?:string,example:boolean,field?:Field,clip?:Clip,sibling?:Clip,onSibling:()=>void,reportDecision:(d:Decision|undefined,accept?:boolean)=>void,reviewed?:Decision,note:string,
+function EpisodePlayer({ep,label,related,accepted,flag,example,field,clip,sibling,onSibling,reportDecision,reviewed,note,annotate,undo,canUndo}:{
+ ep:Episode,label?:Label,related:(n:number)=>void,accepted?:string,example:boolean,field?:Field,clip?:Clip,sibling?:Clip,onSibling:()=>void,reportDecision:(d:Decision|undefined,accept?:boolean,flag?:LabelFlag)=>void,flag?:LabelFlag,reviewed?:Decision,note:string,
  annotate:(text:string)=>void,undo:()=>void,canUndo:boolean
 }){
  const [issueIndex,inspect]=useState(0),issue=ep.issues[issueIndex]
- const [row,setRow]=useState(()=>label?.events[0]?.frame??issueRow(ep,issue)),[playing,setPlaying]=useState(false)
+ const [row,setRow]=useState(()=>(label&&flag?.frame)??label?.events[0]?.frame??issueRow(ep,issue)),[playing,setPlaying]=useState(false)
  const [excerpt,limit]=useState<Excerpt>()
  const play=useCallback((next:boolean)=>{limit(undefined);setPlaying(next)},[])
  const views=label&&field?cameraRoles(field.pack):undefined
@@ -96,7 +98,7 @@ function EpisodePlayer({ep,label,related,accepted,example,field,clip,sibling,onS
  }
  function displayAxis(v:typeof issue){return v?.source==='action'&&ep.actionByState&&v.axis!=null?Math.max(0,ep.actionByState.indexOf(v.axis)):v?.axis??0}
  const [axis,select]=useState(()=>label&&field?robotChannels(field.pack).gripperState:displayAxis(issue))
- const [camera,watch]=useState(label?.events.length&&views?views.wrist:0)
+ const [camera,watch]=useState((label&&flag?.camera)??(label?.events.length&&views?views.wrist:0))
  const cam=clip?.cameras[camera]
  const repeats=useMemo(()=>clip?.cameras.flatMap((c,k)=>c.repeats.map(n=>({n,k}))).sort((a,b)=>a.n-b.n)??[],[clip])
  function chooseCamera(k:number){play(false);watch(k);show('camera')}
@@ -191,6 +193,7 @@ function EpisodePlayer({ep,label,related,accepted,example,field,clip,sibling,onS
      {!label&&issue&&<div className="dk-zone" style={{left:fraction(start)*100+'%',width:(fraction(end)-fraction(start))*100+'%'}}/>}
      {label?.events.map(e=><div key={e.frame} className="dk-zone ml-interval" style={{left:fraction(e.close)*100+'%',width:(fraction(e.open)-fraction(e.close))*100+'%'}}/>)}
      <Plot {...{ep,row,axis,seek}}/>
+     {flag&&<i className="ml-flag-mark" style={{left:fraction(flag.frame)*100+'%'}}/>}
      <input aria-label="Episode playhead" aria-valuetext={'Frame '+r.frame} type="range" min={0} max={last} value={row}
       onChange={ev=>seek(+ev.target.value)}/>
      <div className="dk-scale">{[0,.25,.5,.75,1].map(f=><span key={f}>{Math.round((indexed?ep.firstFrame:0)+f*(indexed?ep.lastFrame-ep.firstFrame:last))}</span>)}</div>
@@ -198,7 +201,7 @@ function EpisodePlayer({ep,label,related,accepted,example,field,clip,sibling,onS
    </div>
   </div>
   <div className="dk-checks">
-   {label&&field?<LabelPanel field={field} label={label} go={related} preview={preview} active={excerpt?.index} stop={()=>play(false)} jump={(n,k)=>{chooseCamera(k);seek(n)}}/>:<>
+   {label&&field?<LabelPanel field={field} flagged={!!flag} label={label} go={related} preview={preview} active={excerpt?.index} stop={()=>play(false)} jump={(n,k)=>{chooseCamera(k);seek(n)}}/>:<>
    <div className="dk-line dk-inspector">
     <h3>{issue?field&&ep.status!=='hold'?'Advisories':'Findings':'Review'} {issue&&<span>{issueIndex+1} / {ep.issues.length}</span>}</h3>
     {ep.issues.length>1&&<div className="dk-row">
@@ -213,12 +216,18 @@ function EpisodePlayer({ep,label,related,accepted,example,field,clip,sibling,onS
    {!!repeats.length&&<button className="dk-repeat" onClick={nextRepeat} title="Adjacent images have identical decoded pixels in the source. Step back to compare the log.">{repeats.some(x=>x.n===row&&x.k===camera)?'Repeat at F'+row+' · Next pair':repeats.length+' repeated frames · Inspect'}<ChevronRight/></button>}
    </>}
    {sibling&&<button className="dk-repeat" onClick={onSibling}>Same run · Episode {id(sibling.id)}<ChevronRight/></button>}
+   {flag&&<button className="ml-pinned" onClick={()=>{chooseCamera(flag.camera);seek(flag.frame)}}>
+    <span><Flag/>{flagReasons[flag.reason]}</span>
+    <span>Open {flag.view} F{flag.frame} <ChevronRight/></span>
+   </button>}
    <div className="dk-note">
     <button onClick={()=>write(!notes)} aria-expanded={notes}><MessageSquare/>{notes?'Hide note':note?'View note':'Add note'}</button>
+    {label&&field&&<FlagEditor {...{field,label,flag,camera}} frame={r.frame} stop={()=>play(false)}
+     save={value=>reportDecision(value?'flag':undefined,false,value)}/>}
     {canUndo&&<button onClick={undo}><RotateCcw/>Undo</button>}
    </div>
    {notes&&<textarea placeholder="Why keep or exclude this episode?" aria-label="Review note" maxLength={600} value={note} onChange={e=>annotate(e.target.value)}/>}
-   {reviewed==='keep'&&label&&!accepted&&canUse(label)&&!hold?<div className="dk-decide">
+   {flag?<p className="ml-blocked">Blocked from all splits. {label?'Use Edit flag to review or clear it.':'Open Training labels to edit this flag.'}</p>:reviewed==='keep'&&label&&!accepted&&canUse(label)&&!hold?<div className="dk-decide">
      <button onClick={()=>reportDecision(undefined)}>Reopen</button>
      <button title="The motion is kept. Confirm this instruction separately." onClick={()=>reportDecision('keep',true)}><Check/>Confirm label</button>
     </div>:reviewed?<button className="dk-reopen" onClick={()=>reportDecision(undefined)}>{reviewed==='keep'?accepted?'Label confirmed':'Kept':'Excluded'} · Reopen episode</button>:
@@ -254,7 +263,7 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
  const batch=field?.annotations,labels=!!batch&&viewLabels
  const [filter,choose]=useState(()=>{
   const name=new URLSearchParams(location.search).get('queue')??'all'
-  if(!field?.key||!['subset','recovery','eligible','unresolved','pending','hold','inspect','clean','wrap','idle','paired'].includes(name))return 'all'
+  if(!field?.key||!['flagged','subset','recovery','eligible','unresolved','pending','hold','inspect','clean','wrap','idle','paired'].includes(name))return 'all'
   return queue(initial,name,labels).some(item=>item.n===initial.episode)?name:'all'
  })
  const sibling=clip?.source?pack?.episodes.find(c=>c.source===clip.source&&c.id!==clip.id):undefined
@@ -265,14 +274,17 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
   else if(!data.report.synthetic)history.replaceState(null,'','/?station')
  },[cache,data,field,clip,labels,filter])
  const [replace,ask]=useState<Dataset>()
+ const [incoming,preview]=useState<ReturnType<typeof previewFlags>>()
  const [revision,bump]=useState(0)
- const [undo,remember]=useState<{index:number,prior?:Decision,accepted?:string}>()
+ const [undo,remember]=useState<{index:number,prior?:Decision,accepted?:string,flag?:LabelFlag}>()
  const [error,fail]=useState(''),[drag,hover]=useState(false),[busy,loading]=useState(false)
  const [status,say]=useState(initial.tabSave==='on'?'Restored this tab’s review':'')
  const input=useRef<HTMLInputElement>(null),token=useRef(0),list=useRef<HTMLDivElement>(null)
  const {episode,report,checks}=data
  const ep=report.episodes[episode],idx=ep.episodeIndex,review=checks[idx]
  const visible=queue(data,filter,labels)
+ const flagged=Object.values(checks).filter(r=>r.decision==='flag').length
+ const eligible=labels?queue(data,'eligible',true).length:0
  const total=filter==='pending'?report.episodeCount:visible.length
  const done=filter==='pending'?total-visible.length:visible.filter(({v})=>isReviewed(checks[v.episodeIndex],labels)).length
  const hasSubset=batch?.labels.some((l,n)=>omittedTargets(pack!.episodes[n].task,l).length)
@@ -304,18 +316,19 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
   update(next);bump(n=>n+1);ask(undefined);choose('all');remember(undefined);say('');fail('')
  }
  function change(index:number){update({...data,episode:index})}
- function decision(d:Decision|undefined,accept=false){
-  const changed=decide(data,d,accept,filter,labels)
-  remember({index:episode,prior:review?.decision,accepted:review?.accepted})
+ function decision(d:Decision|undefined,accept=false,flag?:LabelFlag){
+  const changed=decide(data,d,accept,filter,labels,flag)
+  remember({index:episode,prior:review?.decision,accepted:review?.accepted,flag:review?.flag})
   update(changed)
-  if(filter==='pending'&&!queue(changed,filter,labels).length)choose('all')
-  say('Episode '+id(idx)+(d==='exclude'?' excluded':d==='keep'?accept?' label confirmed':' kept':' reopened'))
+  if(!queue(changed,filter,labels).length)choose('all')
+  say('Episode '+id(idx)+(d==='flag'?' flagged':d==='exclude'?' excluded':d==='keep'?accept?' label confirmed':' kept':' reopened'))
  }
  function revert(){
   if(!undo)return
   const n=report.episodes[undo.index].episodeIndex
-  update({...data,episode:undo.index,checks:{...checks,[n]:{...checks[n],decision:undo.prior,accepted:undo.accepted}}})
-  if(!visible.some(v=>v.n===undo.index)&&filter!=='pending')choose('all')
+  const restored={...data,episode:undo.index,checks:{...checks,[n]:{...checks[n],decision:undo.prior,accepted:undo.accepted,flag:undo.flag}}}
+  update(restored)
+  if(!queue(restored,filter,labels).some(v=>v.n===undo.index))choose('all')
   remember(undefined);say('Decision undone')
  }
  useEffect(()=>{
@@ -346,7 +359,7 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
   }finally{if(ticket===token.current)loading(false)}
  }
  async function inspect(files:FileList|null){
-  if(!files?.length||busy||replace)return
+  if(!files?.length||busy||replace||incoming)return
   fail('');say('')
   if(files.length!==1){fail('Choose one file. Use Capture → Batch videos for multiple recordings.');return}
   const file=files[0]
@@ -369,7 +382,9 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
   loading(true)
   try{
    const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
-   if(ticket===token.current)open(dataset(text,file))
+   if(ticket!==token.current)return
+   if(isFlagFile(text))preview(previewFlags(data,text))
+   else open(dataset(text,file))
   }catch(e){if(ticket===token.current)fail((e instanceof TypeError?'Choose a UTF-8 log.':e instanceof Error?e.message:'Could not read this file.')+' The current dataset is unchanged.')}
   finally{if(ticket===token.current)loading(false)}
  }
@@ -379,6 +394,10 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
  }
  return <div className="dk" onDragOver={e=>{e.preventDefault();hover(true)}} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))hover(false)}}
   onDrop={e=>{e.preventDefault();hover(false);void inspect(e.dataTransfer.files)}}>
+  {incoming&&<FlagPreview preview={incoming} cancel={()=>preview(undefined)} apply={()=>{
+   open(incoming.next,true);setView(true);choose('flagged');preview(undefined)
+   say('Flags imported · '+incoming.changes.length)
+  }}/>}
   <div className="dk-heading">
    <div className="dk-name">
     <div className="dk-bread">{pack&&!field?.files?'Hugging Face':'Datasets'} <ChevronRight/> {pack?'LeRobot '+pack.format+' · '+pack.frames.toLocaleString('en-US')+' rows':data.file?'Local import':'Example dataset'}</div>
@@ -407,7 +426,11 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
   {field?.inspection&&<FolderCheck key={revision} result={field.inspection}/>}
   {batch&&<div className="ml-switch">
    <div><button aria-pressed={!labels} onClick={()=>{setView(false);choose('all')}}>Motion audit</button><button aria-pressed={labels} onClick={()=>{setView(true);choose('all')}}>Training labels</button></div>
-   <span>{labels?<>{batch.labels.filter(canUse).length} eligible · {Object.values(checks).filter(x=>x.accepted).length} confirmed</>:<>{batch.labels.filter(l=>l.proposed.kind==='recovery').length||'No'} recovery candidates</>}</span>
+   <span>{labels?<>{eligible} eligible · {Object.values(checks).filter(x=>x.accepted).length} confirmed</>:<>{batch.labels.filter(l=>l.proposed.kind==='recovery').length||'No'} recovery candidates</>}</span>
+   {flagged>0&&<div className="ml-flag-tools">
+    <button onClick={()=>{setView(true);filterBy('flagged',true,true)}}><Flag/>{flagged} flagged</button>
+    <button onClick={()=>download('kinetic-label-flags.jsonl',exportFlags(data),'application/x-ndjson')}><Download/>Export flags</button>
+   </div>}
    {filter!=='all'?<button className="ml-jump" onClick={()=>choose('all')}>Show all episodes <X/></button>:
    batch.labels.some(l=>l.proposed.kind==='recovery')&&<button className="ml-jump" onClick={()=>{setView(true);filterBy('recovery',true,true)}}>Review recoveries <ArrowUpRight/></button>}
   </div>}
@@ -421,7 +444,7 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
    <div className="dk-episodes">
     <div className="dk-line dk-ep-head"><h3>Episodes <span>{visible.length}</span></h3>
      <label><select aria-label="Filter episodes" value={filter} onChange={e=>filterBy(e.target.value)}>
-      <option value="all">All</option>{labels&&<>{batch?.labels.some(l=>l.proposed.kind==='recovery')&&<option value="recovery">Recovery</option>}{hasSubset&&<option value="subset">Fewer targets</option>}<option value="eligible">Eligible</option><option value="unresolved">Withheld</option></>}{field?.key==='ur5'&&<><option value="paired">Paired</option><option value="wrap">Wraps</option></>}{field?.key==='so101'&&<option value="idle">Dwell</option>}<option value="pending">Pending</option><option value="hold">Hold</option><option value="inspect">Inspect</option><option value="clean">Clean</option>
+      <option value="all">All</option>{labels&&<>{batch?.labels.some(l=>l.proposed.kind==='recovery')&&<option value="recovery">Recovery</option>}{hasSubset&&<option value="subset">Fewer targets</option>}<option value="eligible">Eligible</option><option value="flagged">Flagged</option><option value="unresolved">Withheld</option></>}{field?.key==='ur5'&&<><option value="paired">Paired</option><option value="wrap">Wraps</option></>}{field?.key==='so101'&&<option value="idle">Dwell</option>}<option value="pending">Pending</option><option value="hold">Hold</option><option value="inspect">Inspect</option><option value="clean">Clean</option>
      </select><ChevronsUpDown/></label>
     </div>
     <div className="dk-choices" ref={list}>
@@ -429,14 +452,14 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
       const reviewed=checks[v.episodeIndex]?.decision
       return <button key={v.episodeIndex} className="dk-episode" aria-pressed={n===episode} onClick={()=>change(n)}>
        <span>Episode {id(v.episodeIndex)}</span><Spark ep={v}/>
-       <span data-kind={reviewed??(labels?!canUse(batch?.labels[n])?'hold':batch?.labels[n].proposed.kind==='recovery'?'recovery':'transfer':v.status)}>{reviewed?reviewed==='keep'?labels&&checks[v.episodeIndex].accepted?'Confirmed':'Kept':'Excluded':labels?!canUse(batch?.labels[n])?'Withheld':batch?.labels[n].proposed.kind==='recovery'?'Recovery':'Transfer':v.status==='clean'?'Clean':v.status==='hold'?'Hold':field?v.issues.length+' '+(v.issues.length===1?'flag':'flags'):'Inspect'}</span>
+       <span data-kind={reviewed??(labels?!canUse(batch?.labels[n])?'hold':batch?.labels[n].proposed.kind==='recovery'?'recovery':'transfer':v.status)}>{reviewed?reviewed==='flag'?'Flagged':reviewed==='keep'?labels&&checks[v.episodeIndex].accepted?'Confirmed':'Kept':'Excluded':labels?!canUse(batch?.labels[n])?'Withheld':batch?.labels[n].proposed.kind==='recovery'?'Recovery':'Transfer':v.status==='clean'?'Clean':v.status==='hold'?'Hold':field?v.issues.length+' '+(v.issues.length===1?'flag':'flags'):'Inspect'}</span>
       </button>
      })}
      {!visible.length&&<button className="dk-no-match" onClick={()=>choose('all')}>No matches · Show all episodes</button>}
     </div>
-    {!!total&&<div className="dk-meter"><progress aria-label="Reviewed episodes" value={done} max={total}/>{done===total?filter==='all'?'Review complete':'Selection reviewed':done+' / '+total+' reviewed'}</div>}
+    {filter==='flagged'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>{total===1?'One flag to resolve':total+' flags to resolve'}</div>:!!total&&<div className="dk-meter"><progress aria-label="Reviewed episodes" value={done} max={total}/>{done===total?filter==='all'?'Review complete':'Selection reviewed':done+' / '+total+' reviewed'}</div>}
    </div>
-   {!!visible.length&&<EpisodePlayer key={revision+':'+idx+':'+labels} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} related={n=>follow(pack!.episodes.findIndex(c=>c.id===n))} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
+   {!!visible.length&&<EpisodePlayer key={revision+':'+idx+':'+labels} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} flag={review?.flag} related={n=>follow(pack!.episodes.findIndex(c=>c.id===n))} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
     note={review?.note??''} annotate={note=>update({...data,checks:{...checks,[idx]:{...review,note}}})}/>}
    {!visible.length&&<div className="dk-review ml-empty"><h3>No episodes match this filter</h3><p>Choose another filter to continue reviewing.</p></div>}
   </div>

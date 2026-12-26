@@ -60,3 +60,45 @@
  .dk .ml-grips .ml-chips{grid-template-columns:1fr 1fr 40px}
  .dk .ml-grips button{height:40px}
 }
+
+/* Unresolved human corrections remain separate from model decisions. */
+.dk .ml-switch .ml-flag-tools{background:#fff4e5}
+.dk .ml-switch .ml-flag-tools button,.dk .dk-episode [data-kind=flag]{color:#904210}
+.dk .ml-switch .ml-flag-tools button:hover{background:#ffead0}
+.dk .dk-note{flex-wrap:wrap}
+.dk .ml-pinned{display:flex;flex-direction:column;align-items:start;gap:5px;border-left:3px solid #bf6324;background:#fff5e8;text-align:left;padding:10px 12px;color:#914314;white-space:normal}
+.ml-pinned span,.ml-flag-head{display:flex;align-items:center;gap:6px}
+.ml-pinned span:last-child{font-size:12px;font-weight:430}
+.dk .ml-blocked{margin:0;font-size:13px;line-height:1.45;color:#71452d}
+.dk .ml-flag-mark{position:absolute;width:2px;background:#b95a16;height:calc(100% - 18px);top:0;pointer-events:none}
+.ml-flag-mark:before{content:'';display:block;width:7px;height:7px;background:#b95a16;transform:translate(-2.5px,-2px) rotate(45deg)}
+.dk .ml-flag-editor{margin:auto;width:min(94vw,515px);max-height:91svh;background:white;color:#1c232c;border:1px solid #d5dbe3;border-radius:15px;box-shadow:0 15px 80px #131c2929;padding:clamp(15px,3vw,23px);white-space:normal}
+.ml-flag-editor::backdrop{background:#12192663}
+.ml-flag-head{justify-content:space-between;gap:15px}
+.dk .ml-flag-editor h2{font-size:23px;font-weight:540;letter-spacing:-.04em;margin:0}
+.dk .ml-flag-head button{padding:6px}
+.dk .ml-flag-head svg{width:17px}
+.dk .ml-flag-evidence{display:grid;grid-template-columns:40% minmax(0,1fr);gap:13px;align-items:center;padding:16px 0;border-bottom:1px solid var(--edge)}
+.ml-flag-evidence video{display:block;width:100%;background:#1a1c1e;border-radius:6px;aspect-ratio:16/9;object-fit:contain}
+.dk .ml-flag-editor p{margin:13px 0 17px;font-size:13px;line-height:1.45;color:#505866;overflow-wrap:anywhere}
+.dk .ml-flag-evidence p{margin:6px 0 0;color:#1f2630}
+.ml-flag-evidence strong{font-size:13px;font-weight:550;color:#285584}
+.dk .ml-flag-evidence button{color:#205892;font-weight:540}
+.dk .ml-flag-editor label{display:block;font-size:13px;font-weight:530;margin-top:13px}
+.dk .ml-flag-editor :is(textarea,select){display:block;font-size:13px;font-weight:420;margin:6px 0 0;width:100%;padding:8px 10px;line-height:1.4;background:white;color:inherit}
+.dk .ml-flag-editor .dk-decide button{font-size:13px;padding:7px}
+.dk .ml-flag-editor .dk-decide button:last-child{color:white}
+.dk .ml-flag-editor .ml-flag{color:#924316}
+@media(max-width:460px){
+ .dk .ml-flag-evidence{grid-template-columns:38% minmax(0,1fr);gap:10px;padding:12px 0}
+ .dk .ml-flag-evidence :is(p,strong){font-size:12px}
+ .dk .ml-flag-editor textarea{height:63px}
+ .dk .ml-flag-editor .dk-decide{grid-template-columns:5fr 6fr}
+ .dk .ml-flag-editor .dk-decide button{white-space:normal}
+}
+.dk .ml-awaiting{color:#904210}
+.ml-import-rows{margin-bottom:18px;overflow-y:auto;max-height:40svh}
+.ml-import-rows details{border-block-start:1px solid var(--edge);padding:11px 0;font-size:13px}
+.ml-import-rows details:last-child{border-block-end:1px solid var(--edge)}
+.ml-import-rows summary{cursor:pointer;font-weight:540}
+.ml-import-rows strong{display:block;color:#8e3f17;font-weight:550;margin-top:10px}

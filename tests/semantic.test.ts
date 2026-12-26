@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {unzipSync,strFromU8} from 'fflate'
 import {fieldData,type Key} from '../src/field.ts'
 import {readTabReview,saveTabReview} from '../src/reviewSession.ts'
+import {makeFlag,checkedFlag,exportFlags,previewFlags,isFlagFile} from '../src/labelFlags.ts'
 import {attach} from '../src/mining.ts'
 import {importLabels,validate} from '../src/sidecar.ts'
 import {canUse,type Label} from '../src/semantic.ts'
@@ -203,4 +204,120 @@ test('recording holdout exposes a validation-only instruction and counts recover
  assert('training/coverage.json' in csv&&!('training/windows.json' in csv)&&!('training/train.npz' in csv))
  assert.deepEqual(JSON.parse(strFromU8(csv['training/coverage.json'])).validationOnly,coverage.validationOnly)
  assert.throws(()=>exportSplit(confirmed,{...opt,semantic:false,windows:defaultWindows}),/semantic export/)
+})
+
+test('a flag withdraws a prior confirmation and blocks raw and labelled splits, including drafts',async()=>{
+ const {d,labels}=await recording()
+ const data=fromField(d,16)
+ const confirmed=decide(data,'keep',true)
+ const flag=makeFlag(d.field,16,{reason:'recovery',camera:0,frame:257,suggestion:'Inspect the blue cube placement.',comment:'Check the release.'})
+ const changed=decide({...confirmed,episode:16},'flag',false,'recovery',true,flag)
+ assert.equal(changed.episode,16)
+ assert.equal(changed.checks[16].accepted,undefined)
+ assert.equal(queue(changed,'flagged',true).length,1)
+ assert.equal(queue(changed,'eligible',true).length,44)
+ assert.equal(queue(changed,'pending',true).length,52)
+ assert.throws(()=>decide(changed,'keep',true),/Reopen/)
+ assert.throws(()=>decide(changed,'flag'),/evidence/)
+ for(const semantic of [true,false])for(const pending of [true,false]){
+  const cfg={semantic,pending,trim:false}
+  const report=plan(changed,cfg)
+  assert.equal(report.items[16].rows,0)
+  assert.equal(report.items[16].split,'omit')
+  if(!pending){assert.throws(()=>exportSplit(changed,cfg),/No eligible/);continue}
+  const zip=unzipSync(exportSplit(changed,cfg))
+  assert.equal(JSON.parse(strFromU8(zip['review.json'])).episodes[16].flag.frame,257)
+  for(const file of ['train.csv','validation.csv'])assert(!/^16,/m.test(strFromU8(zip[file])))
+  if(semantic){
+   assert.deepEqual(JSON.parse(strFromU8(zip['training/coverage.json'])).validationOnly,[])
+   assert(!strFromU8(zip['training/annotations.jsonl']).includes('"episode_index":16,'))
+   assert(!strFromU8(zip['training/tasks.jsonl']).includes(flag.suggestion))
+  }
+ }
+ const line=JSON.parse(exportFlags(changed))
+ assert.equal(line.evidence.view,'global')
+ assert.equal(line.evidence.sourceFrame,257)
+ assert.equal(line.evidence.timestamp,d.report.episodes[16].samples[257].time)
+ assert.equal(line.evidence.proposalText,labels[16].proposed.instruction)
+ assert.equal(line.annotation.proposed.id,labels[16].proposed.id)
+ assert.equal(line.status,'needs_review')
+ const reset=decide(changed,undefined)
+ assert.equal(reset.checks[16].flag,undefined)
+ assert.equal(plan(reset,opt).rows,0)
+ assert.equal(plan(reset,{...opt,pending:true}).items[16].rows,316)
+ assert.throws(()=>exportFlags(reset))
+})
+test('flags rejoin the original run, source frame, camera and proposal across files and tab recovery',async()=>{
+ const {d,labels}=await recording('so101')
+ const data=fromField(d,27)
+ const flag=makeFlag(d.field,27,{reason:'object',frame:101,camera:1,suggestion:'Inspect the red cube.',comment:'Check the wrist.'})
+ assert(flag.sourceFrame>101)
+ const flagged=decide(data,'flag',false,'all',true,flag)
+ const body=reviewFile(flagged)
+ const restore=(file:unknown)=>restoreReview(data,JSON.stringify(file))
+ assert.deepEqual(restore(body).checks[27].flag,flag)
+ for(const patch of [{camera:0},{camera:2},{frame:-1},{frame:101.5},{frame:100},{sourceFrame:101},{reason:'skip'},
+  {sha256:'wrong'},{run:'wrong'},{proposalId:'wrong'},{proposalText:'wrong'},{episode:28},{suggestion:labels[27].proposed.instruction},
+  {comment:'x'.repeat(601)},{reason:'other',comment:''},{accepted:true}]){
+  const other=structuredClone(body)
+  Object.assign(other.episodes[27].flag!,patch)
+  assert.throws(()=>restore(other),/revision/)
+ }
+ assert.throws(()=>restore({...body,semanticRun:'wrong'}))
+ assert.throws(()=>checkedFlag(d.field,26,flag))
+ for(const patch of [{decision:'pending'},{decision:'keep'},{flag:undefined},{accepted:labels[27].proposed.instruction}]){
+  const wrong=structuredClone(body)
+  Object.assign(wrong.episodes[27],patch)
+  assert.throws(()=>restore(wrong))
+ }
+ const cache=new Map<string,string>()
+ const storage={getItem:(k:string)=>cache.get(k)??null,setItem:(k:string,v:string)=>{cache.set(k,v)},removeItem:(k:string)=>{cache.delete(k)}}
+ assert(saveTabReview(flagged,true,storage))
+ assert.deepEqual(readTabReview(data,storage).checks[27].flag,flag)
+})
+test('a suggested correction on a withheld proposal cannot relax a machine hold',async()=>{
+ const {d}=await recording()
+ const data=fromField(d,22)
+ const flag=makeFlag(d.field,22,{reason:'action',camera:1,frame:0,comment:'Pulse too short.',suggestion:'Return the blue cube to the box.'})
+ const flagged=decide(data,'flag',false,'all',true,flag)
+ assert.equal(queue(flagged,'unresolved',true).length,8)
+ const clear=decide(flagged,undefined)
+ assert.throws(()=>decide(clear,'keep',true))
+ assert.equal(plan(clear,{...opt,pending:true}).items[22].split,'omit')
+})
+
+test('flag imports preview the complete batch and bind immutable evidence before replacing any decisions',async()=>{
+ const {d}=await recording()
+ const base=fromField(d,16)
+ let sample=base
+ for(const episode of [16,18]){
+  const flag=makeFlag(d.field,episode,{reason:'action',frame:12,camera:1,suggestion:'',comment:'Check the interval.'})
+  sample=decide({...sample,episode},'flag',false,'all',true,flag)
+ }
+ const lines=exportFlags(sample)
+ assert(isFlagFile(lines))
+ assert(!isFlagFile(d.field.pack.csv))
+ let reviewed=decide(base,'keep',true)
+ reviewed=decide({...reviewed,episode:14},'keep',true)
+ reviewed.checks[16].note='Original problem'
+ const next=previewFlags(reviewed,lines)
+ assert.equal(next.affected,1)
+ assert.equal(next.next.episode,16)
+ assert.equal(next.next.checks[16].accepted,undefined)
+ assert.equal(next.next.checks[16].note,'Original problem')
+ assert.equal(next.next.checks[14].accepted,reviewed.checks[14].accepted)
+ assert.equal(exportFlags(next.next),lines)
+ assert.equal(plan(next.next,opt).rows,d.field.pack.episodes[14].frames)
+ const [a,b]=lines.trim().split('\n')
+ assert.throws(()=>previewFlags(reviewed,a+'\n'+a))
+ assert.throws(()=>previewFlags(reviewed,a+'\ninvalid'))
+ for(const patch of [{episode_index:19},{status:'approved'},{source:{}},{version:'other'},{annotation:{}},{evidence:{}}]){
+  const invalid=JSON.stringify({...JSON.parse(b),...patch})
+  assert.throws(()=>previewFlags(reviewed,a+'\n'+invalid),/Flag 2/)
+ }
+ const wrong=JSON.parse(b)
+ wrong.annotation.events[0].frame++
+ assert.throws(()=>previewFlags(reviewed,a+'\n'+JSON.stringify(wrong)),/Flag 2/)
+ assert(reviewed.checks[16].accepted)
+ assert.equal(reviewed.checks[18],undefined)
 })
