@@ -102,3 +102,9 @@
 .ml-import-rows details:last-child{border-block-end:1px solid var(--edge)}
 .ml-import-rows summary{cursor:pointer;font-weight:540}
 .ml-import-rows strong{display:block;color:#8e3f17;font-weight:550;margin-top:10px}
+
+.dk .ml-returns{display:grid;justify-items:start;gap:6px;border-radius:8px;background:#fff6e9;color:#6b360b;margin-top:12px;padding:13px 15px;font-size:14px}
+.dk .ml-returns p{margin:0}
+.dk .ml-returns button{background:#fff;padding:6px 10px;border:1px solid #f1dbc3;text-align:left;white-space:normal}
+.dk .ml-returns svg{width:14px;height:14px}
+.dk .ml-returns small{color:#67411e}

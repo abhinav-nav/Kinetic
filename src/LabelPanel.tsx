@@ -1,6 +1,6 @@
 import {useEffect,useRef} from 'react'
 import {ArrowUpRight,ChevronRight,Pause,Play,ScanLine,X} from 'lucide-react'
-import {canUse,omittedTargets,type Label} from './semantic.ts'
+import {canUse,omittedTargets,returnConflict,type Label} from './semantic.ts'
 import {cameraRoles} from './recordingLayout.ts'
 import type {Field} from './field.ts'
 import './mining.css'
@@ -23,6 +23,9 @@ export function LabelPanel({field,label,jump,go,preview,active,stop,flagged}:{
  const {window:w,proposed:p,check,events,flags}=label
  const pack=field.pack,{wrist,external}=cameraRoles(pack)
  const paired=w&&w.first!==w.last
+ const disputed=returnConflict(label)
+ const prior=paired?field.annotations?.labels.find(l=>l.episode===w.first):undefined
+ const earlier=prior?.events.filter(e=>e.open-e.close>=5)??[]
  const task=pack.episodes.find(c=>c.id===label.episode)!.task
  const omitted=omittedTargets(task,label)
  const shorten=omitted.length>0
@@ -48,6 +51,13 @@ export function LabelPanel({field,label,jump,go,preview,active,stop,flagged}:{
     <small>Proposed label</small><span>{p.instruction||'Proposal withheld'}</span>
    </div>
    {shorten&&<p className="ml-change">The highlighted target belongs to the full task. Check whether this segment should include it.</p>}
+   {disputed&&<section className="ml-returns" aria-label="Return evidence">
+    <strong>Why Kinetic withheld this instruction</strong>
+    <p>“Return” requires an earlier sustained grip on the same color and evidence that the object moved. Prism checks colors and destination. It does not see the previous segment.</p>
+    {prior?<button onClick={()=>{inspect.current?.close();go(prior.episode)}}>Episode {prior.episode} · {earlier.length?earlier.map(e=>e.color+' F'+e.frame).join(', '):'No sustained grip'} <ArrowUpRight/></button>:<small>No earlier linked segment</small>}
+    <small>Current grip{events.length===1?'':'s'} · {events.map(e=>e.color+' F'+e.frame).join(', ')||'None'}</small>
+    <small>Displacement · {paired?w.scene.choice:'Unobserved'}</small>
+   </section>}
    {w&&<><div className="ml-pair">
     {[[w.first,w.left],[w.last,w.right]].map(([id,f])=>{
      const file=pack.episodes.find(c=>c.id===id)!.cameras[external].file

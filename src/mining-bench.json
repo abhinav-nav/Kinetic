@@ -1,6 +1,6 @@
 {
   "version": "kinetic.semantic.bench.v1",
-  "run": "314f4475826646f5504ee148ad06ec1060a861e5acac1388236e539f0d9f0602",
+  "run": "63e06c9333219d8c7774f1b4995c45fd4cfdfa486df8edb1b77043c4b99b7fe1",
   "models": [
     {
       "model": "clef",
@@ -56,7 +56,14 @@
       "clef": 78,
       "unscored": 5,
       "sequence": 48,
-      "ready": 45,
+      "unsupportedReturns": [
+        20,
+        24,
+        43,
+        50,
+        52
+      ],
+      "ready": 40,
       "recovery": [
         14,
         16,
@@ -924,7 +931,9 @@
             "blue"
           ],
           "sequenceMatches": true,
-          "flags": [],
+          "flags": [
+            "Unsupported return wording"
+          ],
           "prism": "supported",
           "swapped": "contradicted"
         },
@@ -967,7 +976,9 @@
             "blue"
           ],
           "sequenceMatches": true,
-          "flags": [],
+          "flags": [
+            "Unsupported return wording"
+          ],
           "prism": "supported",
           "swapped": "contradicted"
         },
@@ -1166,7 +1177,9 @@
             "red"
           ],
           "sequenceMatches": true,
-          "flags": [],
+          "flags": [
+            "Unsupported return wording"
+          ],
           "prism": "supported",
           "swapped": "contradicted"
         },
@@ -1238,7 +1251,9 @@
             "blue"
           ],
           "sequenceMatches": true,
-          "flags": [],
+          "flags": [
+            "Unsupported return wording"
+          ],
           "prism": "supported",
           "swapped": "contradicted"
         },
@@ -1258,7 +1273,9 @@
             "red"
           ],
           "sequenceMatches": true,
-          "flags": [],
+          "flags": [
+            "Unsupported return wording"
+          ],
           "prism": "supported",
           "swapped": "contradicted"
         }
@@ -1275,6 +1292,7 @@
       "clef": 50,
       "unscored": 0,
       "sequence": 50,
+      "unsupportedReturns": [],
       "ready": 50,
       "recovery": [],
       "repairs": 0,
@@ -2200,6 +2218,7 @@
       "clef": 49,
       "unscored": 0,
       "sequence": 49,
+      "unsupportedReturns": [],
       "ready": 49,
       "recovery": [],
       "repairs": 0,

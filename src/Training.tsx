@@ -75,7 +75,7 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
     </>}
    </details>}
    {oversize&&<p role="alert">This array selection exceeds 64 MiB. Reduce action steps or turn off NumPy arrays.</p>}
-   <p>{result.removed.toLocaleString('en-US')} rows trimmed · {result.pending} pending. {semantic?'Includes original and relabelled CSVs, tasks, evidence and review notes.':'Includes two CSV files and review notes.'} The manifest links to the source cameras. Video stays separate.</p>
+   <p>{result.removed.toLocaleString('en-US')} rows trimmed · {result.pending} pending. {semantic?'Includes both CSV versions, tasks, evidence and review notes. Linked grips may reference omitted episodes.':'Includes two CSV files and review notes.'} The manifest links to the source cameras. Video stays separate.</p>
    {!result.rows?<p>{semantic?'Confirm a label or enable draft proposals.':'Keep an episode or include unreviewed data to export.'}</p>:(!result.train||!result.validation)&&<p>Only one partition has eligible episodes.</p>}
    {error&&<p role="alert">{error}</p>}
    <button disabled={!result.rows||oversize} onClick={save}><Download/>Download {result.pending?'draft':'split'} ZIP</button>

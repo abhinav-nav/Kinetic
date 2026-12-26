@@ -2,7 +2,7 @@ import {auditTrajectory,trajectoryDemo,type TrajectoryEpisode as Episode,type Tr
 
 import {checkedFlag,type LabelFlag} from './labelFlags.ts'
 export type Decision='keep'|'exclude'|'flag'
-import {canUse,omittedTargets} from './semantic.ts'
+import {canUse,omittedTargets,returnConflict} from './semantic.ts'
 export type Review={decision?:Decision,note?:string,accepted?:string,flag?:LabelFlag}
 import type {Field,FieldResult} from './field.ts'
 export function fromField(d:FieldResult,episodeId=0):Dataset{
@@ -37,6 +37,7 @@ export function queue(data:Dataset,filter:string,semantic:boolean){
   switch(filter){
    case 'all':return true
    case 'recovery':return semantic&&label?.proposed.kind==='recovery'
+   case 'returns':return semantic&&returnConflict(label)
    case 'unresolved':return semantic&&!canUse(label)
    case 'flagged':return checks[v.episodeIndex]?.decision==='flag'
    case 'eligible':return semantic&&canUse(label)&&v.status!=='hold'&&checks[v.episodeIndex]?.decision!=='flag'

@@ -48,7 +48,7 @@ class TrainingInterop(unittest.TestCase):
             self.assertEqual(row['validationWindows'], sum(g['windows'] for g in row['groups']))
             counts[0] += row['trainWindows']
             counts[1] += row['validationWindows']
-        self.assertEqual(counts, [45813, 11134])
+        self.assertEqual(counts, [43555, 11134])
         result['datasets']['ur5']['scores'][0]['worst']['episode'] += 1
         self.assertFalse(matches(result, reference))
 
@@ -106,7 +106,39 @@ class TrainingInterop(unittest.TestCase):
                 count += n
                 targets += int(a['action_is_pad'].sum())
                 padded += int((a['state_is_pad'].any(axis=1) | a['action_is_pad'].any(axis=1)).sum())
-        self.assertEqual((count, targets, padded, would_cross), (59251, 17280, 2304, 2208))
+        self.assertEqual((count, targets, padded, would_cross), (56913, 16680, 2224, 2128))
+
+    def test_return_evidence_survives_omitted_predecessor(self):
+        # Only episode 16 is included. Earlier grip metadata stays available independently.
+        path = self.copy('ur5-fixture')
+        file = path / 'training/annotations.jsonl'
+        label = json.loads(file.read_text())
+        self.assertEqual(label['prior_grips']['episode_index'], 15)
+        self.assertEqual([e['color'] for e in label['prior_grips']['events']], ['red', 'blue'])
+        self.assertEqual(len(load_windows(path, 'validation')['episode_index']), 316)
+        label['prior_grips']['events'].pop()
+        file.write_text(json.dumps(label) + '\n')
+        with self.assertRaisesRegex(ValueError, 'Unsupported return'):
+            load_windows(path, 'validation')
+
+    def test_unrelated_recording_cannot_supply_earlier_evidence(self):
+        path = self.copy('ur5-fixture')
+        file = path / 'training/annotations.jsonl'
+        label = json.loads(file.read_text())
+        label['prior_grips']['episode_index'] = 13
+        label['annotation']['window']['first'] = 13
+        file.write_text(json.dumps(label) + '\n')
+        with self.assertRaisesRegex(ValueError, 'Earlier grip'):
+            load_windows(path, 'validation')
+
+    def test_return_claim_requires_a_scene_change_on_the_same_target(self):
+        path = self.copy('ur5-fixture')
+        file = path / 'training/annotations.jsonl'
+        label = json.loads(file.read_text())
+        label['annotation']['window']['scene']['choice'] = 'red'
+        file.write_text(json.dumps(label) + '\n')
+        with self.assertRaisesRegex(ValueError, 'Unsupported return'):
+            load_windows(path, 'validation')
 
     def test_confirmed_trimmed_episode_retains_original_frames(self):
         path = self.folder / 'so101-fixture'

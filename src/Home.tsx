@@ -125,7 +125,7 @@ function Top(){
 const stack=[
  ['Clef','Identify the object between the gripper fingers. Compare tabletop positions across a recording cut.'],
  ['Sarvam 105B','Write an instruction for the actions in this segment. Kinetic preserves constraints from the source task.'],
- ['105B Conversations','Rewrite proposals that fail to parse or assign a return action to the wrong object.'],
+ ['105B Conversations','Retry malformed instructions, incorrect color sequences and missing return actions.'],
  ['Sarvam Prism','Check the object order and destination against the evidence. Kinetic also checks the sequence with code.'],
  ['EmbeddingGemma 2','Find similar instructions in other recordings so a reviewer can compare examples.']
 ]
@@ -173,15 +173,42 @@ async function downloadBenchmark(){
  a.click()
  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
+function ReturnExample(){
+ const panel=useRef<HTMLElement>(null)
+ const [show,reveal]=useState(false)
+ useEffect(()=>{
+  const observer=new IntersectionObserver(([entry])=>{
+   if(entry.isIntersecting){reveal(true);observer.disconnect()}
+  },{rootMargin:'300px'})
+  observer.observe(panel.current!)
+  return ()=>observer.disconnect()
+ },[])
+ return <article ref={panel} className="return-story">
+  <div>
+   <span className="micro">UR5 · Withheld from training</span>
+   <h3>What justifies the word “return”?</h3>
+   <p>Sarvam 105B proposed “Return the red cylinder to the storage box.” Prism marked the color and destination as supported. The wrist camera shows the robot handling a blue cube in the earlier segment. There’s no recorded earlier grip on the red cylinder.</p>
+   <p>Kinetic withheld five instructions where the word “return” lacked a matching earlier grip.</p>
+   <a className="text-link" href="/?station&set=ur5&episode=43&labels&queue=returns">Inspect the five conflicts <ArrowUpRight/></a>
+  </div>
+  <div className="return-pair">{([[42,169,'Blue cube'],[43,128,'Red cylinder']] as const).map(([id,f,object])=>
+   <a key={id} href={'/?station&set=ur5&episode='+id+'&labels'} aria-label={'Inspect '+object+' at wrist frame '+f}>
+    <video muted playsInline preload="auto" src={show?'/assets/field-ur5-'+id+'-1.mp4':undefined} onLoadedMetadata={e=>e.currentTarget.currentTime=(f+.1)/30}/>
+    <span className="micro">Ep {id} · F{f}</span>{object}
+   </a>)}</div>
+ </article>
+}
+
 function Benchmarks(){
  return <section id="benchmarks" className="section-block">
   <div className="section-id"><span>04</span> Benchmarks</div>
-  <h2>From 153 episodes to 144 labels for review</h2>
+  <h2>From 153 episodes to 139 labels for review</h2>
   <div className="numbers">
    <div><strong>177 <i>/</i> 178</strong><p>Wrist frames where Clef matched the visual reference for red or blue. A pixel color rule matched 175.</p></div>
    <div><strong>17 <i>/</i> 19</strong><p>Tagged UR5 cuts where Clef flagged displacement. It also flagged 2 of 15 continuous controls. A pixel rule flagged 14 cuts and 3 controls.</p></div>
   </div>
   <p className="limitations">Kinetic found 9 possible recoveries. One had a single-frame gripper pulse and was withheld. These checks use selected frames and known recording boundaries. A reviewer still needs to verify the action and outcome.</p>
+  <ReturnExample/>
   <div className="bench-links"><button className="text-link" onClick={()=>void downloadBenchmark()}>Download benchmark data <Download/></button>
    <a href="#forecast" className="text-link">See training check <ArrowDown/></a>
   </div>

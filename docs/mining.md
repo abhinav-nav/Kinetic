@@ -10,6 +10,16 @@ The triangle beside each wrist reference plays that grip in context. Playback st
 
 Choose **Review recoveries** to inspect the nine possible re-picks. One includes a one-frame pulse and stays withheld. **Keep** in Motion audit accepts the recording only. **Confirm label** in Training labels also accepts the exact wording. If you kept the motion first, return to **Training labels** to confirm its instruction directly. Reopen an episode to change a decision. **Prepare split** defaults to confirmed labels in this view. Explicitly enabling the draft checkbox can add eligible pending episodes. No draft includes holds, exclusions or flagged semantic labels. Each split includes original CSVs, training CSVs with remapped task indices, a task dictionary, evidence records, source offsets, checksums and review decisions. Video stays separate. Use the included Python reader on an extracted labelled ZIP.
 
+## Check whether a return is supported
+
+In **Training labels**, select **Return conflicts**. Open UR5 episode 43 and choose **Compare the cut**. The proposed instruction says to return the red cylinder. Clef identified red at F128. Prism checked the current colors and box destination and marked them as supported. It had no earlier frames. Select the linked episode 42 button to see the only earlier sustained grip at F169. That object was blue.
+
+Kinetic checks two conditions for each return. A grip on the same color must last at least five frames in the earlier segment of the same recording, and Clef must indicate displacement of that color across the cut. A continuous control cannot supply earlier evidence. Wording that leaves a return action ambiguous also goes to review. This check covers the two supported English object profiles. It cannot identify a particular instance among multiple objects of one color or establish a successful pick.
+
+Five UR5 instructions passed the color and destination check without enough evidence for “return”. Episodes 20, 24, 50 and 52 lack an earlier sustained grip. Episode 43 lacks an earlier grip on red. They account for 2,338 rows. Kinetic retains the proposals and evidence, blocks confirmation and omits the rows from semantic training splits, including drafts. The eight eligible recovery candidates are unchanged. The stricter check reuses the same 267 model responses.
+
+For paired segments, `training/annotations.jsonl` includes `prior_grips` with the earlier episode ID and observed grip events, even if that segment is omitted. The reader verifies the source group, physical frame range, reported color, displacement and action wording. Keep these references separate from training inputs. All review files and label sidecars are local and unsigned. A consistency check cannot authenticate a recording. Recreate older sidecars from a copy of the prepared folder without the old sidecar. Never overwrite the original. Decisions are bound to the original run.
+
 ## Flag a label for correction
 
 1. In **Training labels**, pause on the frame that best shows the issue. For instance, open F257 in UR5 episode 16 to inspect the release. Choose **Flag label**. The dialog shows the camera and frame that will be pinned. Choose a reason and optionally add a comment or suggested instruction.
@@ -49,7 +59,7 @@ task_ids = data["task_index"][batch]
 
 Indices are local to one partition and repeat the nearest retained sample at either end. Ignore padded states and compute loss only where `loss_mask` is true. Normalize over valid entries. Fit any normalization statistics on the training partition alone. Read channel names from `manifest.json`, instruction text from `training/tasks.jsonl` and per-episode camera files from the manifest. `camera_frame` already includes the original frame offset. Keep future actions, release outcomes and review evidence out of model observations.
 
-For the combined drafts, substitute `"ur5"`, `"so101"` or `"d1v1"` for `"."` and explicitly set `allow_draft=True` for offline inspection. Run `npm run test:training` from source with NumPy installed to reproduce the boundary comparison. Across six partitions the default settings give 56,947 complete windows and 2,304 with some padding. Padding only the outer edges of each flat partition would mix episodes in 2,208 windows. Checking every exported row showed zero crossings. The masks exclude 17,280 action positions and 144 state positions. These results measure data integrity and do not estimate policy performance.
+For the combined drafts, substitute `"ur5"`, `"so101"` or `"d1v1"` for `"."` and explicitly set `allow_draft=True` for offline inspection. Run `npm run test:training` from source with NumPy installed to reproduce the boundary comparison. Across six partitions the default settings give 54,689 complete windows and 2,224 with some padding. Padding only the outer edges of each flat partition would mix episodes in 2,128 windows. Checking every exported row showed zero crossings. The masks exclude 16,680 action positions and 139 state positions. These results measure data integrity and do not estimate policy performance.
 
 ## Test the export on a held-out command
 
@@ -66,11 +76,11 @@ For each dataset, the script reads both partitions through the same validator as
 
 The default 16 actions cover offsets 0 through 15. We compare offsets 1, 8 and 15. Shorter exports skip unavailable offsets and each export also tests its last step. UR5 targets are XYZ translation. SO-101 targets are five arm joints. Both omit gripper targets. For each channel, divide absolute error by the training target standard deviation. Average over channels and valid windows within each validation group, then weight groups equally. UR5 has recording IDs. The two SO-101 sets have only episode IDs, so related recordings could occur on both sides.
 
-At 15 frames or 500 ms, 45,813 training windows and 11,134 held-out windows remained across the three separate models.
+At 15 frames or 500 ms, 43,555 training windows and 11,134 held-out windows remained across the three separate models.
 
 | Dataset | Validation windows | Hold | Ridge | Error change | Groups with lower error |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| UR5 | 3,308 | 0.3189 | 0.2123 | −33.4% | 6 of 6 |
+| UR5 | 3,308 | 0.3167 | 0.2116 | −33.2% | 6 of 6 |
 | SO-101 red | 3,568 | 0.3130 | 0.3172 | +1.4% | 4 of 10 |
 | SO-101 blue | 4,258 | 0.2057 | 0.1624 | −21.1% | 10 of 10 |
 
@@ -120,7 +130,7 @@ Run `npm run mine -- --folder /path/to/prepared` for a cache-only run. For live 
 
 | Dataset | Episodes | Wrist matches with Clef | Pixel rule | Eligible for review |
 |---|---:|---:|---:|---:|
-| UR5 | 53 | 78 / 78 | 75 / 78 | 45 |
+| UR5 | 53 | 78 / 78 | 75 / 78 | 40 |
 | SO-101 red | 50 | 50 / 50 | 50 / 50 | 50 |
 | SO-101 blue | 50 | 49 / 50 | 50 / 50 | 49 |
 
@@ -130,6 +140,6 @@ Run `npm run mine -- --folder /path/to/prepared` for a cache-only run. For live 
 | Color centroid moved over 24 pixels | 14 / 19 | 3 / 15 |
 | Clef | 17 / 19 | 2 / 15 |
 
-There were 147 proposals and 144 cleared all automated checks. Five clips had no sustained pick. One had an ambiguous wrist view. Two scene changes remained unresolved. One had a brief pulse. The ordered color sequence matched the reference in 147 of 148 episodes with sustained intervals. This does not measure the full meaning of an instruction. Prism accepted one color-swapped control. Repeated inputs were cached, so the 147 swaps represent just 15 distinct control inputs. No one has certified the pending labels. There is no policy success measurement, physical deployment or safety claim.
+There were 147 proposals and 139 cleared all automated checks. Five clips had no sustained pick. One had an ambiguous wrist view. Two scene changes remained unresolved. One had a brief pulse. Five more proposed returning an object without a matching earlier grip. The ordered color sequence matched the reference in 147 of 148 episodes with sustained intervals. This does not measure the full meaning of an instruction. Prism accepted one color-swapped control. Repeated inputs were cached, so the 147 swaps represent just 15 distinct control inputs. No one has certified the pending labels. There is no policy success measurement, physical deployment or safety claim.
 
 The recorded batch used 267 distinct calls across five models via Sarvam Token Factory. The [listed rates](https://docs.sarvam.ai/api/getting-started/pricing) and recorded token counts give an estimated ₹1.42 for this batch including controls. The report records request counts, token use and observed median latencies. The estimate excludes earlier experiments and failed reservations. See [attribution and source revisions](field.md).

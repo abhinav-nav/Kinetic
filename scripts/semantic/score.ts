@@ -2,7 +2,8 @@ import {readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {keys,root,picks,picture,input,windows,type Robot} from './evidence.ts'
 import {hash,type Usage} from './gateway.ts'
-import type {Label,Score} from '../../src/semantic.ts'
+import {validate} from '../../src/sidecar.ts'
+import {returnConflict,type Label,type Score} from '../../src/semantic.ts'
 import reference from './reference.json'
 
 // Recompute from published responses on a clean checkout. Never contact the gateway.
@@ -40,7 +41,8 @@ function matrix(rows:{truth:boolean,guess:boolean}[]){
 }
 const sections=[]
 for(const key of keys){
- const ps=picks(key),ls=run.datasets[key],{p}=input(key)
+ const ps=picks(key),ls=run.datasets[key],d=input(key),{p}=d
+ validate(d,ls)
  const controls:Record<number,Score>=saved?saved.controls[key]:JSON.parse(readFileSync(root+'/'+key+'-controls.json','utf8'))
  controlsByKey[key]=controls
  if(Object.values(controls).some(c=>run.receipts[c.id]?.model!=='sarvam-prism'))throw Error('Missing Prism receipt')
@@ -61,6 +63,7 @@ for(const key of keys){
  const expected=labels.filter(x=>x.truth.length)
  sections.push({key,repo:p.repo,revision:p.revision,episodes:ls.length,frames:p.frames,picks:ps.length,local:count(rows.map(r=>r.baseline===r.expected)),clef:count(rows.map(r=>r.clef===r.expected)),
   unscored:ls.length-expected.length,sequence:count(expected.map(x=>x.sequenceMatches)),
+  unsupportedReturns:ls.filter(returnConflict).map(x=>x.episode),
   ready:ls.filter(x=>!x.flags.length).length,recovery:ls.filter(x=>x.proposed.kind==='recovery').map(x=>x.episode),
   repairs:ls.filter(x=>x.proposed.repair).length,
   proposed:labels.filter(x=>x.prism).length,supported:labels.filter(x=>x.prism==='supported').length,

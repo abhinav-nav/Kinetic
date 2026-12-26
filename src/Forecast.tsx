@@ -59,7 +59,7 @@ export function Forecast(){
   <details><summary>How we measured this</summary>
    <p>For each dataset and horizon, ridge regression predicts the change from the previous command using two recorded states and their difference. Hold repeats that command. Both use the same valid windows, without padding or future observations.</p>
    <p>Each held-out UR5 recording gets equal weight. The two SO-101 datasets lack recording IDs, so each episode gets equal weight. The links open the largest average error for each set and highlight its worst channel.</p>
-   <p>These 144 draft episodes passed automated checks and still need human review. The model receives no label text or images. This tests the exported signals. It cannot establish gains from relabelling or success on a robot.</p>
+   <p>These 139 draft episodes passed automated checks and still need human review. The model receives no label text or images. This tests the exported signals. It cannot establish gains from relabelling or success on a robot.</p>
   </details>
   <button className="text-link" onClick={download}>Download forecast results <Download/></button>
  </section>

@@ -7,7 +7,7 @@ import {readTabReview,saveTabReview} from '../src/reviewSession.ts'
 import {makeFlag,checkedFlag,exportFlags,previewFlags,isFlagFile} from '../src/labelFlags.ts'
 import {attach} from '../src/mining.ts'
 import {importLabels,validate} from '../src/sidecar.ts'
-import {canUse,type Label} from '../src/semantic.ts'
+import {canUse,checkReturns,returnConflict,type Label} from '../src/semantic.ts'
 import {context,guard,profile} from '../src/evidence.ts'
 import {decide,fromField,restoreReview,reviewFile,queue,reviewed} from '../src/desk.ts'
 import {countWindows,defaultWindows} from '../src/actionWindows.ts'
@@ -25,7 +25,7 @@ async function recording(key:Key='ur5'){
  return {d,buffer,labels:d.field.annotations!.labels}
 }
 test('all camera references, gripper intervals and review gates rejoin the recorded set',async()=>{
- for(const [key,total,ready,rows] of [['ur5',78,45,18911],['so101',50,50,19178],['d1v1',50,49,21162]] as const){
+ for(const [key,total,ready,rows] of [['ur5',78,40,16573],['so101',50,50,19178],['d1v1',50,49,21162]] as const){
   const {d,labels}=await recording(key)
   validate(d,labels)
   assert.equal(labels.flatMap(l=>l.events).length,total)
@@ -128,8 +128,8 @@ test('filtered decisions wrap within the review queue and retain withheld cases 
  const {d}=await recording()
  let data=fromField(d,16)
  assert.equal(queue(data,'subset',true).length,19)
- assert.equal(queue(data,'eligible',true).length,45)
- assert.equal(queue(data,'unresolved',true).length,8)
+ assert.equal(queue(data,'eligible',true).length,40)
+ assert.equal(queue(data,'unresolved',true).length,13)
  assert.equal(queue(data,'recovery',false).length,0)
  assert.deepEqual(queue(data,'recovery',true).map(x=>x.n),[14,16,18,22,28,33,35,41,46])
  for(const expected of [16,18,22,28,33,35,41,46,14]){
@@ -196,7 +196,7 @@ test('recording holdout exposes a validation-only instruction and counts recover
  const data=fromField(d)
  const draft=plan(data,{...opt,pending:true})
  const coverage=taskCoverage(data,draft)
- assert.deepEqual(coverage.train,{instructions:12,recoveries:6})
+ assert.deepEqual(coverage.train,{instructions:9,recoveries:6})
  assert.equal(coverage.validation.recoveries,2)
  assert.deepEqual(coverage.validationOnly,[{instruction:labels[16].proposed.instruction,episodes:[16],rows:316}])
  const confirmed=decide({...data,episode:16},'keep',true)
@@ -215,7 +215,7 @@ test('a flag withdraws a prior confirmation and blocks raw and labelled splits, 
  assert.equal(changed.episode,16)
  assert.equal(changed.checks[16].accepted,undefined)
  assert.equal(queue(changed,'flagged',true).length,1)
- assert.equal(queue(changed,'eligible',true).length,44)
+ assert.equal(queue(changed,'eligible',true).length,39)
  assert.equal(queue(changed,'pending',true).length,52)
  assert.throws(()=>decide(changed,'keep',true),/Reopen/)
  assert.throws(()=>decide(changed,'flag'),/evidence/)
@@ -280,7 +280,7 @@ test('a suggested correction on a withheld proposal cannot relax a machine hold'
  const data=fromField(d,22)
  const flag=makeFlag(d.field,22,{reason:'action',camera:1,frame:0,comment:'Pulse too short.',suggestion:'Return the blue cube to the box.'})
  const flagged=decide(data,'flag',false,'all',true,flag)
- assert.equal(queue(flagged,'unresolved',true).length,8)
+ assert.equal(queue(flagged,'unresolved',true).length,13)
  const clear=decide(flagged,undefined)
  assert.throws(()=>decide(clear,'keep',true))
  assert.equal(plan(clear,{...opt,pending:true}).items[22].split,'omit')
@@ -320,4 +320,52 @@ test('flag imports preview the complete batch and bind immutable evidence before
  assert.throws(()=>previewFlags(reviewed,a+'\n'+JSON.stringify(wrong)),/Flag 2/)
  assert(reviewed.checks[16].accepted)
  assert.equal(reviewed.checks[18],undefined)
+})
+
+test('return wording needs a matching earlier grip and displacement even when Prism supports the colors',async()=>{
+ const {d,labels}=await recording()
+ const data=fromField(d)
+ const queueIds=[20,24,43,50,52]
+ assert.deepEqual(labels.filter(returnConflict).map(l=>l.episode),queueIds)
+ assert.deepEqual(bench.sections[0].unsupportedReturns,queueIds)
+ assert.deepEqual(queue(data,'returns',true).map(x=>x.n),queueIds)
+ assert.equal(queue(data,'returns',false).length,0)
+ const draft=plan(data,{...opt,pending:true})
+ for(const episode of queueIds){
+  const l=labels[episode]
+  assert.equal(l.check?.choice,'supported')
+  assert.equal(l.proposed.kind,'transfer')
+  assert.match(l.proposed.instruction,/return/i)
+  assert.equal(draft.items[episode].split,'omit')
+  assert.throws(()=>decide({...data,episode},'keep',true))
+ }
+ const tampered=structuredClone(labels)
+ tampered[43].flags=[]
+ assert.throws(()=>validate(d,tampered),/flags/)
+ const clips=unzipSync(exportSplit(data,{...opt,pending:true}))
+ const included=strFromU8(clips['training/annotations.jsonl']).trim().split('\n').map(line=>JSON.parse(line))
+ assert.equal(included.length,40)
+ assert(!included.some(a=>queueIds.includes(a.episode_index)))
+ const row=included.find(a=>a.episode_index===16)
+ assert.deepEqual(row.prior_grips,{episode_index:15,events:labels[15].events})
+})
+
+test('the action validator binds each return to its own pick, including the second object',async()=>{
+ const {labels}=await recording()
+ const l=labels[14],e=context('',l.events,l.window,labels[13].events)
+ assert.deepEqual(e.current.map(x=>x.color),['blue','red'])
+ assert.equal(checkReturns(e,l.proposed),undefined)
+ for(const instruction of [
+  'Return the blue cube and return the red cylinder to the box.',
+  'Return the blue cube and place the red cylinder in the box.',
+  'Place the blue cube and the red cylinder back in the box.',
+  'Place the blue cube and do not return the red cylinder to the box.',
+  'Return the blue cube and the red cylinder to the box.'
+ ])assert(checkReturns(e,{...l.proposed,instruction}),instruction)
+ for(const displacement of ['blue','none','unobserved'])
+  assert(checkReturns({...e,displacement},l.proposed))
+ const events=labels[13].events.map(o=>({...o,open:o.close+4}))
+ assert(checkReturns(context('',l.events,l.window,events),l.proposed))
+ const twice={...e,displacement:'both',priorColors:['red','blue']}
+ assert.equal(checkReturns(twice,{...l.proposed,instruction:'Return the blue cube and return the red cylinder to the box.'}),undefined)
 })

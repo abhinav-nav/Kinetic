@@ -1,16 +1,13 @@
 import {z} from 'zod'
 import {choice,answer,Gateway} from './gateway.ts'
-import type {Evidence,Proposal} from '../../src/semantic.ts'
+import {observedSteps,type Evidence,type Proposal} from '../../src/semantic.ts'
 
 const spec={
  type:'object',additionalProperties:false,required:['instruction'],
  properties:{instruction:{type:'string'}}
 }
 export async function propose(g:Gateway,e:Evidence){
- const steps=e.current.map(({color})=>({
-  color,previouslyHandled:e.priorColors.includes(color),
-  displacementDetected:[color,'both'].includes(e.displacement)
- }))
+ const steps=observedSteps(e)
  const repeat=steps.some(s=>s.previouslyHandled&&s.displacementDetected)
  const kind:Proposal['kind']=!steps.length||steps.some(s=>s.color==='unclear')?'inspect':repeat?'recovery':'transfer'
  const {id,result}=await g.call('sarvam-105b',{

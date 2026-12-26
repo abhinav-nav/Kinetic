@@ -1,6 +1,6 @@
 import {cycles,type Cycle} from './cycles.ts'
 import type {Pack,FieldResult} from './field.ts'
-import {concerns,type Evidence,type Label} from './semantic.ts'
+import {concerns,checkReturns,type Evidence,type Label} from './semantic.ts'
 
 import {checkRecording} from './recordingLayout.ts'
 
@@ -67,7 +67,8 @@ export function guard(e:Evidence,events:Label['events'],proposed:Label['proposed
  if(part==='post'&&['none','unclear','unobserved'].includes(e.displacement))flags.push('Scene change unresolved')
  const repeats=e.current.filter(o=>e.priorColors.includes(o.color)&&[o.color,'both'].includes(e.displacement))
  if(proposed.kind==='recovery'&&!repeats.length)flags.push('Unsupported recovery')
- if(repeats.some(x=>proposed.kind!=='recovery'||!proposed.instruction.toLowerCase().includes('return the '+x.color)))flags.push('Recovery target mismatch')
+ const conflict=checkReturns(e,proposed)
+ if(conflict)flags.push(conflict)
  if(e.task.includes('outside')&&proposed.instruction&&!proposed.instruction.endsWith('Leave all other objects outside the box.'))flags.push('Missing distractor constraint')
  if(!e.task.includes('cylinder')&&e.current.some(o=>o.color!=='unclear'&&/\b(red|blue)\b/.test(e.task)&&!e.task.includes(o.color)))flags.push('Source color conflict')
  return flags

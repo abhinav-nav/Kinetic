@@ -24,6 +24,10 @@ Choose **Open LeRobot folder** for a [prepared local recording](docs/field.md). 
 
 Imported CSV and JSONL logs open in Signals. The optional three-axis model is illustrative. Use it only for matching joint offsets in radians. Overview keeps your work in memory as you switch station tools. For installed datasets, **Save review in this tab** can restore decisions and notes on reload. Uncheck it to clear that dataset’s tab copy. Imported folders and logs stay in memory only. Export before you replace the data, reload or leave the station.
 
+## Check a disputed return
+
+The **Return conflicts** filter lists five UR5 proposals that passed Prism’s check of the colors and destination. Open episode 43. **Compare the cut** explains why the proposed return is withheld. Select **Episode 42 · blue F169** to inspect the earlier grip. The later grip was red. Confirmation is disabled, and the draft export also omits the disputed label.
+
 ## Inspect a forecasting error
 
 Under **Benchmarks**, follow **See training check**. Switch between one, eight and fifteen frames ahead. **Largest miss** on UR5 at fifteen frames opens episode 25. Jump from **Input F152** to **Target F167**, or replay the movement with context. The recorded Z command rose faster than the forecast. This tells you where to inspect the signals. It does not mean a reviewer should reject the example. **All forecasts** opens a separate tab to preserve your station.

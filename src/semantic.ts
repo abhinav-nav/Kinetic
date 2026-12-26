@@ -6,6 +6,34 @@ export type Label={
  episode:number,events:(Observation&{model:Score})[],window?:{first:number,last:number,left:number,right:number,scene:Score},
  proposed:Proposal&{id:string},check?:Score,flags:string[],related:{episode:number,score:number}[]
 }
+export const unsupportedReturn='Unsupported return wording'
+export function returnConflict(l?:Label){return !!l?.flags.includes(unsupportedReturn)}
+export function observedSteps(e:Evidence){
+ return e.current.map(({color})=>({
+  color,previouslyHandled:e.priorColors.includes(color),
+  displacementDetected:[color,'both'].includes(e.displacement)
+ }))
+}
+
+// Only the two English object profiles in the annotation prompt are supported.
+// If a caption says Return, every action must be explicitly bound to its own color.
+// A shared verb ("Return red and blue") or a negation is ambiguous. Hold for review.
+export function checkReturns(e:Evidence,p:Proposal){
+ const words=p.instruction.toLowerCase()
+ const steps=observedSteps(e)
+ const expected=steps.map(s=>s.previouslyHandled&&s.displacementDetected)
+ const claims=Array.from(words.matchAll(/\b(place|return)\s+(?:the\s+)?(red|blue)\b/g))
+ const recoveryWords=words.match(/\b(?:return(?:s|ed|ing)?|back|again|restor(?:e|es|ed|ing))\b/g)??[]
+ if(!recoveryWords.length)return expected.some(Boolean)?'Recovery target mismatch':undefined
+ if(!expected.some(Boolean))return unsupportedReturn
+ if(p.kind!=='recovery'||claims.length!==steps.length||/\b(?:not|never|avoid|don't|skip)\b/.test(words)||
+    recoveryWords.length!==claims.filter(([,verb])=>verb==='return').length)return 'Recovery target mismatch'
+ for(const [i,[,verb,color]] of claims.entries()){
+  if(steps[i].color!==color||expected[i]&&verb!=='return')return 'Recovery target mismatch'
+  if(!expected[i]&&verb==='return')return unsupportedReturn
+ }
+}
+
 export function concerns(e:Evidence,p:Proposal,check?:Score){
  const flags:string[]=[]
  const valid=e.current.filter(x=>x.open-x.close>=5)

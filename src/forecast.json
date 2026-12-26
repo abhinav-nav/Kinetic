@@ -9,8 +9,8 @@
     "ur5": {
       "repo": "EvntCN/ur5-pickplace-2obj",
       "revision": "cf97f1fe4c89049a58195ff6ef3c95fbaf079f39",
-      "run": "314f4475826646f5504ee148ad06ec1060a861e5acac1388236e539f0d9f0602",
-      "manifestSha256": "28eef7330f850b53af3cb49954f8d7e2804e31139857974e44cc53a847c9af86",
+      "run": "63e06c9333219d8c7774f1b4995c45fd4cfdfa486df8edb1b77043c4b99b7fe1",
+      "manifestSha256": "725aea14e6c53f4b8a8a62dc4421195ab5a1721c86ad58c27b190fedf543733d",
       "draft": true,
       "groupUnit": "recording",
       "fps": 30,
@@ -36,13 +36,13 @@
       "scores": [
         {
           "step": 1,
-          "trainWindows": 15401,
+          "trainWindows": 13073,
           "validationWindows": 3420,
-          "trainGroups": 27,
+          "trainGroups": 23,
           "validationGroups": 6,
-          "ridge": 0.0268802,
-          "hold": 0.0415281,
-          "reductionPct": 35.2724356,
+          "ridge": 0.026708,
+          "hold": 0.0412118,
+          "reductionPct": 35.1934323,
           "groupsImproved": 6,
           "groups": [
             {
@@ -50,16 +50,16 @@
                 4
               ],
               "windows": 583,
-              "ridge": 0.0333167,
-              "hold": 0.0446589
+              "ridge": 0.0332088,
+              "hold": 0.0444007
             },
             {
               "episodes": [
                 9
               ],
               "windows": 472,
-              "ridge": 0.0337947,
-              "hold": 0.0508932
+              "ridge": 0.0335743,
+              "hold": 0.0505763
             },
             {
               "episodes": [
@@ -67,16 +67,16 @@
                 16
               ],
               "windows": 741,
-              "ridge": 0.0250236,
-              "hold": 0.040173
+              "ridge": 0.0248834,
+              "hold": 0.0398368
             },
             {
               "episodes": [
                 25
               ],
               "windows": 328,
-              "ridge": 0.0213941,
-              "hold": 0.0389965
+              "ridge": 0.0211624,
+              "hold": 0.0386029
             },
             {
               "episodes": [
@@ -84,22 +84,22 @@
                 35
               ],
               "windows": 811,
-              "ridge": 0.0249746,
-              "hold": 0.0378574
+              "ridge": 0.0248348,
+              "hold": 0.0375771
             },
             {
               "episodes": [
                 44
               ],
               "windows": 485,
-              "ridge": 0.0227772,
-              "hold": 0.0365898
+              "ridge": 0.0225839,
+              "hold": 0.0362771
             }
           ],
           "scale": [
-            0.0589014,
-            0.1072766,
-            0.0573484
+            0.0573357,
+            0.1083399,
+            0.0588911
           ],
           "worst": {
             "episode": 4,
@@ -107,20 +107,20 @@
             "target": 42,
             "channel": "target_x",
             "held": -0.378205,
-            "forecast": -0.3766554,
+            "forecast": -0.3766475,
             "recorded": -0.351832,
-            "meanError": 0.2881711
+            "meanError": 0.2880922
           }
         },
         {
           "step": 8,
-          "trainWindows": 15142,
+          "trainWindows": 12849,
           "validationWindows": 3364,
-          "trainGroups": 27,
+          "trainGroups": 23,
           "validationGroups": 6,
-          "ridge": 0.1232152,
-          "hold": 0.1835863,
-          "reductionPct": 32.8843117,
+          "ridge": 0.1225909,
+          "hold": 0.1822405,
+          "reductionPct": 32.7312441,
           "groupsImproved": 6,
           "groups": [
             {
@@ -128,16 +128,16 @@
                 4
               ],
               "windows": 576,
-              "ridge": 0.1358148,
-              "hold": 0.1958585
+              "ridge": 0.135773,
+              "hold": 0.1947949
             },
             {
               "episodes": [
                 9
               ],
               "windows": 465,
-              "ridge": 0.1469013,
-              "hold": 0.2242931
+              "ridge": 0.1454811,
+              "hold": 0.2229683
             },
             {
               "episodes": [
@@ -145,16 +145,16 @@
                 16
               ],
               "windows": 727,
-              "ridge": 0.1276863,
-              "hold": 0.1778661
+              "ridge": 0.1273648,
+              "hold": 0.1763912
             },
             {
               "episodes": [
                 25
               ],
               "windows": 321,
-              "ridge": 0.1017864,
-              "hold": 0.1739615
+              "ridge": 0.1010996,
+              "hold": 0.1722683
             },
             {
               "episodes": [
@@ -162,22 +162,22 @@
                 35
               ],
               "windows": 797,
-              "ridge": 0.116685,
-              "hold": 0.1671873
+              "ridge": 0.1159429,
+              "hold": 0.166001
             },
             {
               "episodes": [
                 44
               ],
               "windows": 478,
-              "ridge": 0.1104173,
-              "hold": 0.1623512
+              "ridge": 0.1098841,
+              "hold": 0.1610194
             }
           ],
           "scale": [
-            0.0592522,
-            0.1079108,
-            0.0554342
+            0.0577362,
+            0.1090304,
+            0.0567877
           ],
           "worst": {
             "episode": 9,
@@ -185,20 +185,20 @@
             "target": 33,
             "channel": "target_z",
             "held": 0.355927,
-            "forecast": 0.3333429,
+            "forecast": 0.3330924,
             "recorded": 0.289321,
-            "meanError": 0.5553423
+            "meanError": 0.5522577
           }
         },
         {
           "step": 15,
-          "trainWindows": 14883,
+          "trainWindows": 12625,
           "validationWindows": 3308,
-          "trainGroups": 27,
+          "trainGroups": 23,
           "validationGroups": 6,
-          "ridge": 0.2122642,
-          "hold": 0.3189098,
-          "reductionPct": 33.4406986,
+          "ridge": 0.2115841,
+          "hold": 0.3166867,
+          "reductionPct": 33.1881866,
           "groupsImproved": 6,
           "groups": [
             {
@@ -206,16 +206,16 @@
                 4
               ],
               "windows": 569,
-              "ridge": 0.2212453,
-              "hold": 0.3382485
+              "ridge": 0.2225261,
+              "hold": 0.3365139
             },
             {
               "episodes": [
                 9
               ],
               "windows": 458,
-              "ridge": 0.2438067,
-              "hold": 0.3881653
+              "ridge": 0.2408189,
+              "hold": 0.38599
             },
             {
               "episodes": [
@@ -223,16 +223,16 @@
                 16
               ],
               "windows": 713,
-              "ridge": 0.2258025,
-              "hold": 0.3074111
+              "ridge": 0.2260352,
+              "hold": 0.3049535
             },
             {
               "episodes": [
                 25
               ],
               "windows": 314,
-              "ridge": 0.1792757,
-              "hold": 0.305569
+              "ridge": 0.1791619,
+              "hold": 0.3027545
             },
             {
               "episodes": [
@@ -240,22 +240,22 @@
                 35
               ],
               "windows": 783,
-              "ridge": 0.1989598,
-              "hold": 0.290297
+              "ridge": 0.1967876,
+              "hold": 0.2883547
             },
             {
               "episodes": [
                 44
               ],
               "windows": 471,
-              "ridge": 0.204495,
-              "hold": 0.2837681
+              "ridge": 0.2041751,
+              "hold": 0.2815536
             }
           ],
           "scale": [
-            0.0595243,
-            0.108483,
-            0.0538008
+            0.058036,
+            0.1096685,
+            0.0549916
           ],
           "worst": {
             "episode": 25,
@@ -263,9 +263,9 @@
             "target": 167,
             "channel": "target_z",
             "held": 0.188554,
-            "forecast": 0.2277179,
+            "forecast": 0.2278029,
             "recorded": 0.323305,
-            "meanError": 0.7478709
+            "meanError": 0.7330154
           }
         }
       ]
@@ -273,8 +273,8 @@
     "so101": {
       "repo": "Z0217/so101-pick-cube-dataset",
       "revision": "b9561855e37f51239ef81539744063e2039aacea",
-      "run": "314f4475826646f5504ee148ad06ec1060a861e5acac1388236e539f0d9f0602",
-      "manifestSha256": "a3650438643520957af6108b696b1efbfd4525dcbbdca0fd571a2ea2a3a0d287",
+      "run": "63e06c9333219d8c7774f1b4995c45fd4cfdfa486df8edb1b77043c4b99b7fe1",
+      "manifestSha256": "3a28f839b39a99379b3d2de8d02d43c5f27b2198141c61c410871cd865d87b20",
       "draft": true,
       "groupUnit": "episode",
       "fps": 30,
@@ -631,8 +631,8 @@
     "d1v1": {
       "repo": "lsalomme/so101-d1v1-cube-pick-place",
       "revision": "e1f5a9e312bcef6686021c386e0b5eab6c61f32c",
-      "run": "314f4475826646f5504ee148ad06ec1060a861e5acac1388236e539f0d9f0602",
-      "manifestSha256": "63fddec25126dbcdb681bb0b47a321be434dab9d95703a8d7921efdf21167f18",
+      "run": "63e06c9333219d8c7774f1b4995c45fd4cfdfa486df8edb1b77043c4b99b7fe1",
+      "manifestSha256": "81f3086fad5e8e3d713b1ff19e0e9386cb9ee859d7f3a0300d0f8b1ac16e6549",
       "draft": true,
       "groupUnit": "episode",
       "fps": 30,

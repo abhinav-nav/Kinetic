@@ -10,7 +10,7 @@ import {ForecastEvidence,forecastFor,type ForecastCase} from './Forecast.tsx'
 import {FlagEditor,FlagPreview} from './FlagEditor.tsx'
 import {exportFlags,flagReasons,isFlagFile,previewFlags,type LabelFlag} from './labelFlags.ts'
 import {LabelPanel} from './LabelPanel.tsx'
-import {canUse,omittedTargets,type Label} from './semantic.ts'
+import {canUse,omittedTargets,returnConflict,type Label} from './semantic.ts'
 import {readTabReview,saveTabReview} from './reviewSession.ts'
 import {Training} from './Training.tsx'
 import {download} from './archive.ts'
@@ -276,7 +276,7 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
  const batch=field?.annotations,labels=!!batch&&viewLabels
  const [filter,choose]=useState(()=>{
   const name=new URLSearchParams(location.search).get('queue')??'all'
-  if(!field?.key||!['flagged','subset','recovery','eligible','unresolved','pending','hold','inspect','clean','wrap','idle','paired'].includes(name))return 'all'
+  if(!field?.key||!['flagged','subset','returns','recovery','eligible','unresolved','pending','hold','inspect','clean','wrap','idle','paired'].includes(name))return 'all'
   return queue(initial,name,labels).some(item=>item.n===initial.episode)?name:'all'
  })
  const [study,resetStudy]=useState(()=>forecastFor(initial,Number(new URLSearchParams(location.search).get('forecast'))))
@@ -459,7 +459,7 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
    <div className="dk-episodes">
     <div className="dk-line dk-ep-head"><h3>Episodes <span>{visible.length}</span></h3>
      <label><select aria-label="Filter episodes" value={filter} onChange={e=>filterBy(e.target.value)}>
-      <option value="all">All</option>{labels&&<>{batch?.labels.some(l=>l.proposed.kind==='recovery')&&<option value="recovery">Recovery</option>}{hasSubset&&<option value="subset">Fewer targets</option>}<option value="eligible">Eligible</option><option value="flagged">Flagged</option><option value="unresolved">Withheld</option></>}{field?.key==='ur5'&&<><option value="paired">Paired</option><option value="wrap">Wraps</option></>}{field?.key==='so101'&&<option value="idle">Dwell</option>}<option value="pending">Pending</option><option value="hold">Hold</option><option value="inspect">Inspect</option><option value="clean">Clean</option>
+      <option value="all">All</option>{labels&&<>{batch?.labels.some(l=>l.proposed.kind==='recovery')&&<option value="recovery">Recovery</option>}{batch?.labels.some(returnConflict)&&<option value="returns">Return conflicts</option>}{hasSubset&&<option value="subset">Fewer targets</option>}<option value="eligible">Eligible</option><option value="flagged">Flagged</option><option value="unresolved">Withheld</option></>}{field?.key==='ur5'&&<><option value="paired">Paired</option><option value="wrap">Wraps</option></>}{field?.key==='so101'&&<option value="idle">Dwell</option>}<option value="pending">Pending</option><option value="hold">Hold</option><option value="inspect">Inspect</option><option value="clean">Clean</option>
      </select><ChevronsUpDown/></label>
     </div>
     <div className="dk-choices" ref={list}>

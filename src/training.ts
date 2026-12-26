@@ -72,6 +72,7 @@ export function exportSplit(data:Dataset,options:Options,reader?:string,forecast
  const batch=data.field.annotations
  if(options.semantic){
   if(!batch)throw Error('Missing semantic inference results.')
+  const priorById=new Map(batch.labels.map(l=>[l.episode,l.events]))
   const tasks:string[]=[],evidence:unknown[]=[],splits={train:[header],validation:[header]}
   let cursor=0
   for(const [i,item] of report.items.entries()){
@@ -86,8 +87,11 @@ export function exportSplit(data:Dataset,options:Options,reader?:string,forecast
      fields[3]=String(task_index)
      splits[item.split==='train'?'train':'validation'].push(fields.join(','))
     }
+    const w=label.window
+    const earlier=w&&w.first!==w.last?{episode_index:w.first,events:priorById.get(w.first)}:undefined
+    if(earlier&&!earlier.events)throw Error('Missing earlier grip evidence')
     evidence.push({episode_index:item.episode,task_index,task:name,source_task:item.task,split:item.split,
-     review:item.accepted?'confirmed':'draft',first:item.first,endExclusive:item.endExclusive,annotation:label})
+     review:item.accepted?'confirmed':'draft',first:item.first,endExclusive:item.endExclusive,prior_grips:earlier,annotation:label})
    }
    cursor+=p.episodes[i].frames
   }
@@ -101,7 +105,7 @@ export function exportSplit(data:Dataset,options:Options,reader?:string,forecast
   for(const key of ['train','validation'] as const)semanticFiles['training/'+key+'.csv']=strToU8(splits[key].join('\n')+'\n')
  }
  const manifest={
-  version:'kinetic.split.v1',semantics:options.semantic&&batch?{run:batch.run,models:batch.models,
+  version:'kinetic.split.v1',semantics:options.semantic&&batch?{run:batch.run,models:batch.models,returnRule:'kinetic.return.v1',
    mapping:'training/*.csv uses task_index from training/tasks.jsonl. Root CSVs retain the source task indices. No validation of physical success.'}:undefined,source:sourceURL(p),repo:p.repo,revision:p.revision,license:p.license,
   licenseURL:p.license==='CC-BY-4.0'?'https://creativecommons.org/licenses/by/4.0/':undefined,
   transformations:'Flattened Parquet action/state arrays. Original episode, frame, task and timestamps retained. Video references only. Camera SHA-256 values identify the Kinetic viewing proxies.',
