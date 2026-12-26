@@ -16,7 +16,7 @@ test('collect a replacement, compare the incident with its retry and approve onl
  const {ids:[id]}=await post('submit',{projectId,bundle:await pack(original)},token)
  const calls:string[]=[]
  page.on('request',r=>{if(r.method()==='POST')calls.push(new URL(r.url()).pathname)})
- await page.goto(base)
+ await page.goto(base+'/?station')
  await click('Workspace')
  await page.getByLabel('Member name').fill(name)
  await page.getByLabel('Password').fill(password)

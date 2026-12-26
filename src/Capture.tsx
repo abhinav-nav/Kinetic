@@ -23,9 +23,9 @@ import {microphone,post} from './speech.ts'
 const clips={clean,detour,bump}
 const names={clean:'Clean transfer',detour:'Hidden detour',bump:'Camera bump'}
 export type RetryTarget=Pick<Take,'id'|'origin'|'command'>&{projectId?:string}
-type Props={enabled:boolean,parent?:RetryTarget,save:(t:Take)=>Promise<void>,open:(t:Take)=>void,reviewBatch:(id:string)=>void,
+type Props={initialVideo?:File,enabled:boolean,parent?:RetryTarget,save:(t:Take)=>Promise<void>,open:(t:Take)=>void,reviewBatch:(id:string)=>void,
  returnToProject:(projectId:string,takeId:string)=>void}
-export default function Live({enabled,parent,save,open,reviewBatch,returnToProject}:Props){
+export default function Live({initialVideo,enabled,parent,save,open,reviewBatch,returnToProject}:Props){
  const [batch,switchBatch]=useState(false)
  const video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null),url=useRef(''),rid=useRef(0)
  const [cal,calibrate]=useState<Calibration|null>(null),[editing,edit]=useState('')
@@ -110,6 +110,7 @@ export default function Live({enabled,parent,save,open,reviewBatch,returnToProje
    release();operation.current++;mic.current?.cancel()
   }
  },[])
+ useEffect(()=>{if(initialVideo)void setup(initialVideo)},[initialVideo])
  async function setup(f?:File,example?:Clip){
   release();calibrate(null);edit('');setMode(null);err('');setFile('');show([]);verdict(undefined);done(undefined)
   const gen=rid.current,el=video.current!

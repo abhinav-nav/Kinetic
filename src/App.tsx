@@ -5,7 +5,10 @@ import {QAPanel} from './QAPanel.tsx'
 import {VerifyPanel} from './VerifyPanel.tsx'
 import {triage,nextBatchTake} from './batch.ts'
 import React,{lazy,Suspense,useEffect,useState,useMemo,useRef} from 'react'
-import {createRoot} from 'react-dom/client'
+import {Brand} from './Brand.tsx'
+import {Overview} from './Overview.tsx'
+import {scenarios as allScenes} from './scene.ts'
+import {PanelTop,Clapperboard,FolderCheck,ChartSpline,SquarePlay,Users,AudioLines,Microscope,ArrowUpRight} from 'lucide-react'
 import {Activity,ArrowLeft,ArrowRight,Camera,CheckCircle2,ChevronRight,Download,FlaskConical,Inbox,Plus,Upload,Trash2} from 'lucide-react'
 import {Player,shortId,StatusPill,TaskLine} from './view.tsx'
 import {listQueue,saveTake,readTake,removeTake,exportIndex,type QueueEntry} from './storage.ts'
@@ -17,6 +20,7 @@ import {ContinuityReport} from './ContinuityReport.tsx'
 import {evaluate} from './engine.ts'
 import fixture from './fixture.json'
 import './style.css'
+import './station.css'
 function missingSection(){
  return {default:()=> <div className="notice" role="alert">Could not load this section. Check the station and reload.
   <button className="sub" onClick={()=>window.location.reload()}>Reload station</button></div>}
@@ -25,12 +29,16 @@ const Live=lazy(()=>import('./Capture.tsx').catch(missingSection))
 const Workspace=lazy(()=>import('./Workspace.tsx').then(m=>({default:m.Workspace})).catch(missingSection))
 const SampleStation=lazy(()=>import('./SampleStation.tsx').catch(missingSection))
 const Recorder=lazy(()=>import('./Recorder.tsx').then(m=>({default:m.Recorder})).catch(missingSection))
-const nav=['Replay','Capture','Review','Workspace','Recorder','Validation'] as const
+const TrajectoryAudit=lazy(()=>import('./TrajectoryAudit.tsx').catch(missingSection))
+const nav=['Overview','Trajectories','Capture','Review','Workspace','Recorder','Replay','Validation'] as const
+const icon={Overview:PanelTop,Trajectories:ChartSpline,Capture:Clapperboard,Review:FolderCheck,Workspace:Users,Recorder:AudioLines,Replay:SquarePlay,Validation:Microscope}
+const stationRoute=()=>nav.find(k=>k.toLowerCase()===new URLSearchParams(location.search).get('station'))??'Overview'
+function replayScene():Scene{
+ const k=new URLSearchParams(location.search).get('scene')
+ return k&&Object.hasOwn(allScenes,k)?k as Scene:'detour'
+}
 type Route=typeof nav[number]
 const command={...fixture,task:{object:'red',bin:'blue'},source:'Fixture'} as const
-function Brand(){
- return <><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">{[0,9,18].map(n=><path key={n} d={'M'+(n+1)+' 28L'+(n+11)+' 4'} stroke="currentColor" strokeWidth={5}/>)}</svg>Kinetic</>
-}
 function Demo({scene,change,enabled,save,select,live}:{scene:Scene,change:(s:Scene)=>void,enabled:boolean,save:(t:Take)=>Promise<void>,select:(t:Take)=>void,live:()=>void}){
  const c=useMemo(()=>({scene,origin:'fixture' as const,command,samples:simulate(offscreen(),scene,command.task)}),[scene])
  return <Player key={scene} c={c} scene={scene} change={change} enabled={enabled} save={save} select={select} retry={()=>scene==='clean'?live():change('clean')}/>
@@ -81,12 +89,14 @@ function Bench({go}:{go:(s:Scene)=>void}){
  <div className="source"><a className="secondary" href="/bench.json" download="kinetic-benchmark.json"><Download/> Raw results</a><a className="primary" href="/bench.html" target="_blank" rel="noreferrer">Physical test bench <ArrowRight/></a></div></div>
 }
 function App(){
- const [route,navTo]=useState<Route>('Replay'),[scene,change]=useState<Scene>('detour'),[takes,set]=useState<QueueEntry[]>([]),[stored,choose]=useState<Take>(),[parent,retry]=useState<RetryTarget>(),[message,notify]=useState(''),[enabled,enable]=useState(false),[filter,filterBy]=useState('all')
+ const [route,navTo]=useState<Route>(stationRoute),[scene,change]=useState<Scene>(replayScene),[takes,set]=useState<QueueEntry[]>([]),[stored,choose]=useState<Take>(),[parent,retry]=useState<RetryTarget>(),[message,notify]=useState(''),[enabled,enable]=useState(false),[filter,filterBy]=useState('all')
  const [replacement,prepareRetry]=useState<{projectId:string,takeId:string}>()
  const sequence=useRef(0),revision=useRef(0)
  const [batch,batchBy]=useState('')
  const [handoff,sendBatch]=useState('')
- const [teamAvailable,setTeamAvailable]=useState(false)
+ const [edition,identify]=useState<'loading'|'station'|'review'|'offline'>('loading')
+ const teamAvailable=edition==='station'
+ const [input,importFile]=useState<File>()
  const [loading,pending]=useState(false),[exporting,busy]=useState(false)
  const [usage,quota]=useState<{occupied:number,available:number}>()
  async function refresh(){
@@ -98,7 +108,7 @@ function App(){
  }
  useEffect(()=>{
   void refresh()
-  fetch('/api/status').then(r=>r.json()).then(s=>{enable(s.configured&&s.usage<s.budget);setTeamAvailable(s.edition==='station')}).catch(()=>enable(false))
+  fetch('/api/status').then(r=>r.json()).then(s=>{enable(s.configured&&s.usage<s.budget);identify(s.edition==='station'?'station':'review')}).catch(()=>{enable(false);identify('offline')})
   function focus(){if(document.visibilityState==='visible')void refresh()}
   document.addEventListener('visibilitychange',focus)
   return ()=>document.removeEventListener('visibilitychange',focus)
@@ -111,7 +121,22 @@ function App(){
   }).catch(()=>{})
   return ()=>{cancelled=true}
  },[route,takes,stored])
- const pick=(next:Route)=>{sequence.current++;pending(false);navTo(next);choose(undefined);retry(undefined);prepareRetry(undefined);notify('');sendBatch('');if(next!=='Review')batchBy('');window.scrollTo(0,0)}
+ const pick=(next:Route,fromHistory=false)=>{
+  if(!fromHistory&&next!==stationRoute())history.pushState(null,'',next==='Overview'?'/?station':'/?station='+next.toLowerCase())
+  importFile(undefined)
+  sequence.current++;pending(false);navTo(next);choose(undefined);retry(undefined);prepareRetry(undefined);notify('');sendBatch('');if(next!=='Review')batchBy('');window.scrollTo(0,0)}
+ useEffect(()=>{
+  const back=()=>{pick(stationRoute(),true);change(replayScene())}
+  window.addEventListener('popstate',back)
+  return ()=>window.removeEventListener('popstate',back)
+ },[])
+ useEffect(()=>{
+  document.title='Kinetic — '+(route==='Overview'?'Station':route)
+ },[route])
+ useEffect(()=>{
+  if(route==='Replay'&&stationRoute()==='Replay'&&scene!==replayScene())
+   history.replaceState(null,'','/?station=replay&scene='+encodeURIComponent(scene))
+ },[route,scene])
  function reviewBatch(id:string){pick('Review');filterBy('all');batchBy(id)}
  const select=async(t:Take)=>{
   pick('Review')
@@ -163,25 +188,37 @@ function App(){
  const scoped=scope?takes.filter(t=>t.batch?.id===scope).sort((a,b)=>a.batch!.item-b.batch!.item):takes
  const subset=scoped.filter(t=>filter==='all'||t.review===filter)
  const next=nextBatchTake(takes,stored)
- return <>
- <header><div className="wrap bar">
- <button className="logo" onClick={()=>pick('Replay')}><Brand/></button>
- <nav>{nav.filter(n=>n!=='Workspace'||teamAvailable).map(n=><button key={n} onClick={()=>pick(n)} aria-current={route===n?'page':undefined}>{n}{n==='Review'&&takes.length>0&&<em>{takes.length}</em>}</button>)}</nav>
- <div className="connection"><b className={enabled?'up':''}/>{enabled?'Sarvam configured':'Local mode'}</div>
- </div></header>
- <main className="wrap">
+ return <div className="station">
+ <header className="station-rail">
+  <a href="/" aria-label="Kinetic home"><Brand/></a>
+  <nav aria-label="Station">
+   {nav.filter(n=>n!=='Workspace'||teamAvailable).map(n=>{
+    const Glyph=icon[n]
+    return <button key={n} onClick={()=>pick(n)} aria-current={route===n?'page':undefined}>
+     <Glyph aria-hidden="true"/>{n}{n==='Review'&&takes.length>0&&<em>{takes.length}</em>}
+    </button>
+   })}
+  </nav>
+  <div className="station-meta">
+   <a href="/?sample">Sample review <ArrowUpRight/></a>
+   <span><b/>{edition==='review'?'Offline reviewer':edition==='loading'?'Connecting':enabled?'Sarvam configured':'Local mode'}</span>
+  </div>
+ </header>
+ <main className="station-main">
  <div className="row title"><div>
- <div className="eyebrow">STATION 01 <ChevronRight size={12}/> TABLETOP SORTING</div>
- <h1>{{Replay:'Robot demonstration QA',Capture:'Capture a take',Review:stored?'Review evidence':'Review queue',Workspace:'Team workspace',Recorder:'Recorder sync',Validation:'Validation lab'}[route]}</h1>
+ <div className="eyebrow">KINETIC <ChevronRight size={12}/> {edition==='review'?'OFFLINE REVIEWER':'LOCAL STATION'}</div>
+ <h1>{{Overview:'Station overview',Trajectories:'Trajectory audit',Replay:'Demonstration replay',Capture:'Capture a take',Review:stored?'Review evidence':'Review queue',Workspace:'Team workspace',Recorder:'Recorder sync',Validation:'Validation lab'}[route]}</h1>
  {route==='Replay'&&<p className="replay-intro">Check the operator’s instruction against the full motion before a take enters a training dataset.</p>}</div>
- {route==='Replay'?<div className="replay-actions">
+ {route==='Trajectories'?null:route==='Replay'?<div className="replay-actions">
   <a className="primary" href="/?sample"><FlaskConical/> Try a sample review</a>
   <button className="secondary" onClick={()=>pick('Capture')}><Plus/> New capture</button>
  </div>:route==='Review'&&stored?<button className="secondary" onClick={()=>pick('Review')}><ArrowLeft/> {scope?'Batch queue':'All takes'}</button>:route!=='Capture'?<button className="primary" onClick={()=>pick('Capture')}><Plus/> New capture</button>:<span className="chip"><Camera size={15}/> One transfer per clip</span>}
  </div>
  {message&&<p className="notice" role="alert">{message}</p>}
+ {route==='Overview'&&<Overview takes={takes} select={select} pick={pick} go={(file,kind)=>{pick(kind);importFile(file)}}/>}
+ {route==='Trajectories'&&<Suspense fallback={<p role="status">Opening trajectory audit…</p>}><TrajectoryAudit initialFile={input}/></Suspense>}
  {route==='Replay'&&<Demo {...{scene,change,enabled,save,select}} live={()=>pick('Capture')}/>}
- {route==='Capture'&&<Suspense fallback={<p role="status">Opening capture…</p>}><Live enabled={enabled} parent={parent} save={t=>update(()=>saveTake(t,!t.batch))} open={select} reviewBatch={reviewBatch}
+ {route==='Capture'&&<Suspense fallback={<p role="status">Opening capture…</p>}><Live initialVideo={input} enabled={enabled} parent={parent} save={t=>update(()=>saveTake(t,!t.batch))} open={select} reviewBatch={reviewBatch}
   returnToProject={(projectId,takeId)=>{pick('Workspace');prepareRetry({projectId,takeId})}}/></Suspense>}
  {route==='Review'&&(loading?<p className="notice" role="status">Loading and validating evidence…</p>:stored?<>
   {stored.batch&&<div className="row batch-scope">
@@ -216,13 +253,14 @@ function App(){
  </section>)}
  {route==='Recorder'&&<Suspense fallback={<p role="status">Opening recorder…</p>}><Recorder takes={takes}/></Suspense>}
  {route==='Validation'&&<Bench go={s=>{change(s);pick('Replay')}}/>}
- {route==='Workspace'&&<Suspense fallback={<p role="status">Opening workspace…</p>}><Workspace takes={takes} handoff={handoff} replacement={replacement}
+ {route==='Workspace'&&!teamAvailable&&<p className="notice">{edition==='loading'?'Connecting…':'Team review requires the full station. Personal review is available on this device.'}</p>}
+ {route==='Workspace'&&teamAvailable&&<Suspense fallback={<p role="status">Opening workspace…</p>}><Workspace takes={takes} handoff={handoff} replacement={replacement}
    retry={({takeId,projectId,origin,task})=>{
     pick('Capture')
     retry({id:takeId,projectId,origin,command:{source:'Local',task,text:'Move the '+task.object+' block into the '+task.bin+' bin.'}})
    }}/></Suspense>}
- <footer><span> Kinetic · Station 01</span><span><Activity size={14}/> Local motion analysis &nbsp; / &nbsp; v0.1</span></footer>
- </main></>
+ <footer><span>Kinetic</span><span>Local processing · {edition==='review'?'Portable edition':'Single station'}</span></footer>
+ </main></div>
 }
 // Open the rehearsal without mounting the normal station, its personal
 // queue, account navigation or capture code. The URL contains no token.
@@ -235,5 +273,6 @@ function Rehearsal(){
   <main className="wrap"><Suspense fallback={<p role="status">Opening sample review…</p>}><SampleStation/></Suspense></main>
  </>
 }
-createRoot(document.getElementById('root')!).render(new URLSearchParams(location.search).has('sample')?<Rehearsal/>:<App/>)
-
+export default function Station(){
+ return new URLSearchParams(location.search).has('sample')?<Rehearsal/>:<App/>
+}

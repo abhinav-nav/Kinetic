@@ -65,10 +65,11 @@ function copy(path,name=path){
 const publicFiles=['index.html','bench.html','bench.js','bench.json','registration.json','language.json','station.svg','favicon.svg','mic.js']
 for(const name of publicFiles)copy('dist/'+name)
 for(const name of readdirSync('dist/assets').sort()){
- if(!/^[\w-]+\.(mp4|css|js)$/.test(name))throw Error('Unexpected built asset.')
+ if(!/^[\w-]+\.(mp4|css|js|woff2)$/.test(name))throw Error('Unexpected built asset.')
  copy('dist/assets/'+name)
 }
 if([...files.keys()].filter(k=>k.endsWith('.mp4')).length!==3)throw Error('Demo recordings missing.')
+copy('src/type/OFL.txt','licenses/questrial.txt')
 copy('scripts/launch.mjs','launch.mjs')
 copy('scripts/robotics/align.py')
 copy('docs/reviewer.md','README.md')

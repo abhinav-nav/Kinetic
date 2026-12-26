@@ -91,7 +91,10 @@ for(const portable of [false,true]){
   assert(!existsSync(resolve(root,'.runtime/team')))
   await page.getByRole('link',{name:'Return to Kinetic'}).click()
   await page.getByRole('link',{name:'Try a sample review'}).waitFor()
-  if(!portable)await click('Workspace')
+  if(!portable){
+   await page.getByRole('link',{name:'Open station',exact:true}).first().click()
+   await click('Workspace')
+  }
   await page.getByRole('link',{name:'Try a sample review'}).click()
   await progress(0)
   await click('Exit sample')

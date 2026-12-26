@@ -20,7 +20,7 @@ test('review, freeze, download at 390 px, replay ZIP and compare both individual
  const {input}=await makeSequence('Fixed mat',undefined,'Settled')
  const take=makeTake({...input,origin:'video',clock:{startUTC:new Date().toISOString(),width:640,height:360,sourceTime:0}})
  const {ids:[id]}=await post('submit',{projectId:project.id,bundle:await pack(take)},token)
- await page.goto(base)
+ await page.goto(base+'/?station')
  await click('Workspace')
  await page.getByLabel('Member name').fill('Test owner')
  await page.getByLabel('Password').fill(password)

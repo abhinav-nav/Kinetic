@@ -22,7 +22,7 @@ test('three local clips require permission, survive a lost response and return a
  page.on('response',response=>{if(response.url()===endpoint)inFlight--})
  page.on('requestfailed',request=>{if(request.url()===endpoint)inFlight--})
  const transfers=()=>calls.filter(path=>path==='/api/team/transfer').length
- await page.goto(base)
+ await page.goto(base+'/?station')
  await click('Capture')
  await click('Batch videos')
  await click('Try three synthetic clips')

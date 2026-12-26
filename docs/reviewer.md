@@ -10,6 +10,12 @@ Kinetic checks whether tabletop demonstration footage matches a confirmed sortin
 
 There is no npm install, cloud account or device permission needed for this walkthrough. Run `node launch.mjs --check` to check Node, the local port, bundled file checksums and optional Python support. The checksums detect accidental edits and do not authenticate the publisher.
 
+## Inspect a robot log
+
+Choose **Trajectory demo** on the homepage or [open the example](http://127.0.0.1:4174/?station=trajectories&example=1). Episode 1 has a gap between frames 19 and 23. Select another action or state channel to see the same interval. Choose **Export report** for JSON or **Export issues** for CSV. The example has four generated episodes. You can download its input under **File format and limits**.
+
+To examine your own data, choose **Open station** on the homepage, then drop a JSONL or CSV file onto Overview. The analysis clears when you leave Trajectories. Export before switching tools. Choose **Kinetic** in the sidebar to return to the homepage.
+
 ## Make three decisions
 
 Choose **Try a sample review** or open the [temporary review](http://127.0.0.1:4174/?sample). You asked for a single move from red to blue. Each final frame passes. Which entire sequence would you keep?

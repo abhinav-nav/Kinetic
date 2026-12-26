@@ -16,7 +16,7 @@ test('a signed-in reviewer sees submitted language evidence and cannot approve a
   text:'Green to gold.',source:'Sarvam',evidence:['Green','gold'],
   check:{choice:'supported',probabilities:{supported:.95,contradicted:.04,unclear:.01},ms:100}}})
  const {ids:[id]}=await post('submit',{projectId:project.id,bundle:await pack(take)},token)
- await page.goto(base)
+ await page.goto(base+'/?station=replay')
  await click('Workspace')
  await page.getByLabel('Member name').fill('Language test')
  await page.getByLabel('Password').fill(password)
@@ -41,7 +41,7 @@ test('a signed-in reviewer sees submitted language evidence and cannot approve a
 
 test('a unique alternative explains a wrong bin without changing the submitted task or enabling approval',async t=>{
  const {page,base,click}=await temporaryStation(t,true)
- await page.goto(base)
+ await page.goto(base+'/?station=replay')
  await page.getByLabel('Replay scenario').selectOption('wrongBin')
  await click('Save to review')
  const fit=page.getByRole('region',{name:'Task comparison'})
@@ -59,7 +59,7 @@ test('a unique alternative explains a wrong bin without changing the submitted t
 test('validation lab reproduces a correction and the known two-action error on mobile',async t=>{
  const {page,base,click}=await temporaryStation(t,true)
  await page.setViewportSize({width:390,height:844})
- await page.goto(base)
+ await page.goto(base+'/?station=replay')
  await click('Validation')
  await page.locator('summary').filter({hasText:'Instruction and motion'}).click()
  const table=page.getByRole('table',{name:'Motion matches for selected prompt'})

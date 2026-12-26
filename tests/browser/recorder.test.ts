@@ -4,7 +4,7 @@ import {temporaryStation} from './station.ts'
 
 test('portable recorder maps the simulated episode and clears its result after a dropped frame',async t=>{
  const {page,base,click}=await temporaryStation(t,true)
- await page.goto(base)
+ await page.goto(base+'/?station')
  await click('Recorder')
  await click('Example')
  await click('Align episode')

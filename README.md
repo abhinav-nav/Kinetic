@@ -4,6 +4,10 @@
 
 Kinetic is a quality-control station for robotics data teams. It connects a spoken instruction to the objects that moved, the first moment the action went wrong and the corresponding robot recorder frames. Operators can collect a replacement while the setup is still in place. Reviewers can see the evidence behind each hold and freeze a verified list of accepted recordings.
 
+**[Explore the method](http://127.0.0.1:4173/)**, then **[open the station](http://127.0.0.1:4173/?station)**. Drop a single camera clip or a robot action log onto Overview. Kinetic previews a video before recording and checks JSONL or CSV logs in memory.
+
+**[Audit a trajectory](http://127.0.0.1:4173/?station=trajectories&example=1)**. Locate three missing frames, inspect the controller commands and export the findings. Open **File format and limits** to download the synthetic JSONL example. See [supported fields, limits and checks](docs/trajectory-audit.md).
+
 **Try a sample review** on the [running full station](http://127.0.0.1:4173/?sample) or the [portable reviewer](http://127.0.0.1:4174/?sample). Three transfers put red in blue. Which one would you keep? Inspect the motion beside the ending, claim a take, then approve or exclude it. The temporary review needs no login, credits or device access.
 
 In **Replay → Hidden detour**, select a saved Sarvam word to inspect its timing and choose **Compare ending** to examine the motion. **Exit and return** shows a different failure where both the initial placement and the ending look right. The speech example and synthetic scenes have independent clocks.

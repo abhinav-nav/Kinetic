@@ -1,0 +1,5 @@
+@font-face{font-family:Questrial;src:url(./questrial.woff2) format('woff2');font-weight:400;font-style:normal;font-display:swap}
+:root{--display:Questrial,"Helvetica Neue",Arial,sans-serif;--body:"Helvetica Neue",Arial,sans-serif;--code:"SFMono-Regular",Consolas,monospace}
+.boot{font:20px var(--display);padding:10vh 6vw}
+.kinetic-brand{display:inline-flex;align-items:center;gap:.28em;white-space:nowrap;line-height:1;color:inherit;font-family:var(--display);font-weight:400;font-size:36px;letter-spacing:-.065em;text-decoration:none;-webkit-text-stroke:.025em currentColor}
+.kinetic-brand svg{width:1.03em;height:.9em;flex:none;display:block}
