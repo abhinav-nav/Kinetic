@@ -1,0 +1,29 @@
+# Kinetic · Offline review station
+
+Kinetic checks whether tabletop demonstration footage matches a confirmed sorting instruction. The first decision, stored pictures and independent checks are available for inspection. All included examples are synthetic.
+
+## Start here
+
+1. Extract the complete ZIP. Keep the files together. Use Node.js 22.13 or newer and a current Chromium browser. The optional Recorder example also needs Python 3.10 or newer available as `python3`.
+2. On macOS, open **Start Kinetic Review.command**. On any system you can instead open a terminal in the extracted folder and run `node launch.mjs`.
+3. Open [the local reviewer](http://127.0.0.1:4174/). Keep the terminal open. Press Control-C in the terminal to stop.
+
+There is no npm install, cloud account or device permission needed for this walkthrough. Run `node launch.mjs --check` to check Node, the local port, bundled file checksums and optional Python support. The checksums detect accidental edits and do not authenticate the publisher.
+
+## See why time matters
+
+**Start in Replay.** In Hidden detour, red ends in blue. Green moved first. Click **Loop decision** and compare the two motion tracks. Use the word buttons to inspect the saved speech timing. Speech and motion have separate clocks.
+
+**Choose Exit and return.** Red reaches blue, stays long enough for a successful first decision, leaves and returns. The first decision and final picture both pass. **Loop change** shows the later movement that blocks approval. Use either slider and the arrow keys to inspect one frame at a time. **Save to review** runs an independent visual check against the stored trace.
+
+**Try three compressed videos.** Open **Capture → Batch videos → Try three synthetic clips**. Keep **Local rules** and the default red-to-blue instruction. Click **Check instruction**, then **Confirm & run 3 clips**. Keep the tab visible. Open **Review this batch**. One transfer should be eligible for review. The other two should be held for a camera shift and movement of the wrong block. Inspect **Mat alignment → Peak** on the shifted take. Review decisions remain local to this browser.
+
+**Check repeatability.** Open **Validation** to inspect controlled motion, alignment and post-placement trials. Under **Recorder**, run the bundled example to align a demonstration to a synthetic external frame index. Repeat with a missing row. The second run should reject the mapping.
+
+## Scope and data
+
+This portable edition runs on 127.0.0.1 port 4174 with a separate browser queue from the full station on port 4173. It uses saved speech examples and the local parser. Live Sarvam services are omitted. Adding an API key to this folder has no effect.
+
+Device capture is optional and requires an operator. Only use consented material. Browser storage is temporary. Exported evidence can contain private images, transcripts and notes. Simulation takes stay out of the accepted recording index. Clear local test takes after a shared demo.
+
+This is a controlled single-station pilot. A stable overhead view, two colored blocks and fixed zones are required. The system cannot verify a physical grasp, robot safety or events outside the captured interval. Results on synthetic data do not establish real-world accuracy.

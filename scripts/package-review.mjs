@@ -1,0 +1,76 @@
+// Build an offline distribution from an explicit allowlist. No runtime state,
+// user uploads, private environment, remote calls or speech client are needed.
+import {build} from 'esbuild'
+import {zipSync,unzipSync} from 'fflate'
+import {existsSync,lstatSync,mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+
+const offline={
+ name:'offline-review',
+ setup(context){
+  context.onResolve({filter:/^\.\/sarvam\.ts$/},()=>({path:'offline',namespace:'review'}))
+  context.onLoad({filter:/.*/,namespace:'review'},()=>({contents:
+   "export const configured=false,edition='review',budget=0,usage=()=>0;"+
+   "export function listen(){throw Error('No Sarvam services in offline review.')}"+
+   "export const interpret=listen,voice=listen;"}))
+ }
+}
+async function bundle(entry,format){
+ const result=await build({entryPoints:[entry],format,platform:'node',target:'node22',bundle:true,write:false,
+  minify:true,legalComments:'inline',plugins:[offline],metafile:true,
+  define:{'process.env.WS_NO_BUFFER_UTIL':'true','process.env.WS_NO_UTF_8_VALIDATE':'true'}})
+ if(Object.keys(result.metafile.inputs).some(k=>/server\/(sarvam|relay)\.ts$/.test(k)))throw Error('Unexpected provider in offline build.')
+ return result.outputFiles[0].contents
+}
+if(existsSync('.env'))process.loadEnvFile('.env')
+const key=process.env.SARVAM_API_KEY
+const files=new Map()
+function put(name,data){
+ const contents=Buffer.from(data)
+ if(key&&contents.includes(key))throw Error('Credential found in package input.')
+ if(files.has(name))throw Error('Duplicate package file.')
+ files.set(name,contents)
+}
+function copy(path,name=path){
+ if(!lstatSync(path).isFile())throw Error('Expected a regular package input.')
+ put(name,readFileSync(path))
+}
+const publicFiles=['index.html','bench.html','bench.js','bench.json','registration.json','language.json','station.svg','favicon.svg','mic.js']
+for(const name of publicFiles)copy('dist/'+name)
+for(const name of readdirSync('dist/assets').sort()){
+ if(!/^[\w-]+\.(mp4|css|js)$/.test(name))throw Error('Unexpected built asset.')
+ copy('dist/assets/'+name)
+}
+if([...files.keys()].filter(k=>k.endsWith('.mp4')).length!==3)throw Error('Demo recordings missing.')
+copy('scripts/launch.mjs','launch.mjs')
+copy('scripts/robotics/align.py')
+copy('docs/reviewer.md','README.md')
+for(const n of ['react','react-dom','scheduler','lucide-react','ws','zod','fflate','vite']){
+ copy('node_modules/'+n+'/LICENSE'+(n==='vite'?'.md':''),'licenses/'+n+'.txt')
+}
+put('station.cjs',await bundle('server/start.ts','cjs'))
+put('scripts/robotics/read.mjs',await bundle('scripts/robotics/read.mts','esm'))
+put('Start Kinetic Review.command',`#!/bin/zsh
+set -eu
+cd "$(dirname "$0")"
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+if ! command -v node >/dev/null; then
+ echo 'Install Node 22.13 or newer, then reopen this launcher.'
+ exit 1
+fi
+exec node launch.mjs --open
+`)
+const manifest=Object.fromEntries([...files].map(([name,data])=>[name,createHash('sha256').update(data).digest('hex')]))
+put('files.json',JSON.stringify(manifest,null,2)+'\n')
+const tree={}
+for(const [path,data] of files){
+ tree['Kinetic-review/'+path]=[data,{os:3,attrs:(path.endsWith('.command')?0o100755:0o100644)*65536,mtime:new Date(2020,0,1)}]
+}
+const archive=zipSync(tree,{level:6})
+const checked=unzipSync(archive)
+for(const [name,bytes] of files)if(!bytes.equals(checked['Kinetic-review/'+name]))throw Error('Package verification failed.')
+mkdirSync('.runtime',{recursive:true})
+const output='.runtime/Kinetic-review.zip'
+writeFileSync(output+'.tmp',archive)
+renameSync(output+'.tmp',output)
+console.log('Offline review ZIP · '+files.size+' files · '+archive.length+' bytes · '+output)

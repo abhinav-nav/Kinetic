@@ -64,8 +64,11 @@ def number(v):
 def read_export(path):
     require(path.is_file() and path.stat().st_size <= 32 * 1024**2,
             "Evidence file missing or above 32 MiB")
+    reader = (["--import", "tsx", "scripts/robotics/read.mts"]
+              if (ROOT / "scripts/robotics/read.mts").is_file()
+              else ["scripts/robotics/read.mjs"])
     p = subprocess.run(
-        ["node", "--import", "tsx", "scripts/robotics/read.mts", str(path.resolve())],
+        ["node", *reader, str(path.resolve())],
         cwd=ROOT, capture_output=True, timeout=30, text=True, check=False,
     )
     require(p.returncode == 0, "Kinetic replay rejected the export or Node dependencies are missing")

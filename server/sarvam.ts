@@ -6,6 +6,7 @@ import {cue,deniedSlot,mentioned,scopeIssue,type Task,type Command,type Outcome}
 if(existsSync('.env')) process.loadEnvFile('.env')
 const key=process.env.SARVAM_API_KEY?.trim()
 export const configured=Boolean(key)
+export const edition='station'
 const headers={'api-subscription-key':key||'','content-type':'application/json'}
 const ledger='.runtime/usage.json'
 export const budget=8

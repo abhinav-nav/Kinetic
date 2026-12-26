@@ -4,6 +4,8 @@ Capture-time quality checks for narrated tabletop demonstrations. Kinetic compar
 
 ## Open the station
 
+For a credential-free walkthrough, the [offline reviewer guide](docs/reviewer.md) accompanies the separate Kinetic-review ZIP. For live instruction capture use the full station below.
+
 Use Node 22.13 or newer and npm. Tested on Node 26.7 with a Chromium-based browser. From this folder run
 
 ```sh
@@ -13,6 +15,8 @@ npm start
 ```
 
 Open [the local station](http://127.0.0.1:4173). Keep the same host and port between sessions to retain access to browser storage. Server binds to loopback only. For a one-command build and start after install, use `npm run dev`.
+
+On macOS, **Start Kinetic.command** opens the running station or builds and starts it. A first installation can need network access to download npm dependencies. After installation, `npm run doctor` builds, checks the distribution for private paths and the configured key, checks the local port and reports optional Python availability. When a station is already running it compares every served file with the build. The check does not activate a device, validate a provider account or consume credits.
 
 - **Offline path.** Replay works without a key. Under Capture choose Local rules and use a short command such as “Move the red block into the blue bin.” All frame processing and storage are in the browser.
 - **Speech path.** Put a Sarvam API key in a private `.env` next to `package.json` using `.env.example` as a guide, or set the process environment. Restart the server. Never put the key into browser code, screenshots or exports. The header shows configuration, not account validity.
@@ -81,6 +85,14 @@ The separate [alignment benchmark](public/registration.json) uses 52 controlled 
 The [post-placement benchmark](src/continuity-bench.json) covers 32 synthetic JPEG sequences. All 20 adverse sequences passed the initial motion rule, including eight that also passed the final-frame check. The audit held all 20. Eight stable sequences passed and four brief visibility losses required inspection. See [placement checks](docs/forensics.md#after-placement) for the thresholds, evidence limits and repeatable example.
 
 ## Deployment boundary
+
+### Prepare an offline walkthrough
+
+Run `npm run package:review` to build `.runtime/Kinetic-review.zip`. The package contains the compiled interface, synthetic clips, validation results, local gateway, Python alignment script, license notices and a file checksum manifest. The offline server omits the Sarvam client and speech relay at build time and ignores API keys. It binds to 127.0.0.1 on port 4174 so its browser queue is separate. The ZIP needs Node.js 22.13+ and no npm install. See [offline reviewer instructions](docs/reviewer.md).
+
+With port 4174 free and Python 3.10+ available as `python3`, run `npm run test:review`. The checks extract the ZIP into temporary folders, detect a damaged file, start an isolated server, compare all served assets, request MP4 byte ranges, check port reuse and verify a synthetic recorder alignment including a missing-row rejection. They never open a browser, request device access or contact a model.
+
+### Limits
 
 This is a single-station pilot. Storage is local, subject to browser quota, and can be cleared. There is no multi-user identity, remote durable store, signed evidence, continuous operator monitoring, or enterprise permission model. Avoid concurrent writers. A reviewer can verify agreement with the station policy. They cannot certify physics, robot safety or suitability for training from this alone.
 

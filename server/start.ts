@@ -4,7 +4,8 @@ import {readFile} from 'node:fs/promises'
 import {staticAsset} from './static.ts'
 import {WebSocketServer} from 'ws'
 import {z} from 'zod'
-import {configured,usage,budget,listen,interpret,voice} from './sarvam.ts'
+import {configured,usage,budget,listen,interpret,voice,edition} from './sarvam.ts'
+import {execFile} from 'node:child_process'
 const port=Number(process.env.PORT||4173)
 const validHost=(h?:string)=>h==='127.0.0.1:'+port||h==='localhost:'+port
 const same=(req:http.IncomingMessage)=>validHost(req.headers.host)&&req.headers.origin==='http://'+req.headers.host
@@ -24,7 +25,7 @@ const server=http.createServer(async(req,res)=>{
  const json=(code:number,data:object)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(data))}
  if(!validHost(req.headers.host))return json(403,{error:'Local station only'})
  try{
-  if(req.method==='GET'&&path==='/api/status')return json(200,{configured,usage:usage(),budget})
+  if(req.method==='GET'&&path==='/api/status')return json(200,{station:'kinetic-v1',edition,configured,usage:usage(),budget})
   if(req.method==='POST'&&path.startsWith('/api/')){
    if(!same(req)||req.headers['content-type']!=='application/json')return json(403,{error:'Use the local application'})
    if(!allow())return json(429,{error:'Station rate limit'})
@@ -86,5 +87,15 @@ server.on('upgrade',(req,sock,head)=>{
   }catch{client.close(1013)}
  })
 })
-server.listen(port,'127.0.0.1',()=>console.log('Kinetic  http://127.0.0.1:'+port+'  |  Sarvam '+(configured?'configured':'offline')))
+server.on('error',err=>{
+ console.error((err as NodeJS.ErrnoException).code==='EADDRINUSE'?'Port '+port+' is in use. Close the other station or check the running address.':'Unable to start the local Kinetic station.')
+ process.exitCode=1
+})
+server.listen(port,'127.0.0.1',()=>{
+ const address='http://127.0.0.1:'+port+'/'
+ console.log('Kinetic  '+address+'  |  Sarvam '+(configured?'configured':'offline'))
+ if(process.platform==='darwin'&&process.argv.includes('--open'))execFile('/usr/bin/open',[address],err=>{
+  if(err)console.error('Open '+address+' in your browser.')
+ })
+})
 
