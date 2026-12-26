@@ -30,7 +30,9 @@ Open [Motion audit](http://127.0.0.1:4174/?station). Inspect the rotation change
 
 Choose **Open LeRobot folder** for a [prepared local recording](docs/field.md). A folder without labels shows a local compatibility check. Expand it to inspect the camera roles and gripper indices or find out why mining is unavailable. To generate labels, use the [source edition instructions](docs/mining.md#bring-a-compatible-recording).
 
-Imported CSV and JSONL logs open in Signals. The optional three-axis model is illustrative. Use it only for matching joint offsets in radians. Overview keeps your work in memory as you switch station tools. For installed datasets, **Save review in this tab** can restore decisions and notes on reload. Uncheck it to clear that dataset’s tab copy. Imported folders and logs stay in memory only. Export before you replace the data, reload or leave the station.
+Imported CSV and JSONL logs open in Signals. The optional three-axis model is illustrative. Use it only for matching joint offsets in radians. Overview keeps your work in memory as you switch station tools. For installed datasets, **Save review in this tab** can restore decisions and notes on reload. Uncheck it to clear that dataset’s tab copy. Imports stay in memory until you select **Save project**. A saved project includes copies of imported recordings and review data in this browser profile. Wait for **Saved** and open **Projects** to resume. Export a backup before moving devices or clearing site data.
+
+For a semantic split with arrays, **Camera inputs** shows the RGB tensor shape. Copy the selected camera clips into the ZIP or point the Python reader to this reviewer's `dist/assets` folder for built-in recordings. [Check the camera batches](docs/mining.md#camera-observations).
 
 ## Check a disputed return
 
