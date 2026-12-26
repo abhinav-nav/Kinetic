@@ -131,6 +131,23 @@ A grip index of −1 means no active grip. Filter it out before indexing the lis
 
 Across the three unreviewed drafts there are 163 intervals covering 14,619 rows and 12,174 complete 16-step chunks. Of those, 796 cover possible returns. The mask retains 214,344 target positions and excludes 19,560 positions past a grip boundary in 2,445 partial chunks. Counts describe overlapping windows. They do not measure task accuracy. The command forecast below uses the original windows without grip labels.
 
+## Plan reviews for a split
+
+Open **Prepare split → Plan reviews** on a labelled project or example. Choose **Motion forecast** or, on UR5, **Grip study**. Set the history and action steps. The plan considers confirmed instructions across the entire dataset. The trim setting carries over from the export view. A draft switch, current episode filter or motion-only keep cannot count as a label confirmation.
+
+Each suggested review opens the indicated wrist frame. Check the complete proposal and any related grip before confirming it, flagging it or excluding the episode. **Back to plan** recomputes the remaining gaps. **View confirmed split** turns on semantic labels and NumPy arrays and leaves drafts out. The plan never writes decisions or changes the recording partition. A saved project retains decisions across reloads. Window settings apply to the current session.
+
+For example, [UR5 episode 16](http://127.0.0.1:4173/?station&set=ur5&episode=16&labels) belongs to a validation recording. If that is the only confirmed instruction, all 316 rows belong to validation. At two history frames and 16 action steps, the grip study suggests inspecting train episodes 14 and 18. Both contain a placement and a return. Their return images are at F234 and F267. If both full proposals pass review, the split has 1,045 rows and three recordings. The exact instruction in episode 16 is still missing from train. The instruction lookup is separate from the window requirements.
+
+### How coverage is counted
+
+- The planner uses the same recording assignment, exclusions, evidence gate and linked holds as the export. A recording contributes once per requirement, even if several episodes came from it. When recording IDs are missing, counts use episode IDs. Check for shared runs in the source before interpreting metrics.
+- At the longest forecast offset, an anchor needs all requested history, a previous real command in the same episode and a complete future target. For the study, the entire action window must fit inside one grip. History may start before that grip. Grip counts in the export also include chunks with a padded observation or no previous command. Those chunks cannot supply a forecast.
+- A forecast needs at least one usable group per partition. The study asks for two training groups each for returns and placements, plus a validation return. This keeps an example of each verb available when a training recording is left out. This is a conservative coverage check. Fitting may still fail if a target channel is constant.
+- For each recording the planner finds a shortest set of eligible episodes per combination of requirements. It combines those choices across recordings, capping each count at its requirement. The study has at most 18 count combinations. Ties follow source order. If coverage is impossible, the plan shows the reachable counts and the gaps that remain. Forecast errors and model scores never rank candidates.
+
+These checks help build an offline diagnostic. Keep a separate untouched evaluation set for claims about generalization. Neither eligibility nor a successful model fit establishes a physical grasp or policy improvement.
+
 ## Test the export on a held-out command
 
 After extracting the combined drafts, install NumPy and run the following in the extracted folder.

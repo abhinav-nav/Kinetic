@@ -1,0 +1,66 @@
+.sr-nav{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#eff1f4;border-radius:9px;padding:4px;margin:0 0 16px}
+.dk .sr-nav button{border:1px solid transparent;background:transparent;box-shadow:none;color:#4c5a6a;min-height:33px}
+.dk .sr-nav button[aria-pressed=true]{background:white;border-color:#dce0e5;box-shadow:0 1px 2px #0a17230a;color:#0d1723}
+.dk .sr-nav button:not([aria-pressed=true]):hover{background:#e2e7ed}
+.sr-panel{font-size:13px}
+.sr-panel b,.sr-visit b{font-weight:570}
+.dk .sr-goal{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:9px;margin:0 0 14px}
+.dk .sr-goal .split-shape{display:contents}
+.dk .sr-goal label{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;align-content:start;padding:0;border:0;gap:5px;font-size:12px;color:#4e5b6b;font-weight:450}
+.dk .sr-goal select{width:100%;color:#1b2738;min-height:34px;font-size:13px}
+.sr-meter{display:grid;gap:9px;background:#f4f6f8;border-radius:9px;padding:14px 15px;font-variant-numeric:tabular-nums}
+.sr-meter>div,.sr-next,.sr-visit,.sr-visit>div,.sr-next>b{display:flex;gap:8px;align-items:center}
+.sr-meter>div,.sr-next,.sr-visit{justify-content:space-between}
+.sr-meter>div:first-child{color:#445263;font-size:12px;padding-bottom:9px;border-bottom:1px solid #dfe4ea}
+.sr-meter>div:first-child b{font-size:13px;color:#16202e}
+.sr-meter>div:not(:first-child) b{text-align:right;min-width:44px;font:550 12px var(--code)}
+.sr-meter>div[data-done=true] b,.sr-next svg{color:#11664c}
+.sr-slots{display:flex;gap:4px;margin-left:auto;width:29%}
+.sr-slots i{height:6px;flex:1;border-radius:3px;background:#d7dee7}
+.sr-slots i[data-fill=current]{background:#228060}
+.sr-slots i[data-fill=missing]{background:repeating-linear-gradient(135deg,#cb8c48 0 2px,#f5e4ce 2px 5px)}
+.sr-next{margin:18px 0 9px;flex-wrap:wrap}
+.sr-next b{letter-spacing:-.018em;font-size:15px}
+.sr-next span,.sr-row>span>span,.sr-note,.sr-visit span{font-size:12px;color:#536174}
+.sr-block>div:last-child{margin-top:5px}
+.sr-block{color:#864918;background:#fff4e5;padding:10px 12px;line-height:1.45;border-radius:7px;margin:10px 0}
+.dk .sr-panel .sr-row{width:100%;text-align:left;justify-content:start;padding:10px 11px;gap:12px;margin:6px 0;border:1px solid #d8dfe7;border-radius:8px;color:#1e2e43;font-weight:400}
+.dk .sr-panel .sr-row:hover{background:#f4f8fe;border-color:#8eabd1}
+.sr-row .sr-number{font:540 12px var(--code);min-width:52px;color:#174c8c;background:#edf4ff;border-radius:5px;padding:8px;text-align:center}
+.sr-row>span>span{display:block;margin-top:3px}
+.sr-row svg{margin-left:auto}
+.dk .sr-panel p{font-size:12.5px;margin:10px 0;line-height:1.5}
+.sr-panel code{font:12px/1.5 var(--code);color:#204d81;user-select:all}
+.sr-panel details{border-top:1px solid var(--edge);padding:10px 0;line-height:1.48}
+.sr-panel summary{cursor:pointer;color:#354961}
+.sr-phrases summary{color:#87501c}
+.sr-phrases div{padding:8px 3px 2px}
+.dk .sr-phrases button{margin-top:6px;padding:5px 8px;font-size:12px}
+.sr-counts{font-size:12px;color:#354961;line-height:1.6;margin-bottom:5px}
+.sr-phrases span{display:block;color:#546271}
+.dk .sr-panel button.sr-export{margin:6px 0 0;background:#171c24;color:white;width:100%;min-height:40px}
+.dk .sr-panel button.sr-export:hover{background:#303c4d}
+.sr-note{text-align:center;margin-top:7px;line-height:1.45}
+.sr-visit{background:#eff5fe;color:#1d416f;padding:9px 12px 9px 16px;border:1px solid #d0def3;border-radius:9px;margin:0 0 12px;position:sticky;top:8px;z-index:3;scroll-margin-top:15px}
+.sr-visit span{color:#2f587f}
+.dk .sr-visit button{min-height:34px;flex-shrink:0;background:white;padding:7px 10px;border:1px solid #c5d8ed}
+@media(max-width:540px){
+ .dk .split-dialog[data-plan=true]{padding:17px}
+ .sr-next{gap:5px}
+ .sr-visit>div{display:grid;gap:2px}
+ .sr-visit{padding:7px 9px;font-size:13px}
+ .dk .sr-visit button{gap:3px;font-size:12px;padding:6px}
+ .dk .sr-goal{grid-template-columns:1fr 1fr;gap:8px 12px}
+ .dk .sr-goal>label{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+ .dk .sr-goal>label select{width:64%}
+ .dk .sr-goal .split-shape label{display:grid;justify-content:stretch}
+ .sr-meter{padding:12px 10px;font-size:12px}
+ .sr-meter>div:first-child{flex-wrap:wrap;gap:3px}
+ .sr-slots{max-width:22%}
+ .dk .sr-panel .sr-row{gap:8px}
+}
+@media(max-width:380px){
+ .sr-slots{max-width:14%}
+ .dk .sr-meter>div:not(:first-child) b{min-width:36px}
+ .sr-visit button svg{display:none}
+}

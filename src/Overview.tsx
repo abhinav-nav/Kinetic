@@ -22,6 +22,7 @@ import {MiningPanel} from './MiningPanel.tsx'
 import {ProjectSave} from './ProjectSave.tsx'
 import {loadProject,projectError,projectLink} from './projects.ts'
 import {Training} from './Training.tsx'
+import type {Visit} from './SplitReviews.tsx'
 import {EpisodeFinder} from './EpisodeFinder.tsx'
 import {counts,isWorkFilter,labelPin,reviewWork,stageFilter} from './reviewQueue.ts'
 import {download} from './archive.ts'
@@ -350,6 +351,14 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  const [incoming,preview]=useState<ReturnType<typeof previewFlags>>()
  const [revision,bump]=useState(0)
  const [queueOpen,toggleQueue]=useState(false)
+ const [splitOpen,toggleSplit]=useState(false)
+ const [visit,track]=useState<Visit>()
+ const back=useRef<HTMLButtonElement>(null)
+ useEffect(()=>{
+  if(!visit)return
+  back.current?.focus({preventScroll:true})
+  back.current?.closest('section')?.scrollIntoView({block:'start'})
+ },[visit])
  const [jump,restart]=useState(0)
  const [undo,remember]=useState<{index:number,scope?:string,prior?:Decision,accepted?:string,flag?:LabelFlag}>()
  const [error,fail]=useState(''),[drag,hover]=useState(false),[busy,loading]=useState(false)
@@ -401,11 +410,14 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   const replacingEdits=data.project?data.project.saved!==checks||next.report===report&&hasDecisions:hasDecisions
   if(!force&&replacingEdits){ask(next);return}
   if(next.report!==report&&next.field?.files&&next.field.annotations)setView(true)
-  resetStudy(undefined);update(next);bump(n=>n+1);ask(undefined);choose('all');remember(undefined);say('');fail('')
+  track(undefined);toggleSplit(false);resetStudy(undefined);update(next);bump(n=>n+1);ask(undefined);choose('all');remember(undefined);say('');fail('')
  }
  function change(index:number){update({...data,episode:index})}
  function decision(d:Decision|undefined,accept=false,flag?:LabelFlag){
-  const changed=decide(data,d,accept,filter,labels,flag)
+  const result=decide(data,d,accept,filter,labels,flag)
+  // A directed review stays on the evidence so the reviewer can undo,
+  // add notes or return to the plan without landing on an unrelated clip.
+  const changed=visit?.target.n===episode&&filter==='all'&&labels?{...result,episode}:result
   remember({index:episode,scope:isWorkFilter(filter)?filter:undefined,prior:review?.decision,accepted:review?.accepted,flag:review?.flag})
   update(changed)
   const remaining=queue(changed,filter,labels)
@@ -522,7 +534,12 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
     }}/>}
     <button disabled={busy||!!replace} onClick={()=>input.current?.click()}><ArrowUpFromLine/>{busy?'Opening…':'Import'}</button>
     <button onClick={()=>{download('kinetic-'+(report.synthetic?'synthetic-':'')+'decisions.json',JSON.stringify(reviewFile(data),null,2));onReviewSaved?.(data);say('JSON export requested')}}><Download/>Export review</button>
-    {field&&<Training key={revision+':'+labels} data={data} labels={labels} filtered={filter!=='all'}/>}
+    {field&&<Training key={'split:'+revision} data={data} labels={labels} filtered={filter!=='all'} visible={toggleSplit} review={next=>{
+     track(next)
+     if(!next)return
+     const {n,frame,camera}=next.target
+     say('');setView(true);choose('all');resetStudy(undefined);arrive({frame,camera});change(n);restart(i=>i+1)
+    }}/>}
    </div>
   </div>
   {field?.inspection&&<>
@@ -538,7 +555,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
    <FolderCheck key={revision} result={field.inspection}/>
   </>}
   {batch&&<div className="ml-switch">
-   <div><button aria-pressed={!labels} onClick={()=>{setView(false);choose('all')}}>Motion audit</button><button aria-pressed={labels} onClick={()=>{setView(true);choose('all')}}>Training labels</button></div>
+   <div><button aria-pressed={!labels} onClick={()=>{track(undefined);setView(false);choose('all')}}>Motion audit</button><button aria-pressed={labels} onClick={()=>{setView(true);choose('all')}}>Training labels</button></div>
    <span>{labels?<>{eligible.length} eligible · {confirmed} confirmed</>:<>{batch.labels.filter(l=>l.proposed.kind==='recovery').length||'No'} recovery candidates</>}</span>
    {flagged>0&&<div className="ml-flag-tools">
     <button onClick={()=>{setView(true);filterBy('flagged',true,true)}}><Flag/>{flagged} flagged</button>
@@ -554,6 +571,13 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
    <button onClick={()=>ask(undefined)}>Cancel</button>
    <button onClick={()=>open(replace,true)}>Replace dataset</button>
   </div>}
+  {visit&&<section className="sr-visit" aria-label="Split review" inert={!!replace||busy}>
+   <div><b>Episode {visit.target.episode} · {visit.target.split}</b>
+    <span role="status">{linkedHold(data,visit.target.n)?'Recovery on hold':checks[visit.target.episode]?.accepted?'Label confirmed':
+     checks[visit.target.episode]?.decision==='exclude'?'Excluded':checks[visit.target.episode]?.flag?'Flagged':
+      idx===visit.target.episode?'Check the wrist evidence':'Review in progress'}</span></div>
+   <button ref={back} onClick={()=>{visit.back();track(undefined)}}>Back to plan <ChevronRight/></button>
+  </section>}
   <div className="dk-layout" inert={!!replace||busy}>
    <div className="dk-episodes">
     <div className="dk-line dk-ep-head">
@@ -580,7 +604,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
     {stageFilter(filter)&&!!total?<div className="dk-meter">{filter==='ready'?'Ready for review':filter==='attention'?'Needs attention':'Reviewed'} · {total} {total===1?'episode':'episodes'} · {visible.reduce((sum,row)=>sum+row.v.frameCount,0).toLocaleString('en-US')} rows</div>:filter==='linked'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>Resolve the earlier grip</div>:filter==='flagged'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>{total===1?'One flag to resolve':total+' flags to resolve'}</div>:!!total&&<div className="dk-meter"><progress aria-label="Reviewed episodes" value={done} max={total}/><span>{done===total?filter==='all'?'Review complete':'Selection reviewed':done+' / '+total+' reviewed'}</span>
      {filter==='all'&&work.attention>0&&<button className="eq-needs" onClick={()=>filterBy('attention',labels,true)}>{work.attention} to check <ArrowUpRight/></button>}</div>}
    </div>
-   {!!visible.length&&<EpisodePlayer timing={timing} queueOpen={queueOpen||!!snapshot||receipt} initialPin={arrival??(labels&&isWorkFilter(filter)?labelPin(data,episode):undefined)} forecast={forecast} blocker={labels?linkedHold(data,episode):undefined} dependent={dependent?.prior===idx?dependent:undefined} key={revision+':'+idx+':'+labels+':'+jump} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} flag={review?.flag} related={(n,pin)=>{arrive(pin);follow(pack!.episodes.findIndex(c=>c.id===n))}} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
+   {!!visible.length&&<EpisodePlayer timing={timing} queueOpen={queueOpen||splitOpen||!!snapshot||receipt} initialPin={arrival??(labels&&isWorkFilter(filter)?labelPin(data,episode):undefined)} forecast={forecast} blocker={labels?linkedHold(data,episode):undefined} dependent={dependent?.prior===idx?dependent:undefined} key={revision+':'+idx+':'+labels+':'+jump} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} flag={review?.flag} related={(n,pin)=>{arrive(pin);follow(pack!.episodes.findIndex(c=>c.id===n))}} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
     note={review?.note??''} annotate={note=>update({...data,checks:{...checks,[idx]:{...review,note}}})}/>}
    {!visible.length&&<div className="dk-review ml-empty"><h3>No episodes match this filter</h3><p>Choose another filter to continue reviewing.</p></div>}
   </div>

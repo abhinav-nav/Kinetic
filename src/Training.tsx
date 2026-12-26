@@ -1,14 +1,16 @@
-import {useEffect,useMemo,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {Download,Split,X} from 'lucide-react'
 import type {Dataset} from './desk.ts'
 import {fieldStats} from './field.ts'
 import {plan,exportSplit,exportWithCameras,cameraLimitMiB,taskCoverage} from './training.ts'
 import {gripCounts,gripTargets} from './grips.ts'
 import {bytesPerAnchor,countWindows,defaultWindows,maxArrayBytes} from './actionWindows.ts'
+import {forecastCoverage,type Goal} from './splitPlanner.ts'
+import {SplitReviews,WindowSettings,type Visit} from './SplitReviews.tsx'
 import forecast from '../scripts/semantic/forecast.py?raw'
 import reader from '../scripts/semantic/read_training.py?raw'
 
-function GripCoverage({data,result,horizon}:{data:Dataset,result:ReturnType<typeof plan>,horizon?:number}){
+function GripCoverage({data,result,horizon,compare}:{data:Dataset,result:ReturnType<typeof plan>,horizon?:number,compare?:boolean}){
  const grips=gripTargets(data,result),all=gripCounts(grips,horizon??1)
  const train=gripCounts(grips.filter(g=>g.split==='train'),horizon??1)
  const returns=new Set(result.items.filter((item,i)=>item.rows&&data.field!.annotations!.labels[i].proposed.kind==='recovery').map(x=>x.episode))
@@ -16,13 +18,6 @@ function GripCoverage({data,result,horizon}:{data:Dataset,result:ReturnType<type
  const scoped=gripCounts(grips.filter(g=>returns.has(g.episode_index)),horizon??1)
  const legend=[['Return',scoped.returnFrames],['Place',scoped.frames-scoped.returnFrames],['Outside grips',rows-scoped.frames]] as const
  const n=(v:number)=>v.toLocaleString('en-US')
- const groups=(split:'train'|'validation',verb:string)=>{
-  const sources=new Map(result.items.filter(x=>x.split===split).map(i=>[i.episode,i.group]))
-  return new Set(grips.filter(g=>g.split===split&&g.verb===verb&&g.endExclusive-g.first>=(horizon??1))
-   .map(g=>sources.get(g.episode_index))).size
- }
- const compare=horizon&&horizon>1&&data.field!.pack.robot==='ur5'&&groups('train','return')>=2&&
-  groups('validation','return')>0&&groups('train','place')>=2
  return <details className="split-windows split-grips">
   <summary>Grip targets · {n(all.grips)} intervals · {n(all.frames)} rows</summary>
   {rows>0&&<>
@@ -41,9 +36,23 @@ function GripCoverage({data,result,horizon}:{data:Dataset,result:ReturnType<type
  </details>
 }
 
-export function Training({data,labels=false,filtered=false}:{data:Dataset,labels?:boolean,filtered?:boolean}){
+export function Training({data,labels=false,filtered=false,review,visible}:{
+ data:Dataset,labels?:boolean,filtered?:boolean,review:(visit?:Visit)=>void,visible:(on:boolean)=>void
+}){
  const field=data.field!,p=field.pack
  const dialog=useRef<HTMLDialogElement>(null)
+ const [shown,show]=useState(false),[planning,screen]=useState(false)
+ const [goal,select]=useState<Goal>(p.robot==='ur5'&&field.annotations?.labels.some(l=>l.proposed.kind==='recovery')?'study':'forecast')
+ function display(asPlan:boolean){
+  fail('');screen(asPlan);show(true);visible(true)
+  dialog.current?.showModal()
+ }
+ useLayoutEffect(()=>{
+  if(shown&&dialog.current){
+   dialog.current.scrollTop=0
+   dialog.current.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({preventScroll:true})
+  }
+ },[shown,planning])
  const [trim,setTrim]=useState(false),[pending,setPending]=useState(false),[error,fail]=useState('')
  const stats=useMemo(()=>fieldStats({field,report:data.report}),[field,data.report])
  const [semantic,setSemantic]=useState(labels)
@@ -52,12 +61,13 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
  const [progress,update]=useState('')
  const controller=useRef<AbortController|null>(null)
  useEffect(()=>()=>{controller.current?.abort()},[])
- const [history,historySize]=useState(defaultWindows.history)
- const [horizon,horizonSize]=useState(defaultWindows.horizon)
+ const [shape,change]=useState(defaultWindows)
+ const {history,horizon}=shape
  // Match the combined export's option order so identical manifests have identical bytes.
  const options={semantic,trim,pending,windows:semantic&&arrays?{history,horizon}:undefined}
  const result=plan(data,options)
  const coverage=semantic?taskCoverage(data,result):undefined
+ const usable=shown&&!planning&&options.windows&&result.rows>0?forecastCoverage(data,result,shape):undefined
  const count=(part:'train'|'validation')=>countWindows(result.items,part,{history,horizon})
  const a=count('train'),b=count('validation')
  const oversize=!!options.windows&&result.rows*bytesPerAnchor(p,{history,horizon})>maxArrayBytes
@@ -84,10 +94,18 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
   finally{if(controller.current===job){controller.current=null;update('')}}
  }
  return <>
-  <button onClick={()=>{fail('');setPending(false);includeCameras(false);setSemantic(labels);dialog.current?.showModal()}}><Split/>Prepare split</button>
-  <dialog className="split-dialog" onClose={()=>{controller.current?.abort();controller.current=null;update('')}} onChange={()=>fail('')} ref={dialog} aria-label="Prepare split">
+  <button onClick={()=>{review(undefined);setPending(false);includeCameras(false);setSemantic(labels);display(false)}}><Split/>Prepare split</button>
+  <dialog className="split-dialog" data-plan={planning} onClose={()=>{if(dialog.current?.open)return;controller.current?.abort();controller.current=null;update('');show(false);visible(false)}} onChange={()=>fail('')} ref={dialog} aria-label="Prepare split">
    <div className="dk-line"><h2>Prepare split</h2><button onClick={()=>dialog.current?.close()} aria-label="Close split"><X/></button></div>
    <p>{p.name} · {p.frames.toLocaleString('en-US')} rows · {p.episodes.length} episodes</p>
+   {field.annotations&&<div className="sr-nav" role="group" aria-label="Split tools">
+    <button disabled={!!progress} aria-pressed={!planning} onClick={()=>screen(false)}>Export ZIP</button>
+    <button disabled={!!progress} aria-pressed={planning} onClick={()=>screen(true)}>Plan reviews</button>
+   </div>}
+   {shown&&(planning?<SplitReviews {...{data,goal,select,shape,change,trim}} open={target=>{
+    dialog.current?.close()
+    review({target,back:()=>display(true)})
+   }} exportView={()=>{setSemantic(true);setPending(false);setArrays(true);screen(false)}}/>:<>
    {p.local&&<p><strong>Local source · {p.revision.slice(0,12)}</strong><br/>Check exported rows and clips against the prepared folder after extraction.<code className="ko-command">python3 read_training.py . --verify-source ../prepared</code></p>}
    {filtered&&<p><strong>Entire dataset</strong> · The episode filter only affects the review queue. This split includes eligible decisions from all episodes.</p>}
    {stats.groups?<><h3>{stats.groups} original recordings</h3>
@@ -115,20 +133,17 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
       <div>{g.instruction}</div>
      </div>)}</>:<p>{result.validation?'All validation instructions also occur in training.':'No validation episodes selected.'}</p>}
    </details>}
-   {semantic&&result.rows>0&&<GripCoverage data={data} result={result} horizon={options.windows?.horizon}/>}
+   {semantic&&result.rows>0&&<GripCoverage data={data} result={result} horizon={options.windows?.horizon} compare={usable?.study}/>}
    {semantic&&<details className="split-windows">
     <summary>{arrays?'NumPy · '+history+' state '+(history===1?'frame':'frames')+' · '+horizon+' action '+(horizon===1?'step':'steps'):'NumPy arrays off'}</summary>
     <label><input type="checkbox" checked={arrays} onChange={e=>setArrays(e.target.checked)}/>Include NumPy arrays and padding masks</label>
     {arrays&&<>
-     <div className="split-shape">
-      <label>State history<select value={history} onChange={e=>historySize(+e.target.value)}>{[1,2,4,8].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
-      <label>Action steps<select value={horizon} onChange={e=>horizonSize(+e.target.value)}>{[1,8,16,32,50,64].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
-     </div>
+     <WindowSettings shape={shape} change={change}/>
      {result.rows>0&&<p className="split-masks">{(a.full+b.full).toLocaleString('en-US')} complete windows · {(a.padded+b.padded).toLocaleString('en-US')} padded. {protectedCount>0?protectedCount.toLocaleString('en-US')+' would cross episode boundaries if rows were simply concatenated. ':''}Padded targets must be excluded from loss.</p>}
      <p>Run the bundled reader with NumPy to verify the arrays.</p>
      <code>python3 read_training.py . --arrays{result.pending?' --allow-draft':''}</code>
-     {horizon>1&&result.train>0&&result.validation>0?<><p>Fit a motion forecast on train and score held-out commands.</p>
-      <code>python3 forecast.py .{result.pending?' --allow-draft':''}</code></>:<p>To test a motion forecast, include train and validation episodes and at least two action steps.</p>}
+     {usable?.forecast?<><p>Fit a motion forecast on train and score held-out commands.</p>
+      <code>python3 forecast.py .{result.pending?' --allow-draft':''}</code></>:<p>For a forecast, include unpadded histories with a previous command and at least two action steps in both partitions. Choose Plan reviews to find eligible episodes.</p>}
     </>}
    </details>}
    {options.windows&&result.rows>0&&<details className="split-windows split-rgb">
@@ -151,6 +166,7 @@ export function Training({data,labels=false,filtered=false}:{data:Dataset,labels
    {error&&<p role="alert">{error}</p>}
    {progress&&<p role="status">{progress} · Close this dialog to cancel.</p>}
    <button disabled={!result.rows||oversize||!!progress} onClick={save}><Download/>Download {result.pending?'draft':'split'} ZIP</button>
+   </>)}
   </dialog>
  </>
 }

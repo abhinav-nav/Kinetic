@@ -1,0 +1,111 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {strFromU8,unzipSync} from 'fflate'
+import {temporaryStation} from './station.ts'
+import {writeFixture,sparseId} from '../robotics/relayout.ts'
+import type {Page} from 'playwright-core'
+
+async function wrist(page:Page,frame:number){
+ await page.getByRole('button',{name:'Wrist',pressed:true}).waitFor()
+ await page.waitForFunction(n=>{
+  const v=document.querySelector<HTMLVideoElement>('.dk-film')
+  return v&&v.readyState>=2&&!v.seeking&&Math.floor(v.currentTime*30)===n
+ },frame)
+ assert.equal(await page.getByLabel('Episode playhead').inputValue(),String(frame))
+}
+
+test('a saved project can fill a validation-only split with two mixed reviews and export just the inspected sources',async t=>{
+ const {base,page,click}=await temporaryStation(t)
+ const sent:string[]=[]
+ page.on('request',r=>{if(r.method()!=='GET')sent.push(r.url())})
+ await page.goto(base+'/?station&set=ur5&episode=16&labels')
+ await click('Confirm label')
+ await click('Save project')
+ await page.getByLabel('Project name').fill('Assembly review')
+ await click('Save in this browser')
+ const saved=()=>page.getByText('Saved',{exact:true}).waitFor()
+ await saved()
+ await page.getByLabel('Filter episodes').selectOption('finished')
+ await click('Prepare split')
+ await click('Plan reviews')
+ const panel=page.locator('.sr-panel')
+ assert.equal(await panel.getByLabel('Diagnostic').inputValue(),'study')
+ await panel.getByText('316 → 1,045 rows if confirmed').waitFor()
+ await panel.getByText('How these reviews were chosen').click()
+ await panel.getByText('Ep 14 · 68 place (wrist F60) · 81 return (wrist F234)').waitFor()
+ await panel.getByLabel('State history').selectOption('4')
+ await panel.getByLabel('Action steps').selectOption('32')
+ await click('Review episode 14 for train')
+ assert.equal(await page.getByLabel('Filter episodes').inputValue(),'all')
+ await wrist(page,234)
+ await click('Exclude')
+ await page.locator('.sr-visit').getByText('Excluded').waitFor()
+ await click('Undo')
+ await click('Back to plan')
+ assert.equal(await panel.getByLabel('State history').inputValue(),'4')
+ assert.equal(await panel.getByLabel('Action steps').inputValue(),'32')
+ for(const [id,frame] of [[14,234],[18,267]]){
+  await click('Review episode '+id+' for train')
+  await wrist(page,frame)
+  await click('Confirm label')
+  await page.locator('.sr-visit').getByText('Label confirmed').waitFor()
+  await saved()
+  await click('Back to plan')
+ }
+ await panel.getByText('Window requirements met').waitFor()
+ await panel.getByText(/validation instruction is missing/).click()
+ await panel.getByText(/No eligible train match/).waitFor()
+ await click('Close split')
+ await page.reload()
+ await saved()
+ await click('Prepare split')
+ await click('Plan reviews')
+ await panel.getByText('Window requirements met').waitFor()
+ await click('View confirmed split')
+ assert(!await page.getByLabel(/Include unreviewed/).isChecked())
+ const [f]=await Promise.all([page.waitForEvent('download'),click('Download split ZIP')])
+ const files=unzipSync(readFileSync(await f.path()))
+ const m=JSON.parse(strFromU8(files['manifest.json']))
+ assert.deepEqual([m.train,m.validation,m.rows,m.pending,m.draft],[2,1,1045,0,false])
+ assert.deepEqual(m.items.filter((i:{rows:number})=>i.rows).map((i:{episode:number})=>i.episode),[14,16,18])
+ assert('training/train.npz' in files&&'training/validation.npz' in files&&'forecast.py' in files)
+ assert.deepEqual(sent,[])
+})
+
+test('a sparse private pair stays in train and a blocked validation plan never offers the sibling as a holdout',async t=>{
+ const {base,page,click,root}=await temporaryStation(t)
+ const dir=join(root,'ordered')
+ writeFixture(dir,'ur5',[15,16],'local').attach()
+ await page.setViewportSize({width:320,height:766})
+ await page.goto(base+'/?station&set=so101')
+ await page.getByLabel('LeRobot directory').setInputFiles(dir)
+ await page.getByText(/2 eligible/).waitFor()
+ // Opening another recording remounts both tools. Keep distinct keys.
+ assert.equal(await page.getByRole('button',{name:'Save project',exact:true}).count(),1)
+ assert.equal(await page.getByRole('button',{name:'Prepare split',exact:true}).count(),1)
+ await click('Prepare split')
+ await click('Plan reviews')
+ await page.locator('.sr-block').getByText('Validation · returns · 0 of 1 available').waitFor()
+ assert.equal(await page.locator('.sr-row').count(),2)
+ assert.equal(await page.getByRole('button',{name:/^Review episode .* for validation/}).count(),0)
+ await page.getByLabel('Action steps').selectOption('1')
+ await page.getByText(/Choose at least two action steps/).waitFor()
+ assert.equal(await page.locator('.sr-row').count(),0)
+ await page.getByLabel('Action steps').selectOption('16')
+ await click('Review episode '+sparseId(16)+' for train')
+ await wrist(page,155)
+ assert(await page.locator('.dk-film').evaluate(el=>(el as HTMLVideoElement).src.startsWith('blob:')))
+ await click('Exclude')
+ await click('Back to plan')
+ assert.equal(await page.locator('.sr-row').count(),1)
+ await click('Review episode '+sparseId(15)+' for train')
+ await wrist(page,122)
+ await click('Confirm label')
+ await click('Back to plan')
+ await page.getByText('No eligible reviews left').waitFor()
+ await page.locator('.sr-block').getByText('Validation · returns · 0 of 1 available').waitFor()
+ await click('View confirmed split')
+ await page.getByText('Only one partition has eligible episodes.').waitFor()
+})
