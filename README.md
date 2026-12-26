@@ -2,6 +2,8 @@
 
 **Which demonstrations should a robot learn from?** Kinetic lets robotics data teams inspect robot telemetry alongside recorded camera frames, keep related episodes together during train and validation splits, and decide whether to keep or trim a demonstration.
 
+**[Public web deployment](deploy/README.md)** · To build the guest edition, run `npm run package:web`, then `npm run test:web` with Chrome installed. Preview it with `npm run preview:web`. Deploy the extracted contents of `.runtime/Kinetic-web.zip` at the root of an HTTPS domain. The public service runs without a key. Leave the private station on loopback. Visitors can inspect three sets of saved Sarvam labels or open their own logs and prepared folders locally.
+
 **[Explore Kinetic](http://127.0.0.1:4173/)**. The homepage plays three physical SO-101 transfers when the Method section is visible. Scrub, pause or jump to the frame where a stationary interval ends. Reduced motion starts paused.
 
 **[Try product](http://127.0.0.1:4173/?station&set=ur5&episode=16&labels)** opens a proposed recovery on a real UR5 wrist frame. Select **Compare the cut** to compare the preceding recording with this segment. Confirm the label after checking the footage, then choose **Prepare split**. Each confirmation is attached to the exact run and instruction. Export review JSON to resume later. [Read the Sarvam pipeline and benchmark](docs/mining.md).

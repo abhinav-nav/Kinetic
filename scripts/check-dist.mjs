@@ -8,7 +8,7 @@ const tree=dir=>readdirSync(dir,{recursive:true,withFileTypes:true}).filter(f=>f
 const checkout=existsSync('.git')
 const files=checkout?execFileSync('git',['ls-files','-z']).toString().split('\0').filter(Boolean):
  ['.env.example','.gitignore','README.md','Start Kinetic.command','index.html','package.json','package-lock.json','tsconfig.json',
-  ...['docs','public','scripts','server','src','tests'].flatMap(tree)]
+  ...['deploy','docs','public','scripts','server','src','tests'].flatMap(tree)]
 const pub=tree('dist')
 for(const file of pub){
  const url='/'+relative('dist',file).split(sep).join('/')

@@ -1,0 +1,26 @@
+# Kinetic public reviewer
+
+This release is a public, read-only web service. Browser users can open all three physical datasets, inspect saved Sarvam proposals, flag or confirm instructions, and download reviews or training data. They can audit their own CSV and JSONL logs and inspect prepared LeRobot folders. No account, API key, database or browser device permission is required.
+
+## Launch
+
+Extract the archive in an empty directory. Use that directory as the deployment root. Run `npm start` with Node.js 22.13 or newer. No package installation is required. The server reads PORT (default 8080) and binds to 0.0.0.0 by default. For a local check use `node serve.mjs --local` and open http://127.0.0.1:8080.
+
+For a container deployment use the included Dockerfile and the extracted folder as the build context. The runtime needs no writable volume or secret. Keep all the files in site/ and the adjacent inventory.json together. Each startup verifies the build before serving it.
+
+Use the root of a domain over HTTPS. Terminate TLS at the hosting provider or reverse proxy. Preserve query strings and Range headers, and pass the response headers through. The readiness path is `/healthz`. Verify the actual public hostname from outside the hosting network before inviting users.
+
+A static host can use just the contents of site/ if it supports HTTPS, byte-range media requests, and the file sizes. The Node server supplies integrity checks, HTTP headers and a health endpoint that a static host would need to configure separately. Only serve the contents of site/ as static files. Never publish the source tree or personal station directory.
+
+## First visit
+
+- Select **Try product**, then **Compare the cut**. Check both wrist frames and inspect a proposal. Confirm it only if justified. Open **Prepare split** and download a split. Pending proposals require explicit opt-in.
+- Select **Open my data**. Download the example CSV or open your own action log. Review the gaps, inspect channels, and download decisions. Prepared LeRobot folders are handled in the same browser. New folders require a matching label file for semantic review.
+- CSV and JSONL accept up to 8 MiB and 25,000 rows. Use the in-product format examples. To resume, reopen the original data and choose **Import** to load your saved review JSON. For CSV and JSONL the original bytes must match, even if the filename changes.
+- Imported data stays in the browser. Export decisions before leaving. Browser downloads, saved reviews, camera files and local storage remain under the visitor's control.
+
+## Boundaries
+
+The service serves a fixed set of public assets. It has no provider calls, private login, team accounts, server-side project storage or public upload endpoint. Speech, live inference and authenticated team workspaces remain separate. Automatic labelling of a new dataset requires the source edition and an authorized provider account. Do not add account credentials to the public build.
+
+The recordings are adaptations from [EvntCN](https://huggingface.co/datasets/EvntCN/ur5-pickplace-2obj), [Z0217](https://huggingface.co/datasets/Z0217/so101-pick-cube-dataset) and [Luc Salommez](https://huggingface.co/datasets/lsalomme/so101-d1v1-cube-pick-place) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kinetic resized camera clips, flattened robot samples and generated proposed instructions and analysis. Results are pending human review.

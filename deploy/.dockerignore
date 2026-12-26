@@ -1,0 +1,6 @@
+*
+!Dockerfile
+!inventory.json
+!serve.mjs
+!site
+!site/**

@@ -95,6 +95,8 @@ function Demonstration(){
  </div>
 }
 
+const hosted=import.meta.env.MODE==='web'
+const intake='/?station=import'
 const example='/?station&set=ur5&episode=16&labels'
 const sections=['Overview','Method','Sarvam','Benchmarks']
 function Top(){
@@ -118,7 +120,7 @@ function Top(){
     {sections.map(k=><a key={k} href={'#'+k.toLowerCase()} aria-current={current===k?'location':undefined}>{k}</a>)}
     <a href="/?station&set=ur5">Trajectory audit <ArrowUpRight/></a>
    </nav>
-   {document.documentElement.dataset.edition==='review'?<a className="login" href="/?sample">Sample review <ArrowUpRight/></a>:<a className="login" href="/?station=workspace">Log in <ArrowUpRight/></a>}
+   {hosted?<a className="login" href={intake}>Open my data <ArrowUpRight/></a>:document.documentElement.dataset.edition==='review'?<a className="login" href="/?sample">Sample review <ArrowUpRight/></a>:<a className="login" href="/?station=workspace">Log in <ArrowUpRight/></a>}
    <button className="home-menu" ref={button} onClick={()=>toggle(!menu)} aria-label={menu?'Close menu':'Open menu'} aria-controls="home-nav" aria-expanded={menu}>{menu?<X/>:<Menu/>}</button>
  </header>
 }
@@ -149,7 +151,7 @@ function Sarvam(){
    </div>
   </div>
   <a className="text-link" href="#grip-study">Compare training selections <ArrowDown/></a>
-  <p className="limitations sv-speech">Recording a new task? <a href="/?station=capture">Capture</a> also supports Saaras v4 for speech, Mayura for translation and Bulbul v4 Flash for spoken feedback. The recorded datasets above were processed without speech.</p>
+  {hosted?<p className="limitations sv-speech">The three datasets include saved Sarvam predictions. Bring your own logs for a private motion audit. Prepared folders can include a matching label file. This site does not send your recordings to Sarvam.</p>:<p className="limitations sv-speech">Recording a new task? <a href="/?station=capture">Capture</a> also supports Saaras v4 for speech, Mayura for translation and Bulbul v4 Flash for spoken feedback. The recorded datasets above were processed without speech.</p>}
  </section>
 }
 
@@ -209,7 +211,11 @@ function Benchmarks(){
  </section>
 }
 
-const paths=[
+const paths=hosted?[
+ ['Training exports','Check saved Sarvam proposals against the footage. Confirm a label and download the actions, masks and evidence.',example],
+ ['Your own recordings','Inspect a CSV or JSONL robot log, or open a prepared LeRobot folder. Files are processed in your browser.',intake],
+ ['Trajectory audit','Export the timing gaps, missing frames and abrupt changes in a robot log.','/?station=trajectories']
+]:[
  ['Training exports','Check Sarvam’s proposals against the footage. Export the full motion and mask each action chunk to the grip that matches its verb and object.',example],
  ['Trajectory audit','Find missing frames, time gaps and sudden changes in robot actions. Load a CSV or JSONL file and export the flagged intervals.','/?station=trajectories'],
  ['Demonstration review','Sarvam turns an operator’s words into a task. Kinetic checks both objects against it, frame by frame, on a fixed tabletop.','/?station=capture'],
@@ -224,6 +230,7 @@ export default function Home(){
     <h1>Quality control for robot data</h1>
     <p>Find recoveries, correct task labels and export robot data for training.</p>
     <a className="launch try" href={example}>Try product <ArrowUpRight/></a>
+    {hosted&&<a className="web-import-cta" href={intake}>Analyze my own data <ArrowUpRight/></a>}
     <a href="#sarvam" className="sv-badge"><i/>Powered by <b>Sarvam</b><ArrowDown/></a>
    </section>
    <div className="page-width">
@@ -248,7 +255,7 @@ export default function Home(){
    </div>
   </main>
   <footer><a href="#overview" aria-label="Back to top"><Brand/></a>
-   <span>Robot data quality</span><a href="/?sample">Try a sample review</a><a href="/?station">Open station <ArrowUpRight/></a>
+   <span>Robot data quality</span>{hosted?<a href={intake}>Open my data</a>:<a href="/?sample">Try a sample review</a>}<a href="/?station">Open station <ArrowUpRight/></a>
   </footer>
  </div>
 }

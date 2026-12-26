@@ -1,3 +1,4 @@
+import {digest} from './fileDigest.ts'
 import {auditTrajectory,trajectoryDemo,type TrajectoryEpisode as Episode,type TrajectoryIssue as Issue,type TrajectoryReport as Report} from './trajectoryAudit.ts'
 
 import {checkedFlag,linkedHold,priorChallenge,type LabelFlag} from './labelFlags.ts'
@@ -8,17 +9,24 @@ import type {Field,FieldResult} from './field.ts'
 export function fromField(d:FieldResult,episodeId=0):Dataset{
  return {...d,checks:{},name:d.field.pack.name,episode:Math.max(0,d.report.episodes.findIndex(e=>e.episodeIndex===episodeId))}
 }
-export type Dataset={field?:Field,tabSave?:'on'|'unavailable',report:Report,file?:File,name:string,checks:Record<number,Review>,episode:number}
+export type Dataset={field?:Field,logSha256?:string,tabSave?:'on'|'unavailable',report:Report,file?:File,name:string,checks:Record<number,Review>,episode:number}
 export function dataset(text=trajectoryDemo(),file?:File):Dataset{
  const report=auditTrajectory(text)
  const episode=report.episodes.findIndex(e=>e.status==='hold')
  const first=report.episodes.findIndex(e=>e.status==='inspect')
  return {name:file?.name??'Robot arm · Reach',file,report,checks:{},episode:episode>=0?episode:Math.max(0,first)}
 }
+// Link a review to the actual log bytes, even after the file is renamed.
+export async function localLog(file:File,bytes?:ArrayBuffer):Promise<Dataset>{
+ const content=bytes??await file.arrayBuffer()
+ const data=dataset(new TextDecoder('utf-8',{fatal:true}).decode(content),file)
+ if(!globalThis.crypto?.subtle)throw Error('Open Kinetic over HTTPS to verify your recording.')
+ return {...data,logSha256:await digest(content)}
+}
 export function reviewFile(data:Dataset){
  const {report,checks}=data
  return {
-  version:'kinetic.decisions.v1',semanticRun:data.field?.annotations?.run,synthetic:report.synthetic,source:data.field?{repo:data.field.pack.repo,revision:data.field.pack.revision,license:data.field.pack.license}:data.file?'local':'reach-example',
+  version:'kinetic.decisions.v1',logSha256:data.logSha256,semanticRun:data.field?.annotations?.run,synthetic:report.synthetic,source:data.field?{repo:data.field.pack.repo,revision:data.field.pack.revision,license:data.field.pack.license}:data.file?'local':'reach-example',
   frameCount:report.frameCount,episodeCount:report.episodeCount,
   episodes:report.episodes.map(e=>{
    const review=checks[e.episodeIndex]
@@ -141,8 +149,11 @@ export function restoreReview(data:Dataset,body:string):Dataset{
  const p=data.field?.pack
  let json
  try{json=JSON.parse(body)}catch{return wrong()}
- if(!p||json?.version!=='kinetic.decisions.v1'||json.source?.repo!==p.repo||json.source?.revision!==p.revision||
-   json.synthetic!==false||json.frameCount!==p.frames||!Array.isArray(json.episodes)||json.episodes.length!==p.episodes.length)return wrong()
+ if(json?.version!=='kinetic.decisions.v1'||json.synthetic!==data.report.synthetic||
+    json.frameCount!==data.report.frameCount||!Array.isArray(json.episodes)||json.episodes.length!==data.report.episodes.length)return wrong()
+ if(p){
+  if(json.source?.repo!==p.repo||json.source?.revision!==p.revision||json.synthetic!==false)return wrong()
+ }else if(!data.file||!data.logSha256||json.source!=='local'||json.logSha256!==data.logSha256||json.semanticRun!==undefined)return wrong()
  const checks:Dataset['checks']={}
  for(const [i,e] of data.report.episodes.entries()){
   const r=json.episodes[i]

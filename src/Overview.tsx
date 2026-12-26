@@ -2,7 +2,7 @@ import {cameraRoles,robotChannels} from './recordingLayout.ts'
 import React,{lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {ArrowUpRight,ArrowUpFromLine,Box,ChartNoAxesCombined,Check,ChevronLeft,ChevronRight,ChevronsUpDown,CircleAlert,Download,FileUp,Flag,Info,MessageSquare,Pause,Play,RotateCcw,SkipBack,SkipForward,X} from 'lucide-react'
 import {trajectoryLimits,type TrajectoryEpisode as Episode} from './trajectoryAudit.ts'
-import {dataset,decide,issueRow,names,reviewFile,scale,series,type Dataset,type Decision} from './desk.ts'
+import {dataset,localLog,decide,issueRow,names,reviewFile,scale,series,type Dataset,type Decision} from './desk.ts'
 import {collections,sourceURL,loadField,importFolder,type Key,type Field,type Clip,type FieldResult} from './field.ts'
 import {fromField,command,restoreReview,queue,reviewed as isReviewed} from './desk.ts'
 import {Recording,type Excerpt} from './Recording.tsx'
@@ -19,8 +19,9 @@ import './desk.css'
 const Arm=lazy(()=>import('./Arm.tsx').catch(()=>({default:({fallback}:{fallback:React.ReactNode})=><>{fallback}</>})))
 const id=(n:number)=>String(n).padStart(2,'0')
 const fmt=(v:number|null|undefined)=>v==null?'—':Math.abs(v)>99999?v.toExponential(2):v.toFixed(3)
-const fileTypes='.json,.jsonl,.ndjson,.csv,.mov,.webm,.m4v,.mp4,video/*'
-type Props={cache:React.MutableRefObject<Dataset|undefined>,go:(file:File|undefined,kind:'Capture'|'Trajectories')=>void}
+const browserOnly=import.meta.env.MODE==='web'||new URLSearchParams(location.search).get('station')==='import'
+const fileTypes=browserOnly?'.json,.jsonl,.ndjson,.csv':'.json,.jsonl,.ndjson,.csv,.mov,.webm,.m4v,.mp4,video/*'
+type Props={cache:React.MutableRefObject<Dataset|undefined>,onReviewSaved?:(data:Dataset)=>void,go:(file:File|undefined,kind:'Capture'|'Trajectories')=>void}
 
 function Spark({ep}:{ep:Episode}){
  const path=useMemo(()=>series(ep,ep.issues.find(i=>i.axis!=null)?.axis??0),[ep])
@@ -70,13 +71,13 @@ function FolderCheck({result}:{result:NonNullable<Field['inspection']>}){
  </details>
  const s=result.summary
  return <details className="dk-folder-check">
-  <summary>Ready for label mining · {s.wristCrops} wrist {s.wristCrops===1?'frame':'frames'}{s.pairedCuts?' · '+s.pairedCuts+(s.pairedCuts===1?' recording cut':' recording cuts'):''}</summary>
+  <summary>{browserOnly?'Motion audit available':'Ready for label mining'} · {s.wristCrops} wrist {s.wristCrops===1?'frame':'frames'}{s.pairedCuts?' · '+s.pairedCuts+(s.pairedCuts===1?' recording cut':' recording cuts'):''}</summary>
   <p>{s.verifiedClips} verified camera clips · Wrist view {s.wrist}{s.external?' · External view '+s.external:''} · Gripper action {s.gripperAction}, state {s.gripperState} (zero-based).</p>
   {!!s.episodesWithoutGrip&&<p>Episodes without a complete grip · {s.episodesWithoutGrip}</p>}
-  <p>No kinetic-labels.json found. Check the camera framing before mining. The source edition can inspect this folder and reuse locally cached Sarvam responses.</p>
+  {browserOnly?<p>This folder has no kinetic-labels.json. You can review motion and export original data. To add semantic labels, prepare a matching label file in the source edition and reopen the folder.</p>:<><p>No kinetic-labels.json found. Check the camera framing before mining. The source edition can inspect this folder and reuse locally cached Sarvam responses.</p>
   <code>npm run mine -- --folder "/path/to/prepared" --check</code>
   <code>npm run mine -- --folder "/path/to/prepared"</code>
-  <p>These commands run offline. For new recordings, see docs/mining.md before sending any crops. Export your review before reopening the labelled folder.</p>
+  <p>These commands run offline. For new recordings, see docs/mining.md before sending any crops. Export your review before reopening the labelled folder.</p></>}
  </details>
 }
 
@@ -264,6 +265,7 @@ export function Overview(props:Props){
  useEffect(()=>{
   if(initial)return
   const params=new URLSearchParams(location.search)
+  if(!window.isSecureContext){fail('Open the HTTPS address to verify the recordings.');return}
   if(params.get('practice')==='1'){setInitial(dataset());return}
   let active=true
   loadField(params.get('set')==='so101'?'so101':params.get('set')==='d1v1'?'d1v1':'ur5').then(d=>{
@@ -274,11 +276,11 @@ export function Overview(props:Props){
  return initial?<Desk {...props} initial={initial}/>:error?<div role="alert">{error} <button onClick={()=>{fail('');retry(attempt+1)}}>Retry</button></div>:<p role="status">Checking robot trajectories…</p>
 }
 
-function Desk({cache,go,initial}:Props&{initial:Dataset}){
+function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  const [data,set]=useState(initial)
  const folder=useRef<HTMLInputElement>(null)
  const field=data.field,pack=field?.pack,clip=pack?.episodes[data.episode]
- const [viewLabels,setView]=useState(()=>new URLSearchParams(location.search).has('labels'))
+ const [viewLabels,setView]=useState(()=>new URLSearchParams(location.search).has('labels')||!!(browserOnly&&field?.files&&field.annotations))
  const batch=field?.annotations,labels=!!batch&&viewLabels
  const [filter,choose]=useState(()=>{
   const name=new URLSearchParams(location.search).get('queue')??'all'
@@ -300,6 +302,7 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
  useEffect(()=>{
   cache.current=data
   if(new URLSearchParams(location.search).get('station')!=='')return
+  if(browserOnly&&(field?.files||data.file)){history.replaceState(null,'','/?station=import');return}
   if(field?.key)history.replaceState(null,'','/?station&set='+field.key+'&episode='+clip!.id+(labels?'&labels':'')+(forecast?'&forecast='+forecast.step:'')+(filter==='all'?'':'&queue='+filter))
   else if(!data.report.synthetic)history.replaceState(null,'','/?station')
  },[cache,data,field,clip,labels,filter,forecast])
@@ -394,10 +397,10 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
  async function inspect(files:FileList|null){
   if(!files?.length||busy||replace||incoming)return
   fail('');say('')
-  if(files.length!==1){fail('Choose one file. Use Capture → Batch videos for multiple recordings.');return}
+  if(files.length!==1){fail(browserOnly?'Choose one CSV or JSONL log, or open a prepared folder.':'Choose one file. Use Capture → Batch videos for multiple recordings.');return}
   const file=files[0]
   if(!file.size){fail('That file is empty. Choose a recording or a robot action log.');return}
-  if(file.type.startsWith('video/')||/\.(webm|mp4|mov|m4v)$/i.test(file.name)){go(file,'Capture');return}
+  if(file.type.startsWith('video/')||/\.(webm|mp4|mov|m4v)$/i.test(file.name)){if(browserOnly)fail('To compare video and motion, choose Open LeRobot folder and select a prepared folder with its manifest.');else go(file,'Capture');return}
   if(/\.json$/i.test(file.name)){
    if(file.size>trajectoryLimits.maxBytes){fail('Review exceeds 8 MiB.');return}
    const ticket=++token.current
@@ -409,15 +412,19 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
    finally{if(ticket===token.current)loading(false)}
    return
   }
-  if(!/\.(jsonl|ndjson|csv)$/i.test(file.name)){fail('Choose a JSONL or CSV log, or a video in MP4, MOV or WebM format.');return}
+  if(!/\.(jsonl|ndjson|csv)$/i.test(file.name)){fail(browserOnly?'Choose a CSV or JSONL log, or an exported Kinetic review JSON.':'Choose a JSONL or CSV log, or a video in MP4, MOV or WebM format.');return}
   if(file.size>trajectoryLimits.maxBytes){fail('File exceeds 8 MiB. Split it between episodes.');return}
   const ticket=++token.current
   loading(true)
   try{
-   const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+   const bytes=await file.arrayBuffer()
    if(ticket!==token.current)return
-   if(isFlagFile(text))preview(previewFlags(data,text))
-   else open(dataset(text,file))
+   if(!/\.csv$/i.test(file.name)){
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+    if(isFlagFile(text)){preview(previewFlags(data,text));return}
+   }
+   const parsed=await localLog(file,bytes)
+   if(ticket===token.current)open(parsed)
   }catch(e){if(ticket===token.current)fail((e instanceof TypeError?'Choose a UTF-8 log.':e instanceof Error?e.message:'Could not read this file.')+' The current dataset is unchanged.')}
   finally{if(ticket===token.current)loading(false)}
  }
@@ -452,7 +459,7 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
     }}/>
     <input type="file" hidden ref={input} aria-label="Station input" accept={fileTypes} onChange={e=>{void inspect(e.target.files);e.target.value=''}}/>
     <button disabled={busy||!!replace} onClick={()=>input.current?.click()}><ArrowUpFromLine/>{busy?'Opening…':'Import'}</button>
-    <button onClick={()=>{download('kinetic-'+(report.synthetic?'synthetic-':'')+'decisions.json',JSON.stringify(reviewFile(data),null,2));say('JSON export requested')}}><Download/>Export review</button>
+    <button onClick={()=>{download('kinetic-'+(report.synthetic?'synthetic-':'')+'decisions.json',JSON.stringify(reviewFile(data),null,2));onReviewSaved?.(data);say('JSON export requested')}}><Download/>Export review</button>
     {field&&<Training key={revision+':'+labels} data={data} labels={labels} filtered={filter!=='all'}/>}
    </div>
   </div>
@@ -508,10 +515,10 @@ function Desk({cache,go,initial}:Props&{initial:Dataset}){
   <div className="dk-more">
     {field?.key&&batch?<><label className="ml-save"><input type="checkbox" checked={data.tabSave==='on'} onChange={e=>toggleTab(e.target.checked)}/>Save review in this tab</label>
       <span>{data.tabSave==='on'?'Decisions and notes survive reloads. Uncheck to erase the tab copy. Export to keep a file.':'Export to keep decisions and notes after closing this tab.'}</span></>:
-      <><FileUp/>{pack?'Import a review JSON to resume. Export before replacing data or reloading.':'Drop CSV, JSONL or video. Export before replacing data or reloading.'}</>}
+      <><FileUp/>{pack?'Import a review JSON to resume. Export before replacing data or reloading.':browserOnly?'Reopen the original log and import your review JSON to resume.':'Drop CSV, JSONL or video. Export before replacing data or reloading.'}</>}
     <button disabled={busy||!!replace} title="Choose a folder prepared with scripts/robotics/field.py" onClick={()=>folder.current?.click()}>Open LeRobot folder</button>
     {data.file&&<button onClick={()=>void load(loadField('ur5'))}>Return to UR5</button>}
   </div>
-  {drag&&<div className="dk-drop"><FileUp/>Drop one robot log or video</div>}
+  {drag&&<div className="dk-drop"><FileUp/>{browserOnly?'Drop one robot log':'Drop one robot log or video'}</div>}
  </div>
 }

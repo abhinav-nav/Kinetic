@@ -54,3 +54,21 @@ test('the example arm reconstructs its tip from joint offsets and keeps the wris
   assert(pose(s.state)!.tip[1]>0)
  }
 })
+
+test('raw log reviews follow the recording across renames and reject changed data and missing identity',async()=>{
+ const {localLog,restoreReview}=await import('../src/desk.ts')
+ const input=(delta=0)=>Array.from({length:8},(_,i)=>JSON.stringify({
+  episode_index:5,frame_index:i,timestamp:i/30,action:[0.10*i+delta,0.23*i]
+ })).join('\n')
+ const base=await localLog(new File([input()],'arm.jsonl'))
+ const record=reviewFile(decide(base,'exclude'))
+ const renamed=await localLog(new File([input()],'renamed.jsonl'))
+ const json=JSON.stringify(record)
+ const restored=restoreReview(renamed,json)
+ assert.equal(restored.checks[5].decision,'exclude')
+ const changed=await localLog(new File([input(0.1)],'arm.jsonl'))
+ assert.throws(()=>restoreReview(changed,json))
+ assert.throws(()=>restoreReview(renamed,JSON.stringify({...record,logSha256:undefined})))
+ assert.throws(()=>restoreReview(renamed,JSON.stringify({...record,semanticRun:'wrong'})))
+ assert.throws(()=>restoreReview(renamed,JSON.stringify({...record,episodes:[{...record.episodes[0],accepted:'invented'}]})))
+})

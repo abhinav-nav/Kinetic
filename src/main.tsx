@@ -8,5 +8,7 @@ const failed=()=>({
  default:()=> <main className="boot" role="alert">Kinetic could not load. Check that the station is running. <a href={location.href}>Reload</a></main>
 })
 // Separate loaders keep Vite's CSS preloads tied to the selected entry.
-const Surface=station?lazy(()=>import('./App.tsx').catch(failed)):lazy(()=>import('./Home.tsx').catch(failed))
+const Surface=!station?lazy(()=>import('./Home.tsx').catch(failed)):
+ import.meta.env.MODE==='web'||query.get('station')==='import'?
+ lazy(()=>import('./PublicStation.tsx').catch(failed)):lazy(()=>import('./App.tsx').catch(failed))
 createRoot(document.getElementById('root')!).render(<Suspense fallback={<div className="boot" role="status">Opening Kinetic…</div>}><Surface/></Suspense>)

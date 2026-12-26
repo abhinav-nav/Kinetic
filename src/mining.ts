@@ -1,10 +1,8 @@
 import run from './mined.json'
 import type {Label} from './semantic.ts'
 import type {Key,FieldResult} from './field.ts'
-export async function digest(bytes:ArrayBuffer){
- const raw=await crypto.subtle.digest('SHA-256',bytes)
- return Array.from(new Uint8Array(raw),b=>b.toString(16).padStart(2,'0')).join('')
-}
+import {digest} from './fileDigest.ts'
+export {digest}
 export async function attach(d:FieldResult,bytes:ArrayBuffer,key:Key){
  const source=run.sources.find(s=>s.key===key)
  const p=d.field.pack
