@@ -36,7 +36,7 @@ async function entries(file:Blob){
  return index
 }
 
-// The only inflated payloads are the two bounded JSON files. Stream decoding
+// Inflate only bounded metadata and, for older exports, a known reader. Stream decoding
 // stops at the declared length even when the archive misstates its size.
 async function metadata(file:Blob,entry:Entry){
  const {start,end,size,method}=entry
@@ -88,6 +88,13 @@ export async function checkSplit(source:CheckSource,file:Blob,reader:string,fore
  const manifest=await metadata(file,index.get('manifest.json')!)
  const {options,media}=settings(manifest.text)
  const review=await metadata(file,index.get('review.json')!)
+ // Earlier exports used the pre-camera-history Python reader. Recognize only
+ // its exact bytes, never execute them, and still reproduce the entire ZIP.
+ const script=index.get('read_training.py')
+ if(script?.size===40330&&script.end-script.start<=40330){
+  const prior=await metadata(file,script)
+  if(prior.digest==='7bd396869b09a2f070a95909dccb0c0d882a3f82b057a7ef2a848b67d8886757')reader=prior.text
+ }
  const field=source.field
  let prior:Dataset
  try{

@@ -104,6 +104,45 @@ Use `observation_frame` with `camera_proxy` for local MP4s. Use `camera_frame` w
 
 Keep the dataset object across batches. It validates the numeric split once and rechecks the camera bytes on each read. The first access checks every presentation timestamp against the 30 Hz clock. Each batch groups requests by episode, decodes each selected view once, and restores duplicates and sampler order. Group nearby rows for throughput. The reader limits one batch to 256 anchors and 96 MiB of RGB, and supports the prepared H.264 MP4 layout up to 64 MiB per clip. This CPU reader is intended for inspection and modest experiments. A checksum detects changes against a manifest you trust. It cannot authenticate a new dataset or its calibration.
 
+## Audit camera history
+
+Open [D1V1](http://127.0.0.1:4173/?station&set=d1v1&episode=1&labels). Choose **Prepare split**, include unreviewed episodes as a draft, then expand **Camera history**. The count covers all eligible rows in the split, independently of the review queue. Select a partition's example to open the last frame of its longest retained run. **Back to camera history** recomputes the result after a decision.
+
+Changing **Frames per history** changes both the state and camera observations in the ZIP. A complete history has no padded observations. The count allows padded future actions, so it can differ from the number of complete action windows. Unchanged means the source image in a view stayed identical throughout that history. The overall total requires this in every view. With one frame there is no comparison.
+
+| Frames per history | Complete histories in D1V1 | Unchanged in every view |
+| --- | ---: | ---: |
+| 2 | 21,113 | 11,923 |
+| 4 | 21,015 | 3,670 |
+| 8 | 20,819 | 0 |
+
+This example uses the untrimmed draft. An eight-frame history can still contain repeats. It needs four times as much RGB memory as two frames at the same resolution and batch size. These counts measure image reuse. They do not predict policy performance or prove that a camera is faulty.
+
+### Verify the exported observations
+
+Download **Camera report JSON** and the ZIP with the same settings, including the camera copy option. Extract the ZIP, place `camera-history.json` beside the reader and run the following with NumPy. For a confirmed split omit `--allow-draft`.
+
+```sh
+python3 read_training.py . --check-history camera-history.json --allow-draft
+python3 read_training.py . --camera-history --allow-draft
+```
+
+The first command compares the report with independently computed results. The second prints those results. The browser counts adjacent matches in each retained clip. Python validates the NumPy gather indices and compares the source runs at both ends of each complete history. The report binds to the exact manifest digest. Both use the prepared source repeat index. Neither command authenticates the original recording or decodes the viewing copies.
+
+For the combined draft kit, run `python3 read_training.py d1v1 --check-history d1v1/camera-history.json --allow-draft`. Each dataset folder has its own report.
+
+```python
+from read_training import load_windows
+
+a = load_windows("d1v1", "train", allow_draft=True)
+rows = a["state_row"]
+valid = ~a["state_is_pad"][..., None]
+repeat = a["camera_is_repeat"][rows] & valid
+origin = a["camera_first_frame"][rows]
+```
+
+The reader derives two arrays per retained row and view. The on-disk NPZ layout is unchanged. A repeat compares the original image with the immediately preceding frame of that episode. Its origin is the absolute source frame where the run began, which can precede a trim. The first frame of an episode never compares across cuts. `CameraDataset.batch` returns both arrays in batch, history and selected view order. It clears repeat flags on padding, whose origins still refer to the copied boundary sample. Use `state_is_pad` to ignore those positions. Keep action and grip masks separate. A repeated observation can accompany a valid command.
+
 ## Training by grip
 
 In UR5 episode 14 the wrist labels and scene change support two separate actions. Kinetic proposes placing the blue cube for frames 42 through 124 and returning the red cylinder for frames 216 through 311. The motion between them still belongs to the full task. In the eight eligible recovery episodes the draft contains 2,997 rows. Of these, 916 fall inside proposed return grips, 460 inside placements of the other object, and 1,621 outside either kind of grip.
@@ -153,7 +192,7 @@ A match indicates shared data or a reason to inspect. Replayed signals and ident
 ## Check a previous split
 
 1. Open the project or the same recording with the original label run. Choose **Prepare split → Check ZIP** and select one original ZIP from **Prepare split**. This works with reviewed and draft splits, original tasks, semantic labels and optional camera copies. Use a browser with local deflate decompression and workers enabled. The check accepts single archives up to 128 MiB. Repacked files, the combined training kit and ZIPs from a different exporter version can fail.
-2. **Exact ZIP match** means the open recording, saved review and export settings reproduced every byte. In a local worker Kinetic reads only two compressed JSON records, capped at 8 MiB each. It regenerates tables, mappings, scripts and NumPy files where applicable. It checks any stored clips against the open recording’s camera hashes. The check runs entirely in memory. It never writes archive contents to disk, executes the scripts or imports review decisions. Camera references outside the ZIP are excluded from this check. File consistency cannot establish reviewer identity, task success or safe robot behavior.
+2. **Exact ZIP match** means the open recording, saved review and export settings reproduced every byte. A local worker reads two compressed JSON records capped at 8 MiB each. For earlier exports it also recognizes the exact 40,330-byte previous Python reader by its pinned SHA-256 digest. It regenerates tables, mappings, scripts and NumPy files where applicable. It checks any stored clips against the open recording’s camera hashes. The check runs entirely in memory. It never writes archive contents to disk, executes the scripts or imports review decisions. Camera references outside the ZIP are excluded from this check. File consistency cannot establish reviewer identity, task success or safe robot behavior.
 3. Compare **In ZIP** with **Now**. The original settings stay fixed, including trimming and draft permission. A request to review the earlier pick can withdraw the related return. Select the affected row to open the source flag or its own evidence. **Back to check** recomputes the comparison from the active decisions. If a draft becomes a confirmation or the reverse, the number of rows can stay the same.
 4. **Download check JSON** records the original ZIP, manifest and review SHA-256 digests, the active review digest, split counts and episode-level differences. The active digest corresponds to **Export review** at that moment. The report omits reviewer text, images and instructions. Keep it with both reviews and the original ZIP. It does not revoke copies already sent to another person.
 5. To update the export, choose **Open reviewed settings** or **Open draft settings**. That action restores the original export options, including any camera copies. Check the train and validation counts and any pending proposals before choosing a download. If no rows qualify, go to **Plan reviews** to find the next available label.

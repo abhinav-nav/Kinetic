@@ -7,6 +7,7 @@ import {gripCounts,gripTargets} from './grips.ts'
 import {bytesPerAnchor,countWindows,defaultWindows,maxArrayBytes} from './actionWindows.ts'
 import {forecastCoverage,type Goal} from './splitPlanner.ts'
 import {ProjectOverlap} from './ProjectOverlap.tsx'
+import {CameraCoverage} from './CameraCoverage.tsx'
 import {CheckSplit} from './CheckSplit.tsx'
 import type {SplitProof} from './checkSplit.ts'
 import {SplitForecast} from './SplitForecast.tsx'
@@ -51,6 +52,7 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
  const [tab,screen]=useState<'export'|'plan'|'forecast'|'check'|'overlap'>('export')
  const [other,compare]=useState(''),[draft,preview]=useState(false)
  const [proof,checked]=useState<SplitProof>()
+ const reopenCameras=useRef(false)
  const planning=tab==='plan'
  const [goal,select]=useState<Goal>(p.robot==='ur5'&&field.annotations?.labels.some(l=>l.proposed.kind==='recovery')?'study':'forecast')
  function display(next:typeof tab){
@@ -59,6 +61,16 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
  }
  useLayoutEffect(()=>{
   if(shown&&dialog.current){
+   if(reopenCameras.current){
+    reopenCameras.current=false
+    const section=dialog.current.querySelector<HTMLDetailsElement>('.cc-history')
+    if(section){
+     section.open=true
+     section.querySelector('summary')?.focus({preventScroll:true})
+     section.scrollIntoView({block:'start'})
+     return
+    }
+   }
    dialog.current.scrollTop=0
    dialog.current.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({preventScroll:true})
   }
@@ -190,6 +202,13 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
       <code>python3 forecast.py .{result.pending?' --allow-draft':''}</code></>:<p>For a forecast, include unpadded histories with a previous command and at least two action steps in both partitions. Choose Plan reviews to find eligible episodes.</p>}
     </>}
    </details>}
+   {options.windows&&result.rows>0&&<CameraCoverage {...{data,options,result,withMedia}} setHistory={n=>change({...shape,history:n})} inspect={target=>{
+    dialog.current?.close()
+    review({target,cameraRun:{view:target.view,first:target.first},back:()=>{
+     reopenCameras.current=true
+     display('export')
+    }})
+   }}/>}
    {options.windows&&result.rows>0&&<details className="split-windows split-rgb">
     <summary>Camera inputs · {p.cameras.length} {p.cameras.length===1?'view':'views'} · {history*p.cameras.length} RGB {history*p.cameras.length===1?'image':'images'} per sample</summary>
     <div className="split-tensors">

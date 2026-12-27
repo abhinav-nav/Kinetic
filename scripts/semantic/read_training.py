@@ -351,7 +351,11 @@ def _examples(folder, split, allow_draft, grips, meta=None):
 
 
 def load_windows(folder, split='train', allow_draft=False):
-    """Return verified arrays. Gather action[action_row] and skip action_is_pad positions."""
+    """Return verified arrays including per-row source camera repeats and run origins.
+
+    Gather action[action_row] and skip action_is_pad positions. For camera
+    history use camera_is_repeat[state_row] & ~state_is_pad[..., None].
+    """
     return _load_windows(folder, split, allow_draft, None)
 
 
@@ -400,8 +404,26 @@ def _load_windows(folder, split, allow_draft, grips, meta=None):
                     for name in ('state', 'action'))):
             raise ValueError('Arrays disagree with CSV or camera references at row ' + str(t))
     cursor, crossings = 0, 0
+    origins = np.empty_like(a['camera_frame'])
     for clip in clips:
         end = cursor + clip['rows']
+        # First identical source frame, independently per camera. A retained
+        # sample may repeat an image before the trim, never in another episode.
+        count = meta['decisions'][clip['episode']]['frames']
+        if type(count) is not int or not 0 < count <= 100_000:
+            raise ValueError('Invalid recording length')
+        for j, cam in enumerate(clip['cameras']):
+            repeats = cam.get('repeats')
+            if (type(cam['first']) is not int or not 0 <= cam['first'] <= 2**31 - count or
+                    not isinstance(repeats, list) or len(repeats) >= count or
+                    any(type(t) is not int or t <= 0 or t >= count or (i and t <= repeats[i-1])
+                        for i, t in enumerate(repeats))):
+                raise ValueError('Invalid source camera offset or repeat index')
+            # A cumulative maximum only reads through the current frame.
+            first = np.arange(count, dtype=np.int32)
+            first[repeats] = 0
+            np.maximum.accumulate(first, out=first)
+            origins[cursor:end, j] = cam['first'] + first[clip['first']:clip['endExclusive']]
         anchor = np.arange(cursor, end).reshape(-1, 1)
         observed = anchor + np.arange(1 - h, 1)
         target = anchor + np.arange(k)
@@ -418,7 +440,41 @@ def _load_windows(folder, split, allow_draft, grips, meta=None):
                   maskedActions=int(a['action_is_pad'].sum()), maskedStates=int(a['state_is_pad'].sum()))
     if counts != info[split]:
         raise ValueError('Window summary mismatch')
+    a['camera_first_frame'] = origins
+    a['camera_is_repeat'] = origins < a['camera_frame']
     return a
+
+
+def camera_history(folder, allow_draft=False):
+    """Recompute the browser's camera counts from validated NumPy gathers, without decoding proxies."""
+    import numpy as np
+    raw = (Path(folder) / 'manifest.json').read_bytes()
+    manifest = json.loads(raw)
+    report = dict(version='kinetic.camera-history.v1', manifestSha256=sha256(raw).hexdigest())
+    for part in ('train', 'validation'):
+        a = load_windows(folder, part, allow_draft)
+        h = a['state_row'].shape[1]
+        report['history'] = h
+        full = ~a['state_is_pad'].any(axis=1)
+        origin = a['camera_first_frame']
+        # Same origin at both ends requires every intervening image to match.
+        unchanged = (origin[a['state_row'][:, 0]] == origin) & full[:, None]
+        views = [dict(view=name, repeated=int(a['camera_is_repeat'][:, j].sum()),
+                      unchanged=int(unchanged[:, j].sum()) if h > 1 else None)
+                 for j, name in enumerate(manifest['cameras'])]
+        report[part] = dict(rows=len(full), complete=int(full.sum()), views=views,
+                            unchangedAll=int(unchanged.all(axis=1).sum()) if h > 1 else None)
+    if (Path(folder) / 'manifest.json').read_bytes() != raw:
+        raise ValueError('Split changed while reading camera history')
+    return report
+
+
+def check_camera_history(report, file):
+    """Require the full manifest identity, partition counts, view order and history length."""
+    def encode(obj):
+        return json.dumps(obj, sort_keys=True, allow_nan=False)
+    if Path(file).stat().st_size > 65536 or encode(json.loads(Path(file).read_bytes())) != encode(report):
+        raise ValueError('Camera report differs. Use matching split settings, reviews and camera options.')
 
 
 def load_grips(folder, split='train', allow_draft=False):
@@ -533,6 +589,9 @@ class CameraDataset:
 
     media is the directory of Kinetic episode MP4s or a local reviewer ZIP.
     batch(rows) accepts 1-D integer indices in sampler order, including repeats.
+    camera_is_repeat is false on padding. camera_first_frame points to the
+    original run start even if the trim removed it. Use state_is_pad to ignore
+    all padded observations. A repeat does not invalidate an action target.
     Only RGB, state and their valid history are camera/state observations.
     Action chunks, grip data, labels and review evidence are supervision or audit data.
     """
@@ -643,6 +702,8 @@ class CameraDataset:
                     review=[lab['review'] for lab in labels], episode_index=episode,
                     frame_index=a['frame_index'][idx], observation_frame=local,
                     observation_timestamp=a['timestamp'][observed], camera_frame=a['camera_frame'][observed][:, :, self._columns],
+                    camera_first_frame=a['camera_first_frame'][observed][:, :, self._columns],
+                    camera_is_repeat=a['camera_is_repeat'][observed][:, :, self._columns] & ~a['state_is_pad'][idx, :, None],
                     camera_original=original, camera_proxy=proxies)
 
 
@@ -664,6 +725,8 @@ if __name__ == '__main__':
     parser.add_argument('folder', type=Path)
     parser.add_argument('--allow-draft', action='store_true')
     parser.add_argument('--arrays', action='store_true', help='Verify NumPy arrays, padding and camera offsets')
+    parser.add_argument('--camera-history', action='store_true', help='Print source repeat counts for both partitions as JSON')
+    parser.add_argument('--check-history', type=Path, metavar='REPORT', help='Verify a Camera report JSON from the browser')
     parser.add_argument('--grips', action='store_true', help='Verify arrays and show per-grip action coverage')
     parser.add_argument('--rgb', type=Path, metavar='MEDIA',
                         help='Check camera files and sample RGB histories from a prepared folder or reviewer ZIP')
@@ -673,8 +736,15 @@ if __name__ == '__main__':
     if args.verify_source:
         checked = verify_source(args.folder, args.verify_source)
         print('Matched {rows:,} rows and {clips} prepared clips to local source {revision}'.format(**checked))
-        if not (args.arrays or args.grips or args.rgb):
-            raise SystemExit(0)
+    if args.camera_history or args.check_history:
+        report = camera_history(args.folder, args.allow_draft)
+        if args.check_history:
+            check_camera_history(report, args.check_history)
+            print('Verified camera history for both partitions against', report['manifestSha256'])
+        if args.camera_history:
+            print(json.dumps(report, indent=2))
+    if (args.verify_source or args.camera_history or args.check_history) and not (args.arrays or args.grips or args.rgb):
+        raise SystemExit(0)
     for part in ('train', 'validation'):
         if args.rgb:
             dataset = CameraDataset(args.folder, args.rgb, part, allow_draft=args.allow_draft)

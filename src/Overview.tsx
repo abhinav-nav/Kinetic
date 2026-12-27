@@ -616,10 +616,10 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   </div>}
   {visit&&<section className="sr-visit" aria-label="Split review" inert={!!replace||busy}>
    <div><b>Episode {visit.target.episode} · {visit.check?(visit.target.episode===visit.check.subject?'ZIP check':'Linked to episode '+visit.check.subject):visit.target.split}</b>
-    <span role="status">{visit.overlap?'Other split · Ep '+visit.overlap.episode+' · '+visit.overlap.split:visit.forecast?(visit.checks===checks?'Forecast · +'+visit.forecast.step+(visit.forecast.step===1?' frame':' frames'):'Review changed · rerun the forecast'):visit.check?(visit.target.episode===idx?'Inspect review evidence':'Review in progress'):linkedHold(data,visit.target.n)?'Recovery on hold':checks[visit.target.episode]?.accepted?'Label confirmed':
+    <span role="status">{visit.cameraRun?(visit.target.episode===idx?visit.cameraRun.view+' · Same image F'+visit.cameraRun.first+'–'+visit.target.frame:'Review in progress'):visit.overlap?'Other split · Ep '+visit.overlap.episode+' · '+visit.overlap.split:visit.forecast?(visit.checks===checks?'Forecast · +'+visit.forecast.step+(visit.forecast.step===1?' frame':' frames'):'Review changed · rerun the forecast'):visit.check?(visit.target.episode===idx?'Inspect review evidence':'Review in progress'):linkedHold(data,visit.target.n)?'Recovery on hold':checks[visit.target.episode]?.accepted?'Label confirmed':
      checks[visit.target.episode]?.decision==='exclude'?'Excluded':checks[visit.target.episode]?.flag?'Flagged':
       idx===visit.target.episode?'Check the wrist evidence':'Review in progress'}</span></div>
-   <button ref={back} onClick={()=>{visit.back();track(undefined)}}>{visit.overlap?'Back to overlap':visit.check?'Back to check':visit.forecast?'Back to forecast':'Back to plan'} <ChevronRight/></button>
+   <button ref={back} onClick={()=>{visit.back();track(undefined)}}>{visit.cameraRun?'Back to camera history':visit.overlap?'Back to overlap':visit.check?'Back to check':visit.forecast?'Back to forecast':'Back to plan'} <ChevronRight/></button>
   </section>}
   <div className="dk-layout" inert={!!replace||busy}>
    <div className="dk-episodes">

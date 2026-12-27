@@ -1,0 +1,19 @@
+.cc-history{overflow-wrap:anywhere}
+.cc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(194px,100%),1fr));gap:8px;margin-top:12px}
+.cc-part{padding:11px;background:#f6f8fb;border-radius:8px;color:#283546;font-size:12px;min-width:0;line-height:1.45}
+.cc-head,.cc-line{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;column-gap:6px;font-variant-numeric:tabular-nums}
+.cc-head{margin-bottom:6px}
+.cc-head strong{font-size:14px}
+.cc-line b{font-weight:530}
+.cc-view{margin-top:8px;padding-top:8px;border-top:1px solid #dce4ec}
+.cc-view>.cc-line:first-child span:first-child{font:12px var(--code);color:#425970}
+.cc-meter{border-radius:8px;height:5px;background:#dce4ec;margin:7px 0}
+.cc-meter i{display:block;height:100%;background:#b9762f;border-radius:inherit}
+.dk .cc-history button{border:1px solid #d4dde6;padding:7px 10px;background:#fff;color:#245380;white-space:normal;min-height:36px;margin-top:6px}
+.dk .cc-part button{width:100%;margin-top:12px;font-size:12px;line-height:1.35;padding:7px 4px}
+.dk .cc-history button svg{width:14px;height:14px;flex-shrink:0}
+.dk .cc-history code{display:block;margin-top:8px}
+.cc-part button>span>span{display:block;white-space:nowrap;font:11px/1.4 var(--code);color:#456286}
+.cc-control{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:12px 0 0}
+.dk .cc-control label{padding:0}
+.dk .cc-control select{border:1px solid #d4dde6;border-radius:6px;background:white;font-size:13px;padding:5px;min-width:64px;min-height:32px}

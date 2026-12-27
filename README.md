@@ -32,6 +32,8 @@
 
 **[Label your own recordings](http://127.0.0.1:4173/?station=import).** Choose **Open LeRobot folder** or **Open a real UR5 pair**. Under **Inspect evidence**, check grip crops and compare both sides of each cut. Load matching predictions, attach a label file or run a job on the [private station](docs/mining.md#private-station-jobs). New Sarvam calls require a configured account and separate approvals to share evidence and spend credits. The public website does its file processing inside the browser.
 
+**[Audit camera history](docs/mining.md#audit-camera-history)** in [D1V1](http://127.0.0.1:4173/?station&set=d1v1&episode=1&labels). Choose **Prepare split**, include unreviewed episodes as a draft and open **Camera history**. Compare two, four or eight observations, inspect the longest repeat and verify the report against the exported arrays.
+
 **[Read camera batches](docs/mining.md#camera-observations)**. In a semantic split, use **Camera inputs** to inspect the shape and include the verified episode clips. The bundled Python reader joins each camera history to robot states, action targets and padding masks. You can also point it to your prepared folder or reviewer ZIP.
 
 **[Review a return at the exact grip](http://127.0.0.1:4173/?station&set=ur5&episode=14&labels&queue=ready)**. Choose **Review queue** above the episode list and select **Ready**. Search for `#14` to see the wrist image and gripper readings at F234. Open that episode to inspect the full recording. A confirmed label leaves the Ready queue. [How the review queues work](docs/field.md#review-queue).

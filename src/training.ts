@@ -57,7 +57,7 @@ export function taskCoverage(data:Dataset,report:ReturnType<typeof plan>){
  const validationOnly=[...validation.tasks].filter(([text])=>!train.tasks.has(text)).map(([instruction,rows])=>({instruction,...rows}))
  return {version:'kinetic.coverage.v1',train:train.counts,validation:validation.counts,validationOnly}
 }
-function rgbGuide(options:Options,report:ReturnType<typeof plan>,bundled:boolean){
+function rgbGuide(options:Options,report:ReturnType<typeof plan>,bundled:boolean,historyReport:boolean){
  const root=bundled?'cameras':'../prepared'
  const split=report.train?'train':'validation'
  const consent=report.pending?', allow_draft=True':''
@@ -85,6 +85,17 @@ function rgbGuide(options:Options,report:ReturnType<typeof plan>,bundled:boolean
   'The final observation is the anchor. The '+options.windows!.horizon+' action targets start there. Only score unpadded targets. For a within-grip loss use grip_action_mask. Grip membership and review evidence depend on future frames. Keep them out of model inputs.',
   '',
   'observation_frame indexes each prepared clip. camera_frame already contains the source offset in camera_original. A trim keeps the original episode clock.',
+  ...(historyReport?['',
+   '## Check repeated camera inputs','',
+   'camera_is_repeat marks an image identical to its predecessor in the same original episode. It is false on padding. camera_first_frame points to the source frame where the identical images began, possibly before a trim. Both arrays follow the camera_frame axes.',
+   '',
+   '    usable = ~batch["state_is_pad"][:, :, None]',
+   '    changed = usable & ~batch["camera_is_repeat"]',
+   '',
+   'Use changed only to audit observations. Keep the action mask separate. A fixed image can accompany a real command. To compare against Camera report JSON from Prepare split, run','',
+   '    python3 read_training.py . --check-history camera-history.json'+(report.pending?' --allow-draft':''),
+   '',
+   'This checks the split manifest and recomputes counts from the arrays and source repeat indices. It does not decode the original footage.'] : []),
   ''
  ].join('\n'))
 }
@@ -158,7 +169,7 @@ function partition(data:Dataset,options:Options){
  return {p,report,header,lines,train,validation}
 }
 
-function splitManifest(data:Dataset,options:Options,report:ReturnType<typeof plan>,media:number){
+export function splitManifest(data:Dataset,options:Options,report:ReturnType<typeof plan>,media:number){
  const {pack:p,annotations:batch}=data.field!
  return {
   version:'kinetic.split.v1',semantics:options.semantic&&batch?{run:batch.run,models:batch.models,returnRule:'kinetic.return.v1',
@@ -215,7 +226,7 @@ function packageSplit(data:Dataset,options:Options,reader?:string,forecast?:stri
   semanticFiles['training/coverage.json']=strToU8(JSON.stringify(taskCoverage(data,report),null,2))
   if(options.windows)Object.assign(semanticFiles,buildWindows(p,report.items,options.windows,splits))
   if(reader)semanticFiles['read_training.py']=strToU8(reader)
-  if(options.windows&&reader)semanticFiles['RGB.md']=rgbGuide(options,report,!!media)
+  if(options.windows&&reader)semanticFiles['RGB.md']=rgbGuide(options,report,!!media,reader.includes('kinetic.camera-history.v1'))
   if(options.windows&&forecast)semanticFiles['forecast.py']=strToU8(forecast)
   const jsonLines=(rows:unknown[])=>strToU8(rows.map(x=>JSON.stringify(x)).join('\n')+'\n')
   const grips=gripTargets(data,report)

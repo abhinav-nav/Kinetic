@@ -8,7 +8,7 @@ import './splitReviews.css'
 
 export type Visit={target:Pick<Suggestion,'n'|'episode'|'camera'|'frame'>&{split:Suggestion['split']|'omit'},back:()=>void,
  check?:{subject:number,semantic:boolean},overlap?:{episode:number,split:'train'|'validation',semantic:boolean},
- forecast?:ForecastCase,checks?:Dataset['checks']}
+ forecast?:ForecastCase,checks?:Dataset['checks'],cameraRun?:{view:string,first:number}}
 const num=(n:number)=>n.toLocaleString('en-US')
 const roles={return:'returns',place:'placements',motion:'motion'}
 

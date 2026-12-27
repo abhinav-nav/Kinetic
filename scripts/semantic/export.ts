@@ -8,6 +8,7 @@ import {plan,exportSplit,taskCoverage} from '../../src/training.ts'
 import {hash} from './gateway.ts'
 import {keys} from './evidence.ts'
 import {gripTargets,gripCounts} from '../../src/grips.ts'
+import {cameraReport} from '../../src/cameraHistory.ts'
 import {defaultWindows,countWindows} from '../../src/actionWindows.ts'
 
 const out=process.argv[2]??'.runtime/robotics'
@@ -26,6 +27,7 @@ for(const key of keys){
  if(items.some(x=>x.split==='validation'&&groups.has(x.group)))throw Error('Shared recording across splits.')
  const zip=exportSplit(data,options)
  for(const [name,file] of Object.entries(unzipSync(zip)))files[key+'/'+name]=file
+ files[key+'/camera-history.json']=strToU8(JSON.stringify(await cameraReport(data,options,false),null,2)+'\n')
  const grips=gripTargets(data,report)
  const count=(split:string)=>gripCounts(grips.filter(g=>g.split===split),defaultWindows.horizon)
  summary.push({grips:{train:count('train'),validation:count('validation')},key,train,validation,pending,withheld:items.length-train-validation,rows,coverage:taskCoverage(data,report),
@@ -89,6 +91,12 @@ keep = batch["grip_action_mask"]
 \`\`\`
 
 The default RGB tensor has shape (8, 2, 2, 224, 224, 3) for this example. Each history ends at the current sample, in the same order as the state rows. Use observed to ignore padded frames in both. Keep masks, action targets and review evidence out of the input. RGB comes from compressed viewing copies fitted to squares with black bars. Use observation_frame to locate an image in camera_proxy and camera_frame to locate it in camera_original. The SO-101 camera offsets apply only to the original videos.
+
+## Check camera history
+
+Each folder contains \`camera-history.json\`. Run \`python3 read_training.py d1v1 --allow-draft --check-history d1v1/camera-history.json\` to recompute counts from the selected rows and compare the manifest. The blue cube draft has 11,923 unchanged histories across 21,113 complete two-frame observations. The count excludes padding and omits excluded episodes. Matching source pixels alone cannot establish a failed grasp or a clock problem.
+
+\`camera_is_repeat\` and \`camera_first_frame\` follow the batch, history and view axes of \`camera_frame\`. The flag compares each source image to the preceding one in that episode. The origin points to the first matching frame, even if a trim removed it. Ignore padding with \`state_is_pad\` and keep the action loss mask separate. The reader uses source indices from preparation. It does not re-decode uncompressed source images.
 
 ## Select just the return actions
 

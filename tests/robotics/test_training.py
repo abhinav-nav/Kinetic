@@ -12,7 +12,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/semantic'))
-from read_training import verify_source, load_windows, load_grips, examples, CameraDataset  # noqa: E402
+from read_training import (verify_source, load_windows, load_grips, examples, CameraDataset,
+                           camera_history, check_camera_history)  # noqa: E402
 from forecast import report, matches, evaluate, samples, fit, predict, ALPHA, grip_study, selections, study_step, columns  # noqa: E402
 
 
@@ -163,6 +164,87 @@ class TrainingInterop(unittest.TestCase):
         for i in [0, 1]:
             self.assertEqual(batch['rgb'][i, -1, 0].tobytes(), self.decode(
                 batch['camera_proxy'][i][0], batch['frame_index'][i], 64))
+
+    def test_source_repeat_history_is_causal_with_duplicate_indices_and_at_the_next_change(self):
+        folder = self.folder / 'd1v1'
+        ds = CameraDataset(folder, ROOT / 'public/assets', allow_draft=True, size=48)
+        a = load_windows(folder, allow_draft=True)
+        start = int(np.flatnonzero(a['episode_index'] == 1)[0])
+        batch = ds.batch([start + offset for offset in [144, 146, 143, 0, 144]])
+        self.assertEqual(batch['camera_frame'][:, :, 0].tolist(),
+                         [[539, 540], [541, 542], [538, 539], [396, 396], [539, 540]])
+        self.assertEqual(batch['camera_first_frame'][:, :, 0].tolist(),
+                         [[538, 538], [538, 542], [538, 538], [396, 396], [538, 538]])
+        self.assertEqual(batch['camera_is_repeat'][:, :, 0].tolist(),
+                         [[True, True], [True, False], [False, True], [False, False], [True, True]])
+        self.assertEqual(batch['camera_first_frame'].dtype, np.int32)
+        self.assertEqual(batch['camera_is_repeat'].dtype, np.bool_)
+        self.assertTrue(batch['state_is_pad'][3, 0])
+        self.assertFalse(batch['action_is_pad'][0].any())
+
+    def test_source_repeats_follow_reordered_cameras_and_do_not_invalidate_actions(self):
+        folder = self.folder / 'so101'
+        a = load_windows(folder, allow_draft=True)
+        row = int(np.flatnonzero((a['episode_index'] == 7) & (a['frame_index'] == 225))[0])
+        ds = CameraDataset(folder, ROOT / 'public/assets', views=['handeye', 'fixed'], allow_draft=True, size=32)
+        batch = ds.batch([row])
+        self.assertEqual(batch['camera_is_repeat'][0, -1].tolist(), [True, False])
+        self.assertEqual(batch['camera_first_frame'][0, -1].tolist(), [3290, 3291])
+        self.assertEqual(batch['camera_frame'][0, -1].tolist(), [3291, 3291])
+        self.assertFalse(batch['action_is_pad'][0, 0])
+        self.assertEqual(ds.batch([])['camera_is_repeat'].shape, (0, 2, 2))
+
+    def test_repeat_at_the_trim_boundary_has_an_earlier_origin_but_padding_does_not_repeat(self):
+        # Deliberate metadata fixture: a run starts before the retained range.
+        folder = self.copy('so101-fixture')
+        file = folder / 'manifest.json'
+        m = json.loads(file.read_text())
+        clip = m['items'][27]['cameras'][1]
+        clip['repeats'] = [37, 38, 39]
+        file.write_text(json.dumps(m))
+        ds = CameraDataset(folder, ROOT / 'public/assets', views=['handeye'], size=48)
+        sample = ds.batch([0])
+        self.assertEqual(sample['camera_first_frame'][0, :, 0].tolist(), [clip['first'] + 36] * 8)
+        self.assertEqual(sample['camera_is_repeat'][0, :, 0].tolist(), [False] * 7 + [True])
+        self.assertEqual(sample['state_is_pad'][0].tolist(), [True] * 7 + [False])
+        report = camera_history(folder)
+        self.assertEqual(report['train']['views'][1], dict(view='handeye', repeated=2, unchanged=0))
+        self.assertEqual(report['validation']['complete'], 0)
+
+    def test_invalid_camera_repeat_indices_stop_loading_before_media(self):
+        folder = self.copy('so101-fixture')
+        file = folder / 'manifest.json'
+        m = json.loads(file.read_text())
+        clip = m['items'][27]['cameras'][0]
+        for repeats in [None, '1', [0], [1, 1], [10, 9], [True], [38.0], [422], [-1]]:
+            with self.subTest(repeats=repeats):
+                clip['repeats'] = repeats
+                file.write_text(json.dumps(m))
+                with self.assertRaisesRegex(ValueError, 'repeat index'):
+                    load_windows(folder)
+
+    def test_camera_report_verifies_all_retained_views_and_never_bypasses_draft_consent(self):
+        with self.assertRaisesRegex(ValueError, 'Unreviewed'):
+            camera_history(self.folder / 'd1v1')
+        for key, expected in [('ur5', (16533, 0, 0)), ('so101', (19128, 703, 0)), ('d1v1', (21113, 11923, 11923))]:
+            report = camera_history(self.folder / key, allow_draft=True)
+            parts = [report['train'], report['validation']]
+            self.assertEqual((sum(i['complete'] for i in parts), sum(i['views'][-1]['unchanged'] for i in parts),
+                              sum(i['unchangedAll'] for i in parts)), expected)
+            check_camera_history(report, self.folder / key / 'camera-history.json')
+            out = self.folder / 'camera-history.json'
+            out.write_text(json.dumps(report, sort_keys=True))
+            check_camera_history(report, out)
+            for tamper in [dict(report, history=True), dict(report, manifestSha256='0'*64),
+                           dict(report, train=report['validation']), dict(report, extra=True)]:
+                out.write_text(json.dumps(tamper))
+                with self.assertRaisesRegex(ValueError, 'Camera report differs'):
+                    check_camera_history(report, out)
+
+    def test_browser_and_python_counts_match_after_trim_and_private_camera_reordering(self):
+        for key in ['ur5', 'so101', 'local']:
+            report = camera_history(self.folder / (key + '-fixture'), allow_draft=key == 'local')
+            check_camera_history(report, self.folder / (key + '-cameras.json'))
 
     def test_rgb_invalid_sampler_or_shape_never_opens_media(self):
         path = self.folder / 'so101-fixture'
