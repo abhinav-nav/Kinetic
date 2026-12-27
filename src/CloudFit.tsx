@@ -1,3 +1,4 @@
+import {digestOf,matchesRecording} from './cloudEvidence.ts'
 import CloudReview,{type Review,type ReviewIndex} from './CloudReview.tsx'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { unzipSync } from 'fflate'
@@ -19,7 +20,7 @@ type Limits = {
 }
 type Report = {
   operator?:ReviewIndex,
-  version:string, actions:string[], epochs:number,
+  version:string, actions:string[], epochs:number, split:{train:number[],validation:number[]},
   counts:Record<'episodes'|'trainFrames'|'curatedFrames'|'validationFrames'|'validationEpisodes'|'removedFrames',number>,
   models:Record<'unfiltered'|'curated'|'baseline',{nmae:number}>,
   preview:{episode:number,actual:number[][],unfiltered:number[][],curated:number[][]},
@@ -38,10 +39,12 @@ function checkLimits(value:Limits & {kinds:string[]}){
 }
 
 // Inspect the directory only. Let the bounded server extractor decode the contents.
-async function encodeZip(file:File, limits:Limits){
+async function encodeZip(file:File, limits:Limits,expected?:string){
   if(!/\.zip$/i.test(file.name)||!file.size||file.size>limits.maxZipBytes)
     throw new FitError('Choose a nonempty ZIP up to '+numeric(limits.maxZipBytes)+' bytes.')
   const data = new Uint8Array(await file.arrayBuffer())
+  if(expected!==undefined&&!await matchesRecording(data.buffer,expected))
+    throw new FitError('This ZIP differs from the original. Choose the matching ZIP. Nothing was uploaded.')
   let count=0,total=0,metadata=0,shards=0
   try{
     unzipSync(data,{filter:entry=>{
@@ -69,8 +72,7 @@ async function readResult(archive:Blob,expected:string|null,time=Date.now()):Pro
   try{
     if(!archive.size||archive.size>resultLimit)throw Error()
     const bytes=await archive.arrayBuffer()
-    const hash=await crypto.subtle.digest('SHA-256',bytes)
-    const digest=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')
+    const digest=await digestOf(bytes)
     if(expected&&digest!==expected)throw Error()
     const names=new Set<string>()
     const zip=unzipSync(new Uint8Array(bytes),{filter:entry=>{
@@ -183,8 +185,10 @@ function Output({result,saved,saving,onSave}:{result:Result,saved:boolean,saving
   },[run])
   const base=models.unfiltered.nmae,after=models.curated.nmae
   const difference=base?100*Math.abs(after-base)/base:0
+  const holds=report.operator?.decisions.filter(e=>e.action==='hold').length??0
+  const selection=holds?'Trimming and holding '+holds+' episode'+(holds===1?'':'s'):'Trimming'
   const summary=after===base?'Both policies had the same error.':!base?'The all-data model matched every validation action.':
-    'Trimming '+(after>base?'raised':'lowered')+' validation error by '+(difference<.01?'less than 0.01':difference.toFixed(2))+'%.'
+    selection+' '+(after>base?'raised':'lowered')+' validation error by '+(difference<.01?'less than 0.01':difference.toFixed(2))+'%.'
   return <>
     <div className="cf-row"><h2>Policy comparison</h2><small>{report.epochs} epochs · {counts.episodes} episodes</small></div>
     <p className="cf-provenance">{input.provenance}{input.sha256&&' · SHA-256 '+input.sha256}</p>
@@ -219,6 +223,7 @@ export default function CloudFit(){
   const [busy,setBusy]=useState(false)
   const [elapsed,setElapsed]=useState(0)
   const [result,setResult]=useState<Result|null>(null)
+  const [previous,compare]=useState<Report|null>(null)
   const [saved,setSaved]=useState<LocalRun[]>([])
   const [saving,setSaving]=useState(false)
   const [storeError,setStoreError]=useState('')
@@ -275,13 +280,13 @@ export default function CloudFit(){
     let timedOut=false
     const timer=setTimeout(()=>{timedOut=true;current.abort()},90_000)
     try{
-      const data=mode==='hf'?{kind:mode,source:name}:{kind:mode,data:await encodeZip(file!,limits)}
+      const data=mode==='hf'?{kind:mode,source:name}:{kind:mode,data:await encodeZip(file!,limits,review?.snapshot)}
       current.signal.throwIfAborted()
       if(!review)setResult(null)
       setStatus('Waiting for both policies and their validation scores…')
       const response=await fetch(endpoint,{
         method:'POST',credentials:'omit',redirect:'error',cache:'no-store',signal:current.signal,
-        headers:{'Content-Type':'application/json','X-Kinetic':'1'},body:JSON.stringify(review?{...data,review}:data)
+        headers:{'Content-Type':'application/json','X-Kinetic':'1'},body:JSON.stringify(review?.decisions.length?{...data,review}:data)
       })
       if(!response.ok){
         const failure=await response.json().catch(()=>null)
@@ -294,6 +299,12 @@ export default function CloudFit(){
       setStatus('Checking the returned archive…')
       const ready=await readResult(await response.blob(),response.headers.get('X-Checksum-SHA256'))
       current.signal.throwIfAborted()
+      if(review&&(!ready.report.operator||ready.report.operator.snapshot!==review.snapshot||
+          JSON.stringify(ready.report.operator.decisions)!==JSON.stringify(review.decisions)||
+          ready.report.counts.validationFrames!==result?.report.counts.validationFrames||
+          JSON.stringify(ready.report.split)!==JSON.stringify(result.report.split)))
+        throw new FitError('The worker returned a different snapshot, split or review. Your previous fit is still open.')
+      compare(review&&result?result.report:null)
       setResult(ready)
       setStatus('Both policies are ready.')
     }catch(e){
@@ -334,6 +345,7 @@ export default function CloudFit(){
       const ready=await readResult(run.archive,run.digest,run.time)
       setError('')
       setStatus('')
+      compare(null)
       setResult(ready)
     }catch{setStoreError('The saved ZIP could not be verified. Try another run.')}
     finally{setSaving(false)}
@@ -397,6 +409,10 @@ export default function CloudFit(){
       {result&&<section className="cf-panel cf-result" ref={output} aria-label="Training results">
         <Output key={result.run.digest} result={result} saved={saved.some(s=>s.digest===result.run.digest)}
           saving={saving} onSave={()=>void store(result.run)}/>
+        {previous&&<div role="status" className="cf-change">
+          <strong>Effect of this review</strong>
+          <p>Curated error {score(previous.models.curated.nmae)} → {score(result.report.models.curated.nmae)} · {numeric(previous.counts.curatedFrames)} → {numeric(result.report.counts.curatedFrames)} training frames. The same {numeric(previous.counts.validationFrames)} frames stayed in validation.</p>
+        </div>}
         {result.report.operator?.training?.length?<CloudReview key={'edit-'+result.run.digest} index={result.report.operator}
           busy={busy||saving} zip={result.report.input.source==='zip'} file={file} onFit={edits=>void fit(undefined,edits)}/>:null}
         {error&&<p className="cf-error">{error}</p>}

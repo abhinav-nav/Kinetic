@@ -22,7 +22,9 @@ For private material, submit only data you have permission to send to the hostin
 
 ## Review and refit
 
-The metrics include a training-only episode index and a snapshot identity. An optional review object contains that exact snapshot and up to 20 decisions. A decision includes an episode ID, language code, action (keep or hold), original operator note, instruction and optional procedure excerpt. The browser resubmits the pinned Hugging Face revision or original ZIP. The worker recomputes the source-disjoint split and checks the digest or revision before applying holds. Labels, including a native-language correction without translation, are exported in review.json. Validation records cannot be edited. A reviewer needs to verify the source recordings separately since this route uses telemetry only.
+The metrics include a training-only episode index and a snapshot identity. An optional review object contains that exact snapshot and up to 20 decisions. A decision includes an episode ID, language code, action (keep or hold), original operator note, instruction and optional procedure excerpt. The browser resubmits the pinned Hugging Face revision or original ZIP. The worker recomputes the source-disjoint split and checks the digest or revision before applying holds. Labels, including a native-language correction without translation, are exported in review.json. Validation records cannot be edited. The cloud UI shows both recorded cameras for the reference UR5 revision when the training ID and frame count match. For other data, reviewers can select a local MP4 or WebM per episode. They must confirm the file matches their episode. This video never enters the fit request. Changing episodes clears the clip, correction, excerpt and confirmation. The source procedure can be reused across episodes.
+
+The UI checks a reselected archive against the original digest before uploading it. Removing all decisions refits the original pinned source without overrides. The result must contain the requested decisions and match the previous split. [Run the two-dataset check and replay downloaded policies](hosted-results.md).
 
 ## Limits and results
 

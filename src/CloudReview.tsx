@@ -1,3 +1,4 @@
+import CloudRecording from './CloudRecording.tsx'
 import {useState} from 'react'
 import {languages} from './operatorLanguages.ts'
 import {encode,request} from './operatorClient.ts'
@@ -20,7 +21,7 @@ export default function CloudReview({index,busy,onFit,zip,file}:Props){
  const allow=/^[!-~]{8,512}$/.test(key.trim())
  const changed=JSON.stringify(edits)!==JSON.stringify(index.decisions)
  const holds=edits.filter(d=>d.action==='hold')
- const disabledFit=disabled||!changed||!edits.length||holds.length>=index.training.length||zip&&!file
+ const disabledFit=disabled||!changed||holds.length>=index.training.length||zip&&!file
  function reset(){verify(false);warn('')}
  async function call(f:()=>Promise<void>){
   wait(true);reset()
@@ -31,17 +32,18 @@ export default function CloudReview({index,busy,onFit,zip,file}:Props){
   const next=edits.filter(x=>x.id!==id)
   if(next.length>=20)return warn('Review up to 20 episodes per run.')
   next.push({id,operator:clean(text),instruction:clean(translation)||clean(text),action,language:lang,excerpt:clean(excerpt)})
-  save(next.sort((a,b)=>a.id-b.id));type('');set('');reset()
+  save(next.sort((a,b)=>a.id-b.id));type('');set('');cite('');reset()
  }
  return <details className="cf-review">
    <summary>Review training episodes and refit</summary>
-   <p>Correct a task in your language or hold a demonstration from the next curated fit. Verify the footage in your own recording. This worker reads telemetry only.</p>
+   <p>Correct a task in your language or hold a demonstration from the next curated fit. Check the footage before confirming. Only the telemetry and listed edits go to the training worker.</p>
    <div className="review-inputs">
     <div>
-     <label>Training episode<select disabled={disabled} value={id} onChange={e=>{pick(+e.target.value);type('');set('');reset()}}>
+     <label>Training episode<select disabled={disabled} value={id} onChange={e=>{pick(+e.target.value);type('');set('');cite('');reset()}}>
       {index.training.map(ep=><option key={ep.id} value={ep.id}>Episode {ep.id} · {ep.frames} frames</option>)}
      </select></label>
      <p>Source label · {selected.task}</p>
+     <CloudRecording key={id} id={id} frames={selected.frames} snapshot={index.snapshot} disabled={disabled} onChange={reset}/>
      <label>Operator language<select disabled={disabled} value={lang} onChange={e=>{setLang(e.target.value);set('');reset()}}>
       {languages.map(l=><option key={l.code} value={l.code}>{l.name} · {l.native}</option>)}
      </select></label>
@@ -57,14 +59,14 @@ export default function CloudReview({index,busy,onFit,zip,file}:Props){
       <input aria-label="Sarvam key" type="password" autoComplete="off" disabled={disabled} value={key} placeholder="Sarvam API key" onChange={e=>auth(e.target.value)}/>
       {key&&<button disabled={disabled} onClick={()=>auth('')}>Disconnect</button>}
       <p>English PDF up to 4 pages, PNG or JPEG · 2.8 MB</p>
-      <input aria-label="Procedure file" type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={disabled} onChange={e=>{choose(e.target.files?.[0]??null);show('');reset()}}/>
+      <input aria-label="Procedure file" type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={disabled} onChange={e=>{choose(e.target.files?.[0]??null);show('');cite('');reset()}}/>
       <button disabled={disabled||!allow||!doc} onClick={()=>void call(async()=>{
        if(!doc||doc.size>2800000)throw Error('Choose a file under 2.8 MB.')
        const result=await request<{text:string}>(key,{kind:'document',filename:doc.name,data:await encode(doc)})
        show(result.text)
       })}>Read with Document AI</button>
       {ocr&&<><p>Choose a line to cite, then check it against the original document.</p>
-       <div className="ocr-lines">{ocr.split(/\n/).filter(s=>s.trim()).map((line,i)=><button key={i} disabled={disabled} onClick={()=>{cite(clean(line).slice(0,360));reset()}}>{line}</button>)}</div></>}
+       <div className="ocr-lines">{ocr.split(/\n/).filter(s=>s.trim()).map((line,i)=><button key={i} disabled={disabled} onClick={()=>{reset();if(clean(line).length>360){cite('');warn('This line exceeds 360 characters. Copy a complete, shorter instruction into the excerpt.')}else cite(clean(line))}}>{line}</button>)}</div></>}
      </details>
      <label className="review-consent"><input type="checkbox" checked={agree} disabled={disabled} onChange={e=>verify(e.target.checked)}/> I checked this decision against my recording.</label>
      <div className="cf-row"><button disabled={disabled||!agree||!clean(text)} onClick={()=>stage('hold')}>Hold episode</button>
@@ -77,6 +79,6 @@ export default function CloudReview({index,busy,onFit,zip,file}:Props){
    <p>{index.training.length-holds.length} training episodes remain. Only holds change the numeric fit. Refit sends the same {zip?'ZIP':'pinned public dataset ID'} and the listed edits to the worker. The download includes original notes, translations and excerpts. Review them before sharing.</p>
    {zip&&<p>{file?'Selected ZIP · '+file.name:'Select the same ZIP above to refit.'}</p>}
    <button className="cf-primary" disabled={disabledFit} onClick={()=>onFit({snapshot:index.snapshot,decisions:edits})}>
-    {busy?'Training…':'Refit with decisions'}</button>
+    {busy?'Training…':!edits.length&&changed?'Refit without decisions':'Refit with decisions'}</button>
  </details>
 }

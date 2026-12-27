@@ -10,7 +10,7 @@
 - [Fit policies on your data](https://kinetic-policy-studio.vercel.app/cloud) with a public Hugging Face dataset or a LeRobot telemetry ZIP. Inspect the training episodes, add corrections, exclude selected takes and refit against the same validation split.
 - [Train on this device](https://kinetic-policy-studio.vercel.app/train) with CSV or JSONL. The browser trainer needs no API key.
 
-[Hosted setup and privacy](docs/vercel.md) · [Cloud limits](docs/cloud.md) · [Document AI](docs/operator-document.md) · [Mayura](docs/operator-language.md)
+[Check the two hosted experiments](docs/hosted-results.md) · [Hosted setup and privacy](docs/vercel.md) · [Cloud limits](docs/cloud.md) · [Document AI](docs/operator-document.md) · [Mayura](docs/operator-language.md)
 
 ## Reproduce the experiment
 

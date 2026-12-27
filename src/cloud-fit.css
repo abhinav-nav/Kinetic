@@ -140,3 +140,11 @@ body:has(.cf){margin:0;background:#f5f7f4}
 .cf .ocr-lines button{padding:6px;text-align:left;width:100%;justify-content:flex-start}
 .cf .cf-review .edit{border-top:1px solid var(--line);padding:6px 0;gap:10px}
 .cf .cf-review details{margin-top:18px}
+.cf .cf-recording{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:#f5f8f6;padding:0 12px 12px}
+.cf .cf-recording video{display:block;width:100%;max-height:310px;object-fit:contain;background:#112520;border-radius:8px;margin-top:10px}
+.cf .cf-recording .cf-row{flex-wrap:wrap;gap:6px}
+.cf .cf-recording .cf-row a{margin-top:10px;font-size:14px}
+.cf .cf-recording button{padding:6px 10px;font-size:14px}
+.cf .cf-recording small{padding-top:10px}
+
+.cf .cf-change{margin-top:20px;padding:14px 18px;background:#eef6ef;border-left:3px solid var(--accent);border-radius:4px}
