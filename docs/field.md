@@ -20,6 +20,17 @@ Open [episode 16 at the blue cube grip](http://127.0.0.1:4173/?station&set=ur5&e
 
 The **Paired** queue filter identifies related cuts of one recording. **Pair** above the player shows two views of one cut.
 
+## Review repeated wrist images
+
+In **Training labels**, choose **Filter episodes → Repeated wrist** to see episodes where a grip image used by Sarvam Clef matched the previous decoded source image. Open the review queue to search for a frame such as F144. In a calibrated recording without labels, use **Grip timing → Filter grips → Repeated wrist** to check the equivalent samples before inference.
+
+1. Open [D1V1 episode 1](http://127.0.0.1:4173/?station&set=d1v1&episode=1&labels&queue=repeats) and select **Wrist image repeats at F144**. Clef saw a crop from source frame 540. F142 through F145 have identical wrist pixels. Choose **Next change** to see F146 with the trace.
+2. Open **Inspect 5 changed channels**. During those three steps the gripper state stayed constant. The shoulder lift measurement changed twice. Select its state change at F145 to jump to the end of the largest step on that axis. Values retain the recorded units and signs. Counts include any change, even a small one.
+3. Open [SO-101 episode 7](http://127.0.0.1:4173/?station&set=so101&episode=7&labels&queue=repeats). Select **Wrist image repeats at F225**, then **Compare both cameras**. The fixed view changed on this sample. Pause before comparing or pin a view for a flag.
+4. Download **Repeat JSON**. The `kinetic.wrist-repeats.v1` report covers repeated samples across the recording before filters, exclusions and trims. It contains input and clip hashes, source frames, gripper readings, channel changes and, when present, the run and Clef references. It omits footage, paths, instructions and review notes. Use **Verify file** to regenerate the report locally and compare every byte. This checks consistency with the loaded inputs. It does not authenticate the source or re-decode original footage.
+
+Repeats come from the prepared source index. Re-encoded previews can differ. Repetition alone cannot establish timing errors, failed grasps or incorrect labels. Inspection leaves decisions and training eligibility unchanged.
+
 ## Grip timing
 
 Open **Grip timing** above the signal trace. Pick **UR5 → Episode 16** for an example. The first wrist frame shows the close command at F137. The middle frame at F155 supplied the crop for Sarvam Clef. The third shows F170, the first frame that met the sustained 90% travel rule. The blue cube is clearer in the earlier image.

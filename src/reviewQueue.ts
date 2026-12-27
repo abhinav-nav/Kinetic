@@ -85,3 +85,13 @@ export function labelPin(data:Dataset,n:number){
   gripSteps(field.pack.episodes[n].task,label,prior).find(s=>s.verb==='return'):undefined
  return {frame:returning?.frame??label.events[0].frame,camera:cameraRoles(field.pack).wrist}
 }
+
+// Pick the affected grip even if another grip would normally open first.
+export function repeatPin(data:Dataset,n:number){
+ const field=data.field,label=field?.annotations?.labels[n]
+ if(!field||!label?.events.length)return
+ const camera=cameraRoles(field.pack).wrist
+ const clip=field.pack.episodes[n]
+ const event=label.events.find(e=>clip.cameras[camera].repeats.includes(e.frame))
+ return event?{camera,frame:event.frame}:undefined
+}

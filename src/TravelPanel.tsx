@@ -7,9 +7,11 @@ import {waitForVideo} from './cropEvidence.ts'
 import type {Camera,Field,FieldResult} from './field.ts'
 import {isBefore,limits,timingJSON,timingMethod,verifyTiming,type TimedGrip,type Timing} from './gripTiming.ts'
 import {wristCrop} from './recordingLayout.ts'
+import {repeatedGrips,repeatEvidence,repeatJSON,verifyRepeats} from './imageRepeats.ts'
 import './travel.css'
+import './imageRepeats.css'
 
-type Props={data:FieldResult,audit:Timing,episode:number,row:number,stop:()=>void,go:(id:number,n:number)=>void}
+type Props={data:FieldResult,audit:Timing,episode:number,row:number,stop:()=>void,go:(id:number,n:number,other?:number,axis?:number)=>void,repeatCue?:boolean}
 const percent=(v:number)=>Math.round(v*100)+'%'
 const fmt=(n:number)=>Number(n.toFixed(4)).toString()
 const frame=(n:number)=>'F'+n
@@ -151,7 +153,76 @@ function Compare({data,audit,item,open}:{data:FieldResult,audit:Timing,item:Time
  </>
 }
 
-function ReportFiles({data,audit}:{data:FieldResult,audit:Timing}){
+function RepeatedSample({data,audit,item,open}:{data:FieldResult,audit:Timing,item:TimedGrip,open:(n:number,camera?:number,axis?:number)=>void}){
+ const {field}=data
+ const index=field.pack.episodes.findIndex(e=>e.id===item.episode)
+ const cam=field.pack.episodes[index].cameras[audit.wrist]
+ const media=useVerifiedClip(field,cam)
+ const {first,last,sample,next,other,clef,actionChanges,stateChanges,channels}=repeatEvidence(data,audit,item)
+ const rows=last.frame-first.frame+1
+ const imageName=clef?'Clef frame':'Wrist sample'
+ const points=[{title:'First match',point:first},{title:imageName,point:sample},
+  ...(sample.frame===last.frame?[]:[{title:'Last match',point:last}]),...(next?[{title:'Next change',point:next}]:[])]
+ function picture(title:string,n:number,focus=false){
+  return <button className="gt-still" disabled={!media.src} data-focus={focus} aria-label={'Open '+title+' '+frame(n)+' in review'} onClick={()=>open(n)}>
+   <div>{media.src?<Still key={n} crop={focus} src={media.src} fps={field.pack.fps} n={n}/>:<span>{media.failed?'Check file':'Verifying…'}</span>}</div>
+   <b>{title}<ArrowUpRight/></b>
+   <small>{frame(n)} <span>· Source {cam.first+n}</span></small>
+  </button>
+ }
+ function change(channel:typeof channels[number],kind:'action'|'state'){
+  const reading=channel[kind],p=reading?.peak
+  if(!reading)return '—'
+  if(!p)return '0'
+  const name=channel.name.replace(/\.pos$/,'').replaceAll('_',' ')
+  const delta=Math.abs(p.delta)<0.0001?p.delta.toExponential(2):fmt(p.delta)
+  return <button disabled={!media.src} onClick={()=>open(p.frame,undefined,channel.axis)}
+   title={p.from+' → '+p.to+' · '+reading.count+' changes'}
+   aria-label={'Inspect '+name+' '+kind+' change at '+frame(p.frame)}>
+   {p.delta>0?'+':''}{delta} <span>F{p.frame}</span>
+  </button>
+ }
+ function changes(n:number|null){return n===null?'Unknown':n+' of '+(rows-1)+' steps'}
+ return <section className="ir-panel" aria-label="Repeated wrist image">
+  <div className="ir-intro">
+   <h3>Same wrist image from {frame(first.frame)} to {frame(last.frame)}</h3>
+   <p>{clef?'Sarvam Clef used':'Kinetic selected'} {frame(sample.frame)}, source frame {sample.sourceFrame}. All {rows} samples have identical decoded wrist pixels{next?'. The image changes at '+frame(next.frame)+'.':'. This run reaches the end of the episode.'}</p>
+  </div>
+  <div className="gt-stills">
+   {picture('First match',first.frame)}
+   {picture(imageName,sample.frame,true)}
+   {next?picture('Next change',next.frame):last.frame!==sample.frame?picture('Last match',last.frame):null}
+  </div>
+  {media.failed&&<p role="alert">The wrist clip could not be verified. Reopen the original recording.</p>}
+  <p className="ir-help">Select a frame to inspect the camera and trace together. The table shows the gripper channels.</p>
+  <table><thead><tr><th>Sample</th><th>Frame</th><th>Action</th><th>State</th></tr></thead>
+   <tbody>{points.map(({title,point:p})=><tr key={p.frame} data-selected={p===sample}>
+    <th scope="row">{title}</th>
+    <td><button disabled={!media.src} aria-label={'Inspect gripper at '+frame(p.frame)} onClick={()=>open(p.frame)}>{frame(p.frame)} <ArrowUpRight/></button></td>
+    <td>{p.action===null?'—':fmt(p.action)}</td><td>{p.state===null?'—':fmt(p.state)}</td>
+   </tr>)}</tbody>
+  </table>
+  <div className="ir-counts">
+   <b>While the image repeated</b><span>Across all channels</span>
+   <span>Command changed</span><strong>{changes(actionChanges)}</strong>
+   <span>Measured state changed</span><strong>{changes(stateChanges)}</strong>
+  </div>
+  {channels.length>0&&<details className="ir-channels">
+   <summary>Inspect {channels.length} changed {channels.length===1?'channel':'channels'}</summary>
+   <p className="ir-help">The largest step in each channel appears in its recorded units, with the sign of the change. Select a value to inspect the end of that step on the trace.</p>
+   <table><thead><tr><th>Channel</th><th>Action Δ</th><th>State Δ</th></tr></thead>
+    <tbody>{channels.map(c=><tr key={c.axis}><th scope="row">{c.name.replace(/\.pos$/,'').replaceAll('_',' ')}</th>
+     <td>{change(c,'action')}</td><td>{change(c,'state')}</td></tr>)}</tbody>
+   </table>
+  </details>}
+  {other&&<button className="ir-other" onClick={()=>open(sample.frame,other.camera)}>
+   <span>The {other.view} view {other.repeats?'also repeats':'changes'} at {frame(sample.frame)}. Compare both cameras</span><ArrowUpRight/>
+  </button>}
+  <p className="ir-help">A repeat compares decoded source pixels. Compressed previews may differ. An identical image alone cannot show a fault or a wrong label. Training eligibility stays unchanged.</p>
+ </section>
+}
+
+function ReportFiles({data,audit,repeats}:{data:FieldResult,audit:Timing,repeats?:number}){
  const picker=useRef<HTMLInputElement>(null)
  const [busy,lock]=useState(false)
  const [notice,set]=useState<{error:boolean,text:string}>()
@@ -161,19 +232,20 @@ function ReportFiles({data,audit}:{data:FieldResult,audit:Timing}){
   lock(true);set(undefined)
   try{
    if(file){
-    const match=await verifyTiming(data,file)
+    const match=await (repeats?verifyRepeats:verifyTiming)(data,file)
     set({error:!match,text:match?'Exact match for all '+intervals+' intervals.':'Report differs. Check the selected recording, label run and original JSON file.'})
-   }else download('kinetic-grip-timing.json',await timingJSON(data))
+   }else if(repeats)download('kinetic-wrist-repeats.json',await repeatJSON(data))
+   else download('kinetic-grip-timing.json',await timingJSON(data))
   }catch{set({error:true,text:'Unable to read the report. Reopen the original folder and retry.'})}
   finally{lock(false)}
  }
  return <div className="gt-files">
   <div><b>All {intervals} {intervals===1?'grip':'grips'}</b>
-   <span>{measured?beforeHalf+' of '+measured+' images before 50% travel':'No measured crossings'}{limited?' · '+limited+' limited':''}</span></div>
+   <span>{repeats?repeats+' repeated wrist samples':measured?beforeHalf+' of '+measured+' images before 50% travel':'No measured crossings'}{!repeats&&limited?' · '+limited+' limited':''}</span></div>
   <div className="gt-actions">
-   <button onClick={()=>void run()} disabled={busy}><Download/> Timing JSON</button>
+   <button onClick={()=>void run()} disabled={busy}><Download/> {repeats?'Repeat JSON':'Timing JSON'}</button>
    <button onClick={()=>picker.current?.click()} disabled={busy}><FileCheck2/> Verify file</button>
-   <input ref={picker} type="file" hidden aria-label="Timing report" accept=".json" onChange={e=>{
+   <input ref={picker} type="file" hidden aria-label={repeats?'Repeat report':'Timing report'} accept=".json" onChange={e=>{
     const file=e.target.files?.[0];e.target.value='';if(file)void run(file)
    }}/>
   </div>
@@ -181,12 +253,13 @@ function ReportFiles({data,audit}:{data:FieldResult,audit:Timing}){
  </div>
 }
 
-type Scope='all'|'before'|'limited'
-function Inspector({data,audit,initial,close,go}:{data:FieldResult,audit:Timing,initial:TimedGrip,close:()=>void,go:Props['go']}){
+type Scope='all'|'before'|'limited'|'repeats'
+function Inspector({data,audit,initial,close,go,repeatCue}:{repeatCue?:boolean,data:FieldResult,audit:Timing,initial:TimedGrip,close:()=>void,go:Props['go']}){
  const dialog=useRef<HTMLDialogElement>(null)
- const [scope,filter]=useState<Scope>('all')
+ const repeats=repeatedGrips(data,audit)
+ const [scope,filter]=useState<Scope>(repeatCue?'repeats':'all')
  const [item,choose]=useState(initial)
- const list=(s:Scope)=>s==='all'?audit.rows:audit.rows.filter(s==='before'?isBefore:r=>!!r.travel.reason)
+ const list=(s:Scope)=>s==='all'?audit.rows:s==='repeats'?[...repeats]:audit.rows.filter(s==='before'?isBefore:r=>!!r.travel.reason)
  const visible=list(scope),index=visible.indexOf(item)
  const {summary}=audit
  useEffect(()=>{
@@ -204,6 +277,7 @@ function Inspector({data,audit,initial,close,go}:{data:FieldResult,audit:Timing,
    }}>
     <option value="all">All grips · {summary.intervals}</option>
     <option value="before" disabled={!summary.beforeHalf}>Image before 50% · {summary.beforeHalf}</option>
+    {!!repeats.size&&<option value="repeats">Repeated wrist · {repeats.size}</option>}
     <option value="limited" disabled={!summary.limited}>Limited signal · {summary.limited}</option>
    </select>
    <div>
@@ -214,20 +288,26 @@ function Inspector({data,audit,initial,close,go}:{data:FieldResult,audit:Timing,
     <button aria-label="Next grip" disabled={index>=visible.length-1} onClick={()=>choose(visible[index+1])}><ChevronRight/></button>
    </div>
   </div>
-  <Compare key={item.episode+':'+item.order} item={item} data={data} audit={audit} open={n=>{close();go(item.episode,n)}}/>
-  <ReportFiles data={data} audit={audit}/>
+  {scope==='repeats'?<RepeatedSample key={item.episode+':'+item.order} item={item} data={data} audit={audit} open={(n,k,axis)=>{close();go(item.episode,n,k,axis)}}/>:<>
+   {repeats.has(item)&&<button className="ir-open" onClick={()=>filter('repeats')}>Wrist image repeats at {frame(item.wrist)} · Inspect source frames <ArrowUpRight/></button>}
+   <Compare key={item.episode+':'+item.order} item={item} data={data} audit={audit} open={n=>{close();go(item.episode,n)}}/>
+  </>}
+  <ReportFiles key={scope==='repeats'?'repeats':'timing'} data={data} audit={audit} repeats={scope==='repeats'?repeats.size:undefined}/>
  </dialog>,document.body)
 }
 
-export function TravelPanel({data,audit,episode,row,stop,go}:Props){
+export function TravelPanel({data,audit,episode,row,stop,go,repeatCue}:Props){
  const [initial,set]=useState<TimedGrip>()
- const [first,...others]=audit.rows.filter(r=>r.episode===episode)
+ const items=audit.rows.filter(r=>r.episode===episode)
+ const [first,...others]=repeatCue?items.filter(r=>data.field.pack.episodes.find(e=>e.id===episode)?.cameras[audit.wrist].repeats.includes(r.wrist)):items
+ if(repeatCue&&!first)return null
  const current=others.reduce((best,r)=>row>=r.close?r:best,first)
  const fraction=current&&rangeFraction(current)
  const caption=!current?'No interval':fraction===undefined?'Limited signal':percent(fraction)+' at '+frame(current.wrist)
  return <>
+  {repeatCue?<button className="ir-open" onClick={()=>{stop();set(current)}}>Wrist image repeats at {frame(current.wrist)} <ArrowUpRight/></button>:
   <button className="gt-trigger" aria-label="Grip timing" title={caption+' · Compare wrist frames with measured gripper state'}
-   onClick={()=>{stop();set(current??audit.rows[0])}}>Grip timing <small>{caption}</small><ArrowUpRight/></button>
-  {initial&&<Inspector initial={initial} data={data} audit={audit} go={go} close={()=>set(undefined)}/>}
+   onClick={()=>{stop();set(current??audit.rows[0])}}>Grip timing <small>{caption}</small><ArrowUpRight/></button>}
+  {initial&&<Inspector repeatCue={repeatCue} initial={initial} data={data} audit={audit} go={go} close={()=>set(undefined)}/>}
  </>
 }

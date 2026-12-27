@@ -192,7 +192,7 @@ export async function loadProject(id:string,filter?:string|null,options:{motion?
  const project={id,name:card.name,version:card.version,episode:review.episode,labels:review.labels,saved:restored.checks}
  // Rebuilding derived counts is best effort on read-only or low-storage profiles.
  if(!options.comparison&&!card.work)await refreshCounts(card,restored).catch(()=>{})
- const candidates=filter&&(isWorkFilter(filter)||['pending','flagged','hold','linked'].includes(filter))?
+ const candidates=filter&&(isWorkFilter(filter)||['pending','flagged','hold','linked','repeats'].includes(filter))?
   queue(restored,filter,!options.motion&&!!restored.field?.annotations):[]
  const target=(options.resume?candidates.find(row=>row.n===review.episode):undefined)??candidates[0]
  return {...restored,project,episode:target?.n??(restored.report.episodes[review.episode]?review.episode:restored.episode)}

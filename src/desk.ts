@@ -1,5 +1,5 @@
 import {digest} from './fileDigest.ts'
-import {isWorkFilter,workQueue} from './reviewQueue.ts'
+import {isWorkFilter,repeatPin,workQueue} from './reviewQueue.ts'
 import {auditTrajectory,trajectoryDemo,type TrajectoryEpisode as Episode,type TrajectoryIssue as Issue,type TrajectoryReport as Report} from './trajectoryAudit.ts'
 
 import {checkedFlag,linkedHold,priorChallenge,type LabelFlag} from './labelFlags.ts'
@@ -46,6 +46,7 @@ export function queue(data:Dataset,filter:string,semantic:boolean){
   const label=field?.annotations?.labels[n],clip=field?.pack.episodes[n]
   switch(filter){
    case 'all':return true
+   case 'repeats':return semantic&&!!repeatPin(data,n)
    case 'recovery':return semantic&&label?.proposed.kind==='recovery'
    case 'returns':return semantic&&returnConflict(label)
    case 'linked':return semantic&&!!linkedHold(data,n)

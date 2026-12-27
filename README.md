@@ -10,6 +10,8 @@
 
 **[Watch both cameras](docs/field.md#pair-camera-views).** Open [UR5 episode 16](http://127.0.0.1:4173/?station&set=ur5&episode=16&labels&pair&frame=155&camera=wrist) and play the grip. Pause on a sample, select a view for a flag, or copy a link to the reference frame. The same controls work with a prepared two-camera folder. Private files stay in the browser and have no frame links.
 
+**[Review repeated wrist images](docs/field.md#review-repeated-wrist-images).** [Open the 29 D1V1 cases](http://127.0.0.1:4173/?station&set=d1v1&episode=1&labels&queue=repeats) and select **Wrist image repeats at F144**. See which commands and measurements changed during the identical images, open the largest step for a joint or verify the report against the recording.
+
 **[Compare a wrist image to the gripper trace](docs/field.md#grip-timing).** In episode 16, open **Grip timing** above the trace. Inspect the close command at F137, the crop used by Clef at F155 and the measured 90% crossing at F170. Scrub a third view, open a frame for review or verify the timing report for all 78 UR5 intervals.
 
 **[Plan reviews for a split](docs/mining.md#plan-reviews-for-a-split).** In **Prepare split → Plan reviews**, choose a motion forecast or a UR5 grip study. See which independent recordings are missing, open a proposed label at its wrist frame and return to the plan after deciding. Each review updates the counts without moving recordings between partitions.

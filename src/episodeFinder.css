@@ -103,3 +103,6 @@
 .dk .eq-needs svg{width:13px;height:13px}
 .dk .dk-meter>progress{min-width:10px}
 .dk .dk-meter>span{flex-shrink:0}
+@media(max-width:670px){
+ .eq-tabs button:nth-child(5){grid-column:1/-1}
+}

@@ -5,23 +5,24 @@ import {issueRow,names,series,scale,type Dataset} from './desk.ts'
 import {waitForVideo} from './cropEvidence.ts'
 import {digest} from './fileDigest.ts'
 import {flagReasons} from './labelFlags.ts'
-import {counts,labelPin,reviewWork,stageFilter,stages,type Stage,type WorkItem} from './reviewQueue.ts'
+import {counts,labelPin,repeatPin,reviewWork,stageFilter,stages,type Stage,type WorkItem} from './reviewQueue.ts'
 import './episodeFinder.css'
 
 const number=(n:number)=>n.toLocaleString('en-US')
 const id=(n:number)=>String(n).padStart(2,'0')
-const titles={all:'All',ready:'Ready',attention:'Needs attention',finished:'Reviewed'}
-type Scope=Stage|'all'
+const titles={all:'All',ready:'Ready',attention:'Needs attention',finished:'Reviewed',repeats:'Repeated wrist'}
+type Scope=Stage|'all'|'repeats'
 type Props={data:Dataset,semantic:boolean,filter:string,count:number,onToggle:(active:boolean)=>void,
- open:(n:number,scope:Stage,pin?:{camera:number,frame:number})=>void}
+ open:(n:number,scope:Stage|'repeats',pin?:{camera:number,frame:number})=>void}
 
-function describe(data:Dataset,semantic:boolean,item:WorkItem){
+function describe(data:Dataset,semantic:boolean,item:WorkItem,repeated:boolean){
  const {n,state}=item
  const ep=data.report.episodes[n],clip=data.field?.pack.episodes[n]
  const check=data.checks[item.id],flag=check?.flag
  const label=semantic?data.field?.annotations?.labels[n]:undefined
  const issue=ep.issues[0]
- const pin=label?labelPin(data,n):undefined
+ const repeat=label?repeatPin(data,n):undefined
+ const pin=repeated&&repeat?repeat:label?labelPin(data,n):undefined
  const frame=pin?.frame??ep.samples[issueRow(ep,issue)].frame
  const kind=label?.proposed.kind
  const event=label?.events.find(e=>e.frame===pin?.frame)
@@ -36,12 +37,13 @@ function describe(data:Dataset,semantic:boolean,item:WorkItem){
   state==='linked'?'Waiting for episode '+id(item.waitingFor!):
   state==='withheld'?label?.flags.join(' · ')||'No supported label':
   semantic&&task?task:issue?names[issue.kind]:task||clip?.task||'No motion issues detected'
- const hint=item.blocks?'Blocks episode '+id(item.blocks.id)+' · '+number(item.blocks.rows)+' rows':
+ const hint=repeated&&repeat?'Repeated wrist · F'+repeat.frame:item.blocks?'Blocks episode '+id(item.blocks.id)+' · '+number(item.blocks.rows)+' rows':
   item.paused?'Confirmation paused':state==='ready'&&semantic&&check?.decision==='keep'?'Motion kept · label pending':
   state==='linked'?'Review the earlier grip':move
- const searchable=[type,reason,hint,task,clip?.task,clip?.source,clip?.part,kind,check?.note,flag?.comment,flag?.suggestion,
+ const searchable=[type,reason,hint,task,repeat?'repeated wrist image F'+repeat.frame:undefined,clip?.task,clip?.source,clip?.part,kind,check?.note,flag?.comment,flag?.suggestion,
   'episode '+item.id,'F'+frame,move,...ep.issues.map(i=>names[i.kind]),...(label?.flags??[])].filter(Boolean).join(' ').toLowerCase()
- return {...item,type,frame,pin,position,reason,hint,searchable,task,event}
+ return {...item,type,frame,pin,position,reason,hint,searchable,task,event,repeat,
+  target:repeated&&repeat?'repeats' as const:item.stage}
 }
 type Entry=ReturnType<typeof describe>
 
@@ -117,20 +119,22 @@ function Details({data,entry,open,back,semantic}:Pick<Props,'data'|'semantic'|'o
    {source>=0&&<button className="eq-related" onClick={()=>open(source,'attention',labelPin(data,source))}>Inspect flag in episode {id(entry.waitingFor!)} <ArrowRight/></button>}
   </div>
   <div className="eq-action">
-   <button onClick={()=>open(entry.n,entry.stage,entry.pin)}>Open episode {id(entry.id)} <ArrowRight/></button>
-   <span>Continues in {titles[entry.stage]} · {semantic?'Training labels':'Motion audit'}</span>
+   <button onClick={()=>open(entry.n,entry.target,entry.pin)}>Open episode {id(entry.id)} <ArrowRight/></button>
+   <span>Continues in {titles[entry.target]} · {semantic?'Training labels':'Motion audit'}</span>
   </div>
  </div>
 }
 
 function Finder({data,semantic,filter,open,close}:Omit<Props,'count'>&{close:()=>void}){
- const [scope,choose]=useState<Scope>(stageFilter(filter)?filter:'all')
+ const [scope,choose]=useState<Scope>(stageFilter(filter)||filter==='repeats'?filter:'all')
  const [search,edit]=useState(''),[selection,select]=useState<number>(),[detail,show]=useState(false)
  const scroll=useRef<HTMLDivElement>(null)
- const entries=useMemo(()=>reviewWork(data,semantic).map(item=>describe(data,semantic,item)),[data,semantic])
+ const repeated=scope==='repeats'
+ const entries=useMemo(()=>reviewWork(data,semantic).map(item=>describe(data,semantic,item,repeated)),[data,semantic,repeated])
+ const repeatCount=entries.filter(x=>x.repeat).length
  const summary=counts(entries)
  const terms=search.trim().toLowerCase().split(/\s+/).filter(Boolean)
- const results=entries.filter(item=>(scope==='all'||item.stage===scope)&&terms.every(word=>
+ const results=entries.filter(item=>(repeated?!!item.repeat:scope==='all'||item.stage===scope)&&terms.every(word=>
   /^#?\d+$/.test(word)?item.id===Number(word.replace('#','')):item.searchable.includes(word)))
  const current=results.find(e=>e.id===selection)??results[0]
  const total=results.reduce((n,x)=>n+x.rows,0)
@@ -151,13 +155,14 @@ function Finder({data,semantic,filter,open,close}:Omit<Props,'count'>&{close:()=
   </div>
   <div className="eq-controls">
    <div className="eq-tabs">{(['all',...stages] as const).map(s=>
-    <button key={s} aria-pressed={scope===s} onClick={()=>{choose(s);reset()}}>{titles[s]} <span>{s==='all'?entries.length:summary[s]}</span></button>)}</div>
+    <button key={s} aria-pressed={scope===s} onClick={()=>{choose(s);reset()}}>{titles[s]} <span>{s==='all'?entries.length:summary[s]}</span></button>)}
+    {!!repeatCount&&<button aria-pressed={repeated} onClick={()=>{choose('repeats');reset()}}>Repeated wrist <span>{repeatCount}</span></button>}</div>
    <label><Search/><input type="search" aria-label="Find episodes" value={search} placeholder="Episode, task, issue or note"
     onChange={e=>{edit(e.target.value);reset()}}
-    onKeyDown={e=>{if(e.key==='Enter'&&current){e.preventDefault();open(current.n,current.stage,current.pin)}}}/></label>
+    onKeyDown={e=>{if(e.key==='Enter'&&current){e.preventDefault();open(current.n,current.target,current.pin)}}}/></label>
   </div>
   <div className="eq-description"><span>{results.length} {results.length===1?'episode':'episodes'} · {number(total)} rows</span>
-   <span>{scope==='ready'?(semantic?'Recoveries first · awaiting label confirmation':'Awaiting motion review'):
+   <span>{repeated?'Selected grip image matches the previous source frame':scope==='ready'?(semantic?'Recoveries first · awaiting label confirmation':'Awaiting motion review'):
     scope==='finished'?'Kept and excluded decisions':scope==='attention'?'Disputed grips first · excluded from this split':'Disputes and holds first · then ready work'}</span></div>
   {current?<div className="eq-grid">
    <div className="eq-list" ref={scroll} aria-label="Matching episodes">
