@@ -113,12 +113,13 @@ def _public_get(url: str, cap: int, deadline: float) -> bytes:
     raise ValueError('Too many redirects from the dataset host.')
 
 
-def _fetch_hf(source: str, root: Path, progress: Progress) -> str:
+def _fetch_hf(source: str, root: Path, progress: Progress, *, file_limit: int=256,
+              byte_limit: int=256*MIB, timeout: float=150) -> str:
     match = HF_SOURCE.fullmatch(source)
     if not match or '..' in source:
         raise ValueError('Use hf:owner/dataset or hf:owner/dataset@ followed by a 40-character revision.')
     repo, pin = match.groups()
-    deadline = time.monotonic() + 150
+    deadline = time.monotonic() + timeout
     suffix = '/revision/' + pin.lower() if pin else ''
     progress('Resolving a public Hugging Face dataset revision')
     index = _json(_public_get('https://huggingface.co/api/datasets/'+repo+suffix+'?blobs=true', 8*MIB, deadline))
@@ -130,10 +131,10 @@ def _fetch_hf(source: str, root: Path, progress: Progress) -> str:
     paths = {x['rfilename'] for x in selected}
     if 'meta/info.json' not in paths or not any(p.startswith('data/') for p in paths):
         raise ValueError('Expected a LeRobot v2.1 or v3.0 dataset with meta/info.json and numeric data shards.')
-    if (len(selected) != len(paths) or len(selected) > 256 or
-            any(type(x.get('size')) is not int or not 0 < x['size'] <= 256*MIB for x in selected)
-            or sum(x['size'] for x in selected) > 256*MIB):
-        raise ValueError('Use at most 256 LeRobot metadata and telemetry files totaling 256 MiB. Larger inputs can use ZIP.')
+    if (len(selected) != len(paths) or len(selected) > file_limit or
+            any(type(x.get('size')) is not int or not 0 < x['size'] <= byte_limit for x in selected)
+            or sum(x['size'] for x in selected) > byte_limit):
+        raise ValueError(f'Use at most {file_limit} LeRobot metadata and telemetry files totaling {byte_limit//MIB} MiB.')
 
     def fetch(record):
         name, size = record['rfilename'], record['size']

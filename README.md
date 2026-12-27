@@ -4,13 +4,21 @@
 
 **[Train in your browser](https://kinetic-policy-studio.vercel.app/train)** · [Watch the 60-second live Sarvam run](https://drive.google.com/file/d/1UQ4Q87GlfszfkUh2olfrhBmThhJAG0Ep/view) · [Review episode 14](https://kinetic-policy-studio.vercel.app/?station&set=ur5&episode=14&labels) · [Python client](studio/sdk/README.md)
 
+## Use the hosted product
+
+- [Correct a label](https://kinetic-policy-studio.vercel.app/review) against the procedure and camera evidence. Compare saved translations in ten Indian languages or connect your own Sarvam account for new documents, translations and live wrist checks.
+- [Fit policies on your data](https://kinetic-policy-studio.vercel.app/cloud) with a public Hugging Face dataset or a LeRobot telemetry ZIP. Inspect the training episodes, add corrections, exclude selected takes and refit against the same validation split.
+- [Train on this device](https://kinetic-policy-studio.vercel.app/train) with CSV or JSONL. The browser trainer needs no API key.
+
+[Hosted setup and privacy](docs/vercel.md) · [Cloud limits](docs/cloud.md) · [Document AI](docs/operator-document.md) · [Mayura](docs/operator-language.md)
+
 ## Reproduce the experiment
 
 1. Open [Policy Studio](https://kinetic-policy-studio.vercel.app/train) in a current desktop browser. Switch between **14 · Recovery** and **20 · Flagged**. Both proposed instructions use “return”. Only the first has evidence of a previous pick.
 2. Select **Train on 53 real UR5 episodes**. The browser fits two behavior cloning policies for 20 epochs. Compare the traces on an unseen recording and download both checkpoints, the prediction script, model card and metrics.
 3. Clear **Exclude 8 flagged training episodes** and train again to isolate the effect of trimming repeated actions. For your own data, drop a CSV or JSONL file below the example.
 
-The public trainer runs Python and NumPy on your device using saved Sarvam decisions. No login or paid inference is needed. The [full service](studio/README.md) adds LeRobot and Hugging Face ingestion, fresh Sarvam inference on authorized camera crops, run history, an HTTP API and a Python client. The [video](https://drive.google.com/file/d/1UQ4Q87GlfszfkUh2olfrhBmThhJAG0Ep/view) shows that service with live inference.
+The browser trainer runs Python and NumPy on your device using saved Sarvam decisions. No login or paid inference is needed. The [single-host service](studio/README.md) adds larger camera archives, persistent workspaces, background jobs and a Python client. The [video](https://drive.google.com/file/d/1UQ4Q87GlfszfkUh2olfrhBmThhJAG0Ep/view) shows that service with live inference.
 
 ## What happened on real robot data
 
@@ -23,6 +31,8 @@ The [EvntCN UR5 dataset](https://huggingface.co/datasets/EvntCN/ur5-pickplace-2o
 | Trim repeats and hold eight flagged episodes | 14,181 | 0.10362 |
 
 **The unfiltered policy performed best on this split.** Combining both filters raised action error by 2.62% on the same 4,043 validation frames. A questionable instruction can still accompany useful motion. Reviewers can keep the motion, revisit the label and test the decision. These are offline action errors. No physical rollout was measured. Browser and native NumPy results may differ slightly.
+
+In a separate test of the browser reviewer, restoring the corrected label and motion for episode 20 changed the curated set from 35 to 36 episodes and the error from 0.10364 to 0.10204. Both fits kept the same 4,043 validation frames. The unfiltered fit still led at 0.10100. Reproduce this with **Save and include** in Operator review, followed by **Train with my review**.
 
 ### How Sarvam influences training
 
@@ -44,7 +54,7 @@ Open [the local trainer](http://127.0.0.1:4181/train). The default configuration
 
 ## Reviewer guide
 
-The links below target a local review station. For the hosted edition, start at [Kinetic](https://kinetic-policy-studio.vercel.app/) and choose **Review a recording**.
+The links below target a local review station. For the hosted edition, start at [Kinetic](https://kinetic-policy-studio.vercel.app/) and choose **Correct a label**.
 
 **[Public web deployment](deploy/README.md)** · To build the guest edition, run `npm run package:web`, then `npm run test:web` with Chrome and FFmpeg installed. Preview it with `npm run preview:web`. Deploy the extracted contents of `.runtime/Kinetic-web.zip` at the root of an HTTPS domain. The public service runs without a key. Leave the private station on loopback. Visitors can inspect three sets of saved Sarvam labels or open their own logs and prepared folders locally. The guest build also offers a [standalone Sarvam labeler](scripts/semantic/labeler-guide.md) for compatible recordings. Visitors can inspect crops offline and generate proposals from their desktops with their own account.
 

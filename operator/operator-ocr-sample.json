@@ -1,0 +1,11 @@
+{
+  "provider": "Sarvam Document AI",
+  "operation": "parse",
+  "language": "en-IN",
+  "contentType": "mixed",
+  "format": "json",
+  "source": "kinetic-ur5-brief.pdf",
+  "sourceSha256": "e01bca3e88cd775c461889e7e09d1f5b3b4465979511f1a264b1fcbedd2288c8",
+  "pages": 1,
+  "text": "Kinetic\n\nOPERATOR BRIEF\n\n# UR5 tabletop transfer\n\nTwo objects, one storage box.\n\nREQUIRED ORDER\n\n01 Place the red cylinder into the storage box.\n\n02 Place the blue cube into the storage box.\n\nCONSTRAINT\n\nLeave all other objects outside the box.\n\nSynthetic example for demonstration review 1 of 1"
+}

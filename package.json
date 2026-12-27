@@ -19,6 +19,7 @@
     "clips": "tsx scripts/clips.ts",
     "verify-release": "tsx scripts/check-dist.mjs",
     "package:web": "tsc --noEmit && node scripts/package-public.mjs",
+    "package:vercel": "tsc --noEmit && tsx scripts/package-vercel.ts",
     "preview:web": "node .runtime/public-build/serve.mjs --local",
     "test:web": "node --import tsx --test --test-concurrency=1 --test-timeout=90000 tests/web/*.test.ts",
     "package:review": "npm run build && npm run verify-release && node scripts/package-review.mjs",

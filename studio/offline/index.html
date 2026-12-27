@@ -30,12 +30,20 @@ video{background:#182625;width:100%;aspect-ratio:16/9;border-radius:7px;object-f
 input[type=checkbox]{accent-color:#176d51}#inspect label{font-size:14px}#inspect small{letter-spacing:.04em}
 #holdNote{border-left:3px solid #208263;padding:2px 0 2px 12px;color:#165b47!important}
 #holdNote.warn{border-color:#b47b32;color:#754710!important}
+#human{width:100%;overflow-wrap:anywhere;background:#eef6f1;padding:15px;border-radius:10px}
+#human p+p,#human p+div,#human details{margin:7px 0 0}
+#impact{color:#0d533d;font-weight:600}
+#human #reviewWarning{color:#8b3a13;margin-bottom:8px}
+#human ul{max-height:188px;overflow:auto;font-size:13px;padding:0 12px 0 18px;margin:8px 0}
+#human li{margin-bottom:10px;white-space:pre-wrap}
+#human a{font-size:14px}
+#camera,#inspect{min-width:0}
 #summary{font-weight:500;color:#152d25;font-size:18px}#local{margin-top:20px}#local>h2{margin-bottom:16px}
 #note{scroll-margin:30px}#results{scroll-margin:18px}#reviewInfo{font-size:14px;padding:14px 16px;background:#eff6f2;border-radius:8px}
 #drop{min-height:146px}#drop h2{font-size:22px}
 @media(max-width:760px){#example{grid-template-columns:1fr}#camera{padding:12px}#inspect{padding:19px}nav{font-size:13px;gap:6px;height:auto;min-height:64px;padding:11px 0}nav b{font-size:26px}nav small{font-size:10px}nav>a{margin-left:5px}h1{margin-top:24px}#inspect h2{font-size:26px}#scores{gap:12px}#scores p{margin:0}#scores b{font-size:31px}.legend{gap:10px}#camera button{font-size:12px}.row select{max-width:100%}}
 </style></head>
-<body><header><nav><b><svg aria-hidden="true" viewBox="0 0 39 34" fill="currentColor"><path d="M0 32 11 2H17L6 32Z M11 32 22 2H28L17 32Z M22 32 33 2H39L28 32Z"/></svg> Kinetic</b> Policy Studio <!--NAV--> <small>● ON DEVICE</small></nav></header>
+<body><header><nav><b><svg aria-hidden="true" viewBox="0 0 39 34" fill="currentColor"><path d="M0 32 11 2H17L6 32Z M11 32 22 2H28L17 32Z M22 32 33 2H39L28 32Z"/></svg> Kinetic</b> Policy Studio <!--NAV--> <a href="/review" id="openReview" hidden>Review episodes</a> <small>● ON DEVICE</small></nav></header>
 <main><h1>Which takes should a robot learn from?</h1>
 <p>Train on all the demonstrations, then on a curated set. Compare both policies on the same unseen actions.</p>
 <article id="example">
@@ -44,10 +52,20 @@ input[type=checkbox]{accent-color:#176d51}#inspect label{font-size:14px}#inspect
 <video muted playsinline loop controls preload="metadata" id="clip" aria-label="Wrist camera from the selected UR5 demonstration"></video>
 <div class="row"><button aria-pressed="true" id="recovery">14 · Recovery</button><button id="hold" aria-pressed="false">20 · Flagged</button></div>
 </div>
-<div id="inspect"><small>SAVED SARVAM REVIEW &nbsp; / &nbsp; 53 EPISODES</small>
+<div id="inspect"><small id="labelOrigin">SAVED SARVAM REVIEW &nbsp; / &nbsp; 53 EPISODES</small>
 <h2 id="instruction"></h2><p id="holdNote"></p>
-<p>Clef checked the picks. Sarvam 105B proposed instructions and Prism checked the object order. This run uses the saved decisions.</p>
+<p id="explanation">Clef checked the picks. Sarvam 105B proposed instructions and Prism checked the object order. This run uses the saved decisions.</p>
 <label><input id="holds" type="checkbox" checked> Exclude 8 flagged training episodes from the curated fit</label>
+<div id="human" hidden>
+<p id="reviewWarning" role="alert" hidden></p>
+<div id="reviewPlan" hidden>
+<small id="origin"></small>
+<p id="impact"></p><p id="changes"></p>
+<details><summary>See my decisions</summary><ul id="decisionList"></ul></details>
+<p>Downloads include your notes and instructions. The model learns from state readings only.</p>
+</div>
+<div><a href="/review">Edit decisions</a> · <a href="/train">Use saved defaults</a></div>
+</div>
 <button class="primary" id="reference">Train on 53 real UR5 episodes →</button>
 <p>20 epochs · 4,043 validation frames · Runs in your browser</p></div>
 </article>
@@ -79,6 +97,7 @@ input[type=checkbox]{accent-color:#176d51}#inspect label{font-size:14px}#inspect
 <script>
 /*COLUMNS*/
 const el=id=>document.getElementById(id),sample='@SAMPLE@',worker='@WORKER@'
+/*REVIEW*/
 const unzip=async s=>new Response(new Blob([Uint8Array.from(atob(s),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 const examples={14:'@EP14@',20:'@EP20@'}
 const player=el('clip')
@@ -101,7 +120,7 @@ function message(text){el('note').textContent=text}
 function busy(b){
  for(const id of ['file','demo','run','epochs','picker','holds','reference','manual'])el(id).disabled=b
  el('cancel').hidden=el('progress').hidden=!b
- if(!b){job?.terminate();job=null;el('run').disabled=!chosen}
+ if(!b){job?.terminate();job=null;el('run').disabled=!chosen;el('reference').disabled=useReview&&!reviewReady}
 }
 el('manual').onchange=()=>{el('roles').hidden=!el('manual').checked}
 async function select(file){
@@ -155,7 +174,10 @@ function display(r,bytes){
  const all=r.models.unfiltered.nmae,filtered=r.models.curated.nmae
  el('summary').textContent=all===filtered?'Both policies had the same held-out error.':all===0?'The unfiltered policy had zero error.':'Filtering '+(filtered>all?'raised':'lowered')+' held-out error by '+Math.abs(100*(filtered-all)/all).toFixed(2)+'%.'
  el('reviewInfo').hidden=!r.review
- if(r.review)el('reviewInfo').textContent=r.review.mode==='saved'?'Saved Sarvam review · Training episodes '+r.review.appliedHolds.join(', ')+' were excluded from the curated fit. All 10 validation episodes stayed in. Uncheck the review option above to compare motion filtering alone.':'Motion filtering only · Repeated actions were trimmed. No episode was excluded for its label.'
+ if(r.review?.mode==='human'){
+  const review=r.review,c=r.counts
+  el('reviewInfo').textContent='Your review of '+referenceData.dataset+' · '+review.overrides.length+' local decisions over saved Sarvam labels. Held episodes '+(review.appliedHolds.join(', ')||'none')+'. Removed '+number(c.heldFrames)+' held frames and '+number(c.idleFrames)+' repeated commands. The curated policy used '+number(c.curatedFrames)+' frames from '+c.curatedEpisodes+' episodes. All '+c.validationEpisodes+' validation episodes stayed in. Your instructions and choices are in the ZIP.'
+ }else if(r.review)el('reviewInfo').textContent=r.review.mode==='saved'?'Saved Sarvam review · Training episodes '+r.review.appliedHolds.join(', ')+' were excluded from the curated fit. All 10 validation episodes stayed in. Uncheck the review option above to compare motion filtering alone.':'Motion filtering only · Repeated actions were trimmed. No episode was excluded for its label.'
  el('counts').textContent=r.counts.episodes+' episodes · '+r.counts.trainFrames+' training frames · '+r.counts.removedFrames+' removed · '+r.counts.validationFrames+' validation frames'
  el('ep').textContent='Episode '+r.preview.episode
  el('axis').replaceChildren(...r.actions.map((label,i)=>new Option(label,i)))
@@ -173,12 +195,13 @@ el('run').onclick=()=>start(false)
 async function start(reference){
  const ticket=++generation
  const file=chosen
- const holds=reference&&el('holds').checked
+ const holds=reference&&(useReview||el('holds').checked)
  el('status').after(el('results'))
  if(!reference)el('local').after(el('status'),el('results'))
  else el('example').after(el('status'),el('results'))
  player.pause()
  try{
+  const review=reference?reviewForRun():''
   const columns=!reference&&el('manual').checked?Array.from(el('choices').querySelectorAll('select')).map(s=>s.value).join(''):''
   if(columns&&!csvMap.valid(columns))throw Error('Select one episode ID, at least one state and one action. Assign each metadata role once.')
   busy(true);el('results').hidden=true;el('log').textContent=''
@@ -195,7 +218,7 @@ async function start(reference){
   }
   const input=reference?new ArrayBuffer(0):await file.arrayBuffer()
   if(ticket!==generation)return
-  job?.postMessage({input,reference,holds,columns,json:!reference&&file.name.toLowerCase().endsWith('.jsonl'),epochs:reference?20:+el('epochs').value},[input])
+  job?.postMessage({input,reference,holds,review,columns,json:!reference&&file.name.toLowerCase().endsWith('.jsonl'),epochs:reference?20:+el('epochs').value},[input])
  }catch(e){if(ticket===generation)fail(e)}
 }
 </script></body></html>

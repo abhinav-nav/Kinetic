@@ -1,0 +1,82 @@
+import {useState} from 'react'
+import {languages} from './operatorLanguages.ts'
+import {encode,request} from './operatorClient.ts'
+
+type Edit={id:number,action:'keep'|'hold',instruction:string,language:string,operator:string,excerpt:string}
+export type Review={snapshot:string,decisions:Edit[]}
+export type ReviewIndex=Review&{training:{id:number,frames:number,task:string}[]}
+type Props={index:ReviewIndex,busy:boolean,onFit:(review:Review)=>void,zip:boolean,file:File|null}
+const clean=(text:string)=>text.trim().replace(/[\r\n\t]+/g,' ')
+
+export default function CloudReview({index,busy,onFit,zip,file}:Props){
+ const [id,pick]=useState(index.training[0].id)
+ const [edits,save]=useState(index.decisions)
+ const [lang,setLang]=useState('en-IN'),[text,type]=useState(''),[translation,set]=useState('')
+ const [key,auth]=useState(''),[pending,wait]=useState(false),[error,warn]=useState('')
+ const [excerpt,cite]=useState(''),[ocr,show]=useState(''),[doc,choose]=useState<File|null>(null)
+ const [agree,verify]=useState(false)
+ const selected=index.training.find(r=>r.id===id)!
+ const disabled=busy||pending
+ const allow=/^[!-~]{8,512}$/.test(key.trim())
+ const changed=JSON.stringify(edits)!==JSON.stringify(index.decisions)
+ const holds=edits.filter(d=>d.action==='hold')
+ const disabledFit=disabled||!changed||!edits.length||holds.length>=index.training.length||zip&&!file
+ function reset(){verify(false);warn('')}
+ async function call(f:()=>Promise<void>){
+  wait(true);reset()
+  try{await f()}catch(e){warn(e instanceof Error?e.message:'Live request failed.')}finally{wait(false)}
+ }
+ function stage(action:'keep'|'hold'){
+  if(!agree||disabled||!clean(text))return
+  const next=edits.filter(x=>x.id!==id)
+  if(next.length>=20)return warn('Review up to 20 episodes per run.')
+  next.push({id,operator:clean(text),instruction:clean(translation)||clean(text),action,language:lang,excerpt:clean(excerpt)})
+  save(next.sort((a,b)=>a.id-b.id));type('');set('');reset()
+ }
+ return <details className="cf-review">
+   <summary>Review training episodes and refit</summary>
+   <p>Correct a task in your language or hold a demonstration from the next curated fit. Verify the footage in your own recording. This worker reads telemetry only.</p>
+   <div className="review-inputs">
+    <div>
+     <label>Training episode<select disabled={disabled} value={id} onChange={e=>{pick(+e.target.value);type('');set('');reset()}}>
+      {index.training.map(ep=><option key={ep.id} value={ep.id}>Episode {ep.id} · {ep.frames} frames</option>)}
+     </select></label>
+     <p>Source label · {selected.task}</p>
+     <label>Operator language<select disabled={disabled} value={lang} onChange={e=>{setLang(e.target.value);set('');reset()}}>
+      {languages.map(l=><option key={l.code} value={l.code}>{l.name} · {l.native}</option>)}
+     </select></label>
+     <label>Correction or reason to hold<textarea rows={3} lang={lang} maxLength={240} value={text} disabled={disabled} onChange={e=>{type(e.target.value);set('');reset()}}/></label>
+     {lang!=='en-IN'&&<><button disabled={!allow||!clean(text)||disabled} onClick={()=>void call(async()=>{
+      set((await request<{text:string}>(key,{kind:'translate',language:lang,text:clean(text)})).text)
+     })}>Translate with Mayura</button><p>{translation||'You can save the original language or translate it with your own Sarvam key.'}</p></>}
+    </div>
+    <div>
+     <label>Procedure excerpt · optional<textarea rows={3} value={excerpt} maxLength={360} disabled={disabled} onChange={e=>{cite(e.target.value);reset()}}/></label>
+     <details><summary>Read a procedure or connect Mayura</summary>
+      <p>Live buttons send the chosen file or correction and your key through Kinetic to Sarvam, which may retain inputs and bill you. Use only authorized documents. Disconnect to clear your key.</p>
+      <input aria-label="Sarvam key" type="password" autoComplete="off" disabled={disabled} value={key} placeholder="Sarvam API key" onChange={e=>auth(e.target.value)}/>
+      {key&&<button disabled={disabled} onClick={()=>auth('')}>Disconnect</button>}
+      <p>English PDF up to 4 pages, PNG or JPEG · 2.8 MB</p>
+      <input aria-label="Procedure file" type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={disabled} onChange={e=>{choose(e.target.files?.[0]??null);show('');reset()}}/>
+      <button disabled={disabled||!allow||!doc} onClick={()=>void call(async()=>{
+       if(!doc||doc.size>2800000)throw Error('Choose a file under 2.8 MB.')
+       const result=await request<{text:string}>(key,{kind:'document',filename:doc.name,data:await encode(doc)})
+       show(result.text)
+      })}>Read with Document AI</button>
+      {ocr&&<><p>Choose a line to cite, then check it against the original document.</p>
+       <div className="ocr-lines">{ocr.split(/\n/).filter(s=>s.trim()).map((line,i)=><button key={i} disabled={disabled} onClick={()=>{cite(clean(line).slice(0,360));reset()}}>{line}</button>)}</div></>}
+     </details>
+     <label className="review-consent"><input type="checkbox" checked={agree} disabled={disabled} onChange={e=>verify(e.target.checked)}/> I checked this decision against my recording.</label>
+     <div className="cf-row"><button disabled={disabled||!agree||!clean(text)} onClick={()=>stage('hold')}>Hold episode</button>
+      <button disabled={disabled||!agree||!clean(text)} onClick={()=>stage('keep')}>Keep and relabel</button></div>
+    </div>
+   </div>
+   {error&&<p role="alert" className="cf-error">{error}</p>}
+   {edits.map(d=><div className="cf-row edit" key={d.id}><span>Ep {d.id} · {d.action} · {d.language} · {d.instruction}{d.excerpt&&' — '+d.excerpt}</span>
+    <button className="cf-link" disabled={disabled} onClick={()=>save(edits.filter(x=>x.id!==d.id))}>Remove</button></div>)}
+   <p>{index.training.length-holds.length} training episodes remain. Only holds change the numeric fit. Refit sends the same {zip?'ZIP':'pinned public dataset ID'} and the listed edits to the worker. The download includes original notes, translations and excerpts. Review them before sharing.</p>
+   {zip&&<p>{file?'Selected ZIP · '+file.name:'Select the same ZIP above to refit.'}</p>}
+   <button className="cf-primary" disabled={disabledFit} onClick={()=>onFit({snapshot:index.snapshot,decisions:edits})}>
+    {busy?'Training…':'Refit with decisions'}</button>
+ </details>
+}

@@ -3,7 +3,12 @@ from pathlib import Path
 from studio.ingest import _Data, _rows, mapped_csv
 from studio.policy import train
 dest=Path('out')
-if reference:
+if review_json:
+    if not reference or not holds:
+        raise ValueError('Local decisions require the reviewed UR5 reference.')
+    from studio.review import reviewed
+    metrics=reviewed(dest,review_json,epochs)
+elif reference:
     from studio.replay import run
     metrics=run(dest,holds=holds,epochs=epochs)
 else:
@@ -19,6 +24,8 @@ else:
         metrics["input"]["originalIds"]=dataset["originalIds"]
 (dest/'metrics.json').write_text(json.dumps(metrics,allow_nan=False,indent=2)+'\n')
 names=['metrics.json','policy.npz','unfiltered.npz','model-card.md','predict.py']
+if review_json:
+    names.extend(['review.json','instructions.json'])
 (dest/'SHA256SUMS').write_text(''.join(hashlib.sha256((dest/n).read_bytes()).hexdigest()+'  '+n+'\n' for n in names))
 with zipfile.ZipFile('policies.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
     for name in names+['SHA256SUMS']:

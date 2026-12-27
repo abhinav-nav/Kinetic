@@ -47,7 +47,7 @@ export type Pick=ReturnType<typeof picks>[number]
 export async function see(g:Gateway,pick:Pick,dir?:string){
  return seeImage(g,jpeg(picture(pick.camera,pick.wrist,false,dir)))
 }
-export async function seeImage(g:Gateway,image:string){
+export async function seeImage(g:{call:Gateway['call']},image:string){
  const {id,result}=await g.call('clef',{images:[image],state:'A robot wrist camera looks down at a gripper. The jaws are near the lower center. Ignore other items on the table and ignore the color of the jaws.',
   questions:{target:choice('What color is the object directly between the two gripper fingers near the lower center?',colors)}})
  return {id,...answer(result.target,Object.keys(colors))}

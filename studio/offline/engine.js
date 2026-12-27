@@ -20,6 +20,7 @@ self.onmessage=async({data})=>{
   const path=data.json?'data.jsonl':'data.csv'
   py.globals.set('reference',!!data.reference)
   py.globals.set('holds',!!data.holds)
+  py.globals.set('review_json',data.review||'')
   if(data.reference){
    const telemetry=await (await self.fetch('ur5.npz')).arrayBuffer()
    py.FS.writeFile('studio/ur5.npz',new Uint8Array(telemetry))

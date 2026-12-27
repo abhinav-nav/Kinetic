@@ -40,6 +40,7 @@ reference=base.parent/'reference'
 decisions=json.loads((reference/'decisions.json').read_text())
 assert hashlib.sha256((reference/'ur5.npz').read_bytes()).hexdigest()==decisions['telemetrySHA256']
 files['studio/replay.py']=(reference/'replay.py').read_text()
+files['studio/review.py']=(base/'review.py').read_text()
 files['studio/decisions.json']=(reference/'decisions.json').read_text()
 assets={'ur5.npz':gz((reference/'ur5.npz').read_bytes()),"pyodide.asm.wasm":gz((runtime/"pyodide.asm.wasm").read_bytes()),
         "pyodide-lock.json":gz((runtime/"pyodide-lock.json").read_bytes()),
@@ -56,6 +57,11 @@ with zipfile.ZipFile(wheel) as z:
     legal.extend(z.read(n).decode() for n in z.namelist() if "LICENSE" in n)
 legal.append((repo/"src/type/OFL.txt").read_text())
 text=(base/"index.html").read_text().replace("@LICENSE@",html.escape("\n\n".join(legal)))
+summary={key:decisions[key] for key in ('dataset','telemetrySHA256')}
+summary['training']=[[row['id'], row['frames'], bool(row['hold'])] for row in decisions['episodes']
+                     if row['id'] in decisions['split']['train']]
+text=text.replace('/*REVIEW*/',(base/'review.js').read_text().replace(
+    '/*REFERENCE*/',json.dumps(summary).replace('<',r'\u003c')))
 text=text.replace("@FONT@",b64((repo/"src/type/questrial.woff2").read_bytes()))
 text=text.replace("@SAMPLE@",gz((repo/".runtime/studio-web/ur5-example.csv").read_bytes()))
 text=text.replace("@WORKER@",gz(worker.encode())).replace("/*COLUMNS*/",(repo/".runtime/offline-columns.js").read_text())

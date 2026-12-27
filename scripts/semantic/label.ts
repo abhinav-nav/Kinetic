@@ -6,7 +6,7 @@ const spec={
  type:'object',additionalProperties:false,required:['instruction'],
  properties:{instruction:{type:'string'}}
 }
-export async function propose(g:Gateway,e:Evidence){
+export async function propose(g:Pick<Gateway,'call'>,e:Evidence){
  const steps=observedSteps(e)
  const repeat=steps.some(s=>s.previouslyHandled&&s.displacementDetected)
  const kind:Proposal['kind']=!steps.length||steps.some(s=>s.color==='unclear')?'inspect':repeat?'recovery':'transfer'
@@ -41,7 +41,7 @@ export async function propose(g:Gateway,e:Evidence){
  return {id,kind,instruction,reason,targets,raw,constraint,repair}
 }
 
-export async function verify(g:Gateway,e:Evidence,instruction:string){
+export async function verify(g:Pick<Gateway,'call'>,e:Evidence,instruction:string){
  const labels={supported:'Exactly the observed pick colors in order and the requested destination.',contradicted:'Wrong object color, wrong order, omitted or added pick, or different destination.',insufficient:'Evidence or instruction is too ambiguous to judge.'}
  const {id,result}=await g.call('sarvam-prism',{
   state:JSON.stringify({currentWristColors:e.current.map(c=>c.color),goalDestination:'box',proposedInstruction:instruction}),
