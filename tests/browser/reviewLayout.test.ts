@@ -96,3 +96,27 @@ test('touch scrubbing, focus changes and screen rotation keep one frame and the 
  await click('No matches · Show all episodes')
  await page.getByRole('button',{name:'Focus review'}).waitFor()
 })
+
+test('entering and leaving focus positions the scrubber before another input can land',async t=>{
+ const {base,page}=await temporaryStation(t)
+ await page.setViewportSize({width:390,height:844})
+ await page.goto(base+'/?station&set=so101&episode=7&labels&queue=repeats')
+ await page.getByText('Wrist image repeats at F225').waitFor()
+ await page.evaluate(()=>document.fonts.ready)
+ // A queued scroll used to move the slider by 158px between reading its
+ // position and the next pointer event. Compare both sides of the paint.
+ for(const active of [true,false,true]){
+  const layout=await page.evaluate(async()=>{
+   const focus=document.querySelector<HTMLButtonElement>('.rf-focus')!
+   const slider=document.querySelector<HTMLInputElement>('.rf-scrub input')!
+   focus.click()
+   await Promise.resolve()
+   const pressed=focus.getAttribute('aria-pressed'),first=slider.getBoundingClientRect().top
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+   return {first,second:slider.getBoundingClientRect().top,pressed,frame:slider.value}
+  })
+  assert.equal(layout.pressed,String(active))
+  assert.equal(layout.frame,'225')
+  assert(Math.abs(layout.first-layout.second)<1,JSON.stringify(layout))
+ }
+})

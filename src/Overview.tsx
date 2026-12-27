@@ -407,6 +407,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  const [revision,bump]=useState(0)
  const [focused,setFocused]=useState(false)
  const layout=useRef<HTMLDivElement>(null)
+ const leavingFocus=useRef(false)
  const [queueOpen,toggleQueue]=useState(false)
  const [splitOpen,toggleSplit]=useState(false)
  const back=useRef<HTMLButtonElement>(null)
@@ -435,20 +436,20 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   const item=visible[position+step]
   if(item)change(item.n)
  }
- // Keep playback and the selected frame mounted. Only a deliberate choice
- // to focus or navigate within focus mode should reposition the workspace.
+ // Finish the focus transition in this layout pass. Deferring the scroll
+ // can move a different control under a pointer aimed at the scrubber.
  useLayoutEffect(()=>{
-  if(!focusOn){if(focused)setFocused(false);return}
-  const id=requestAnimationFrame(()=>{
-   if(document.querySelector('dialog[open]'))return
-   const target=visit?back.current?.closest('section'):layout.current
-   target?.scrollIntoView({block:'start'})
-  })
-  return ()=>cancelAnimationFrame(id)
+  const leaving=leavingFocus.current
+  leavingFocus.current=false
+  if(!focusOn&&focused)setFocused(false)
+  if(document.querySelector('dialog[open]'))return
+  const target=focusOn?(visit?back.current?.closest('section'):layout.current):
+   leaving?layout.current?.closest('.dk'):null
+  target?.scrollIntoView({block:'start',behavior:'instant'})
  },[focused,focusOn,episode,labels,filter,jump,visit])
  function toggleFocus(){
+  leavingFocus.current=focusOn
   setFocused(!focusOn)
-  if(focusOn)requestAnimationFrame(()=>layout.current?.closest('.dk')?.scrollIntoView({block:'start'}))
  }
  useEffect(()=>{
   if(!focusOn)return
