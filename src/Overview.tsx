@@ -1,6 +1,6 @@
 import {cameraRoles,robotChannels} from './recordingLayout.ts'
-import React,{lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react'
-import {ArrowUpRight,ArrowUpFromLine,Box,ChartNoAxesCombined,Check,ChevronLeft,ChevronRight,ChevronsUpDown,CircleAlert,Download,FileUp,Flag,Info,MessageSquare,PanelsTopLeft,Pause,Play,RotateCcw,SkipBack,SkipForward,X} from 'lucide-react'
+import React,{lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
+import {ArrowUp,ArrowUpRight,ArrowUpFromLine,Maximize2,Minimize2,Box,ChartNoAxesCombined,Check,ChevronLeft,ChevronRight,ChevronsUpDown,CircleAlert,Download,FileUp,Flag,Info,MessageSquare,PanelsTopLeft,Pause,Play,RotateCcw,SkipBack,SkipForward,X} from 'lucide-react'
 import {trajectoryLimits,type TrajectoryEpisode as Episode} from './trajectoryAudit.ts'
 import {dataset,localLog,decide,issueRow,names,reviewFile,scale,series,type Dataset,type Decision} from './desk.ts'
 import {collections,sourceURL,loadField,importFolder,type Key,type Field,type Clip,type FieldResult} from './field.ts'
@@ -29,6 +29,7 @@ import {EpisodeFinder} from './EpisodeFinder.tsx'
 import {counts,isWorkFilter,labelPin,repeatPin,reviewWork,stageFilter} from './reviewQueue.ts'
 import {download} from './archive.ts'
 import './desk.css'
+import './reviewLayout.css'
 
 const Arm=lazy(()=>import('./Arm.tsx').catch(()=>({default:({fallback}:{fallback:React.ReactNode})=><>{fallback}</>})))
 const id=(n:number)=>String(n).padStart(2,'0')
@@ -98,8 +99,8 @@ function FolderCheck({result}:{result:NonNullable<Field['inspection']>}){
 }
 
 type Pin={frame:number,camera:number,axis?:number}
-function EpisodePlayer({ep,paired,pair,timing,label,queueOpen,forecast,initialPin,blocker,dependent,related,accepted,flag,example,field,clip,sibling,onSibling,reportDecision,reviewed,note,annotate,undo,canUndo}:{
- ep:Episode,paired:boolean,pair:(on:boolean)=>void,timing?:{data:FieldResult,audit:Timing},label?:Label,queueOpen:boolean,forecast?:ForecastCase,initialPin?:Pin,blocker?:LabelFlag,dependent?:RecoveryLink,related:(n:number,pin?:Pin)=>void,accepted?:string,example:boolean,field?:Field,clip?:Clip,sibling?:Clip,onSibling:()=>void,reportDecision:(d:Decision|undefined,accept?:boolean,flag?:LabelFlag)=>void,flag?:LabelFlag,reviewed?:Decision,note:string,
+function EpisodePlayer({ep,paired,pair,focusOn,timing,label,queueOpen,forecast,initialPin,blocker,dependent,related,accepted,flag,example,field,clip,sibling,onSibling,reportDecision,reviewed,note,annotate,undo,canUndo}:{
+ ep:Episode,focusOn:boolean,paired:boolean,pair:(on:boolean)=>void,timing?:{data:FieldResult,audit:Timing},label?:Label,queueOpen:boolean,forecast?:ForecastCase,initialPin?:Pin,blocker?:LabelFlag,dependent?:RecoveryLink,related:(n:number,pin?:Pin)=>void,accepted?:string,example:boolean,field?:Field,clip?:Clip,sibling?:Clip,onSibling:()=>void,reportDecision:(d:Decision|undefined,accept?:boolean,flag?:LabelFlag)=>void,flag?:LabelFlag,reviewed?:Decision,note:string,
  annotate:(text:string)=>void,undo:()=>void,canUndo:boolean
 }){
  const [issueIndex,inspect]=useState(0),issue=ep.issues[issueIndex]
@@ -172,7 +173,7 @@ function EpisodePlayer({ep,paired,pair,timing,label,queueOpen,forecast,initialPi
  },[row,speed,playing,last,samples,r.time,mode])
  useEffect(()=>{
   function key(e:KeyboardEvent){
-   if(e.metaKey||e.altKey||e.ctrlKey||e.defaultPrevented||(e.target instanceof Element&&e.target.closest('input,textarea,select,button,a,summary,dialog,canvas,[contenteditable]')))return
+   if(e.metaKey||e.altKey||e.ctrlKey||e.defaultPrevented||focusOn&&e.shiftKey||(e.target instanceof Element&&e.target.closest('input,textarea,select,button,a,summary,dialog,canvas,[contenteditable]')))return
    if(e.code==='Space'){e.preventDefault();toggle()}
    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();seek(row+(e.key==='ArrowLeft'?-1:1))}
   }
@@ -191,8 +192,37 @@ function EpisodePlayer({ep,paired,pair,timing,label,queueOpen,forecast,initialPi
  const channels=<Channels {...{ep,row,axis,seek,select}}/>
  const hold=ep.status==='hold'
  const maxAxis=Math.max(ep.actionWidth,ep.stateWidth??0,axis+1)
+ const viewer=useRef<HTMLDivElement>(null),tracePanel=useRef<HTMLDivElement>(null)
+ function jump(toTrace:boolean){
+  const panel=toTrace?tracePanel.current:viewer.current
+  const control=panel?.querySelector<HTMLElement>(toTrace?'select':'.rf-chart')
+  control?.focus({preventScroll:true})
+  panel?.scrollIntoView({block:toTrace?'center':'start'})
+ }
+ const playhead=<input aria-label="Episode playhead" aria-valuetext={'Frame '+r.frame} type="range" min={0} max={last} value={row}
+      onChange={ev=>seek(+ev.target.value)}/>
+ const traces=(
+   <div ref={tracePanel} className="dk-traces">
+    <div className="dk-line">
+     <select aria-label="Axis" value={axis} onChange={e=>select(+e.target.value)}>{Array.from({length:maxAxis},(_,i)=><option key={i} value={i}>{field?.pack.states[i]?.replace('.pos','').replace('robot_','')??'Axis '+i}</option>)}</select>
+     <span><i/>Action <b>{fmt(command(ep,row,axis))}</b></span>
+     {ep.stateWidth!==null&&<span><i/>State <b>{fmt(r.state?.[axis])}</b></span>}
+     {timing&&<TravelPanel {...timing} episode={ep.episodeIndex} row={row} stop={()=>play(false)} go={inspectGrip}/>}
+    </div>
+    <div className="dk-timeline">
+     {!label&&issue&&<div className="dk-zone" style={{left:fraction(start)*100+'%',width:(fraction(end)-fraction(start))*100+'%'}}/>}
+     {label?.events.map(e=><div key={e.frame} className="dk-zone ml-interval" style={{left:fraction(e.close)*100+'%',width:(fraction(e.open)-fraction(e.close))*100+'%'}}/>)}
+     {forecast&&axis===forecast.axis&&<div className="dk-zone fc-zone" style={{left:fraction(forecast.anchor)*100+'%',width:(fraction(forecast.target)-fraction(forecast.anchor))*100+'%'}}/>}
+     <Plot {...{ep,row,axis,seek}}/>
+     {flag&&<i className="ml-flag-mark" style={{left:fraction(flag.frame)*100+'%'}}/>}
+     {!field&&playhead}
+     <div className="dk-scale">{[0,.25,.5,.75,1].map(f=><span key={f}>{Math.round((indexed?ep.firstFrame:0)+f*(indexed?ep.lastFrame-ep.firstFrame:last))}</span>)}</div>
+    </div>
+    {field&&<button className="rf-back" onClick={()=>jump(false)}><ArrowUp/> Back to episode</button>}
+   </div>
+ )
  return <>
-  <div className="dk-review">
+  <div ref={viewer} className="dk-review">
    <div className={'dk-stage'+(showPair?' pc-stage':'')}>
     <div className="dk-camera">
      <div className="dk-view">
@@ -221,6 +251,14 @@ function EpisodePlayer({ep,paired,pair,timing,label,queueOpen,forecast,initialPi
      <p>Drag to orbit. Playback follows the log clock, limiting long gaps to 1.5 seconds. Missing samples remain blank.</p>
     </div>}
    </div>
+   {field&&<div className="dk-timeline rf-scrub">
+    <div className="rf-rail" aria-hidden="true">
+     <div style={{width:(last?row/last*100:0)+'%'}}/>
+     {last>0&&label?.events.map(e=><i key={e.frame} style={{left:e.frame/last*100+'%'}}/>)}
+     {last>0&&flag&&<i data-flag style={{left:flag.frame/last*100+'%'}}/>}
+    </div>
+    {playhead}
+   </div>}
    <div className="dk-transport">
     <div className="dk-row">
      <button className="dk-play" aria-label={playing?'Pause episode':'Play episode'} onClick={toggle} disabled={!last}>{playing?<Pause fill="currentColor"/>:<Play fill="currentColor"/>}</button>
@@ -229,29 +267,13 @@ function EpisodePlayer({ep,paired,pair,timing,label,queueOpen,forecast,initialPi
      <span>{fmt(r.time-samples[0].time)} s</span>
     </div>
     <div className="dk-row">
+     {field&&<button className="rf-chart" aria-label="Jump to signal trace" title="Jump to signal trace" onClick={()=>jump(true)}><ChartNoAxesCombined/></button>}
      <small>Frame {r.frame} {indexed&&<span> / {ep.lastFrame}</span>}</small>
      <select value={speed} aria-label="Playback speed" onChange={e=>rate(+e.target.value)}>{[.25,.5,1,2].map(n=><option key={n} value={n}>{n}×</option>)}</select>
     </div>
    </div>
    {forecast&&<ForecastEvidence item={forecast} go={jumpToForecast} play={replayForecast} active={!!excerpt&&excerpt.index===undefined}/>}
-   <div className="dk-traces">
-    <div className="dk-line">
-     <select aria-label="Axis" value={axis} onChange={e=>select(+e.target.value)}>{Array.from({length:maxAxis},(_,i)=><option key={i} value={i}>{field?.pack.states[i]?.replace('.pos','').replace('robot_','')??'Axis '+i}</option>)}</select>
-     <span><i/>Action <b>{fmt(command(ep,row,axis))}</b></span>
-     {ep.stateWidth!==null&&<span><i/>State <b>{fmt(r.state?.[axis])}</b></span>}
-     {timing&&<TravelPanel {...timing} episode={ep.episodeIndex} row={row} stop={()=>play(false)} go={inspectGrip}/>}
-    </div>
-    <div className="dk-timeline">
-     {!label&&issue&&<div className="dk-zone" style={{left:fraction(start)*100+'%',width:(fraction(end)-fraction(start))*100+'%'}}/>}
-     {label?.events.map(e=><div key={e.frame} className="dk-zone ml-interval" style={{left:fraction(e.close)*100+'%',width:(fraction(e.open)-fraction(e.close))*100+'%'}}/>)}
-     {forecast&&axis===forecast.axis&&<div className="dk-zone fc-zone" style={{left:fraction(forecast.anchor)*100+'%',width:(fraction(forecast.target)-fraction(forecast.anchor))*100+'%'}}/>}
-     <Plot {...{ep,row,axis,seek}}/>
-     {flag&&<i className="ml-flag-mark" style={{left:fraction(flag.frame)*100+'%'}}/>}
-     <input aria-label="Episode playhead" aria-valuetext={'Frame '+r.frame} type="range" min={0} max={last} value={row}
-      onChange={ev=>seek(+ev.target.value)}/>
-     <div className="dk-scale">{[0,.25,.5,.75,1].map(f=><span key={f}>{Math.round((indexed?ep.firstFrame:0)+f*(indexed?ep.lastFrame-ep.firstFrame:last))}</span>)}</div>
-    </div>
-   </div>
+   {!field&&traces}
   </div>
   <div className="dk-checks">
    {blocker&&<section className="ml-linked" aria-label="Recovery on hold">
@@ -279,11 +301,16 @@ function EpisodePlayer({ep,paired,pair,timing,label,queueOpen,forecast,initialPi
     <span><Flag/>{flagReasons[flag.reason]}</span>
     <span>Open {flag.view} F{flag.frame} <ChevronRight/></span>
    </button>}
+   {focusOn&&field&&cam&&clip&&<div className="rf-context">
+    <b>Recorded task</b>
+    <p>{clip.task}</p>
+    <div><span>{viewName(field.pack.cameras[camera])} camera</span><strong>Source {cam.first+row}</strong></div>
+   </div>}
    <div className="dk-note">
     <button onClick={()=>write(!notes)} aria-expanded={notes}><MessageSquare/>{notes?'Hide note':note?'View note':'Add note'}</button>
     {label&&field&&<FlagEditor {...{field,label,flag,camera,dependent}} frame={r.frame} stop={()=>play(false)}
      save={value=>reportDecision(value?'flag':undefined,false,value)}/>}
-    {canUndo&&<button onClick={undo}><RotateCcw/>Undo</button>}
+    {canUndo&&!focusOn&&<button onClick={undo}><RotateCcw/>Undo</button>}
    </div>
    {notes&&<textarea placeholder="Why keep or exclude this episode?" aria-label="Review note" maxLength={600} value={note} onChange={e=>annotate(e.target.value)}/>}
    {flag?<p className="ml-blocked">Blocked from all splits. {label?'Use Edit flag to review or clear it.':'Open Training labels to edit this flag.'}</p>:reviewed==='keep'&&label&&!accepted&&canUse(label)&&!hold&&!blocker?<div className="dk-decide">
@@ -295,6 +322,7 @@ function EpisodePlayer({ep,paired,pair,timing,label,queueOpen,forecast,initialPi
      <button onClick={()=>reportDecision('keep',!!label)} title={hold?'Held for a data integrity issue':blocker?'Review the flagged earlier grip':undefined} disabled={hold||!!blocker||!!label&&!canUse(label)}><Check/>{label?'Confirm label':'Keep'}</button>
     </div>}
   </div>
+  {field&&traces}
  </>
 }
 
@@ -377,6 +405,8 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  const [comparison,compare]=useState<{incoming:Dataset,name:string}>()
  const [incoming,preview]=useState<ReturnType<typeof previewFlags>>()
  const [revision,bump]=useState(0)
+ const [focused,setFocused]=useState(false)
+ const layout=useRef<HTMLDivElement>(null)
  const [queueOpen,toggleQueue]=useState(false)
  const [splitOpen,toggleSplit]=useState(false)
  const back=useRef<HTMLButtonElement>(null)
@@ -386,7 +416,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   back.current?.closest('section')?.scrollIntoView({block:'start'})
  },[visit])
  const [jump,restart]=useState(0)
- const [undo,remember]=useState<{index:number,scope?:string,prior?:Decision,accepted?:string,flag?:LabelFlag}>()
+ const [undo,remember]=useState<{message:string,index:number,scope?:string,prior?:Decision,accepted?:string,flag?:LabelFlag}>()
  const [error,fail]=useState(''),[drag,hover]=useState(false),[busy,loading]=useState(false)
  const [status,say]=useState(initial.tabSave==='on'?'Restored this tab’s review':'')
  const input=useRef<HTMLInputElement>(null),token=useRef(0),list=useRef<HTMLDivElement>(null)
@@ -398,6 +428,41 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  },[report,field])
  const ep=report.episodes[episode],idx=ep.episodeIndex,review=checks[idx]
  const visible=queue(data,filter,labels)
+ const position=visible.findIndex(item=>item.n===episode)
+ const canFocus=!!field&&position>=0
+ const focusOn=focused&&canFocus
+ function shift(step:number){
+  const item=visible[position+step]
+  if(item)change(item.n)
+ }
+ // Keep playback and the selected frame mounted. Only a deliberate choice
+ // to focus or navigate within focus mode should reposition the workspace.
+ useLayoutEffect(()=>{
+  if(!focusOn){if(focused)setFocused(false);return}
+  const id=requestAnimationFrame(()=>{
+   if(document.querySelector('dialog[open]'))return
+   const target=visit?back.current?.closest('section'):layout.current
+   target?.scrollIntoView({block:'start'})
+  })
+  return ()=>cancelAnimationFrame(id)
+ },[focused,focusOn,episode,labels,filter,jump,visit])
+ function toggleFocus(){
+  setFocused(!focusOn)
+  if(focusOn)requestAnimationFrame(()=>layout.current?.closest('.dk')?.scrollIntoView({block:'start'}))
+ }
+ useEffect(()=>{
+  if(!focusOn)return
+  function navigate(e:KeyboardEvent){
+   if(e.defaultPrevented||e.metaKey||e.altKey||e.ctrlKey||busy||replace||document.querySelector('dialog[open]'))return
+   if(e.target instanceof Element&&e.target.closest('input,textarea,select,dialog,[contenteditable]'))return
+   if(e.key==='Escape'){e.preventDefault();toggleFocus();return}
+   if(!e.shiftKey||!['ArrowLeft','ArrowRight'].includes(e.key))return
+   e.preventDefault()
+   if(!e.repeat)shift(e.key==='ArrowLeft'?-1:1)
+  }
+  document.addEventListener('keydown',navigate)
+  return ()=>document.removeEventListener('keydown',navigate)
+ })
  const flagged=Object.values(checks).filter(r=>r.decision==='flag').length
  const eligible=labels?queue(data,'eligible',true):[]
  const confirmed=eligible.filter(({v})=>checks[v.episodeIndex]?.accepted).length
@@ -437,6 +502,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   const replacingEdits=data.project?data.project.saved!==checks||next.report===report&&hasDecisions:hasDecisions
   if(!force&&replacingEdits){ask(next);return}
   if(next.report!==report)pair(false)
+  setFocused(false)
   if(next.report!==report&&next.field?.files&&next.field.annotations)setView(true)
   track(undefined);toggleSplit(false);resetStudy(undefined);update(next);bump(n=>n+1);ask(undefined);choose('all');remember(undefined);say('');fail('')
  }
@@ -446,12 +512,13 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   // A directed review stays on the evidence so the reviewer can undo,
   // add notes or return to the plan without landing on an unrelated clip.
   const changed=visit?.target.n===episode&&filter==='all'&&(labels||visit.check||visit.overlap)?{...result,episode}:result
-  remember({index:episode,scope:isWorkFilter(filter)?filter:undefined,prior:review?.decision,accepted:review?.accepted,flag:review?.flag})
   update(changed)
   const remaining=queue(changed,filter,labels)
   if(!remaining.some(({n})=>n===changed.episode))choose('all')
   const message='Episode '+id(idx)+(d==='flag'?' flagged':d==='exclude'?' excluded':d==='keep'?accept?' label confirmed':' kept':' reopened')
-  say(message+(filter==='ready'&&!remaining.length?' · Ready queue cleared':''))
+  const confirmation=message+(filter==='ready'&&!remaining.length?' · Ready queue cleared':'')
+  remember({message:confirmation,index:episode,scope:isWorkFilter(filter)?filter:undefined,prior:review?.decision,accepted:review?.accepted,flag:review?.flag})
+  say(confirmation)
  }
  function revert(){
   if(!undo)return
@@ -477,7 +544,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   const observer=new ResizeObserver(reveal)
   observer.observe(panel)
   return ()=>observer.disconnect()
- },[episode,filter,labels,revision])
+ },[episode,filter,labels,revision,focusOn])
  useEffect(()=>()=>{token.current++},[])
  async function load(job:Promise<FieldResult>){
   const ticket=++token.current
@@ -621,7 +688,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
       idx===visit.target.episode?'Check the wrist evidence':'Review in progress'}</span></div>
    <button ref={back} onClick={()=>{visit.back();track(undefined)}}>{visit.cameraRun?'Back to camera history':visit.overlap?'Back to overlap':visit.check?'Back to check':visit.forecast?'Back to forecast':'Back to plan'} <ChevronRight/></button>
   </section>}
-  <div className="dk-layout" inert={!!replace||busy}>
+  <div className="dk-layout" ref={layout} data-recorded={!!field&&visible.length>0} data-focus={focusOn} inert={!!replace||busy}>
    <div className="dk-episodes">
     <div className="dk-line dk-ep-head">
      <EpisodeFinder key={revision+':'+labels} data={data} semantic={labels} filter={filter} count={visible.length} onToggle={toggleQueue}
@@ -632,7 +699,20 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
       <option value="all">All</option><option value="ready">Ready</option><option value="attention">Needs attention</option>
       <option value="finished">Reviewed</option>{filter==='integrity'&&<option value="integrity">Data holds</option>}{labels&&<>{batch?.labels.some(l=>l.proposed.kind==='recovery')&&<option value="recovery">Recovery</option>}{batch?.labels.some(returnConflict)&&<option value="returns">Return conflicts</option>}{!!repeated&&<option value="repeats">Repeated wrist</option>}{hasSubset&&<option value="subset">Fewer targets</option>}<option value="eligible">Eligible</option><option value="flagged">Flagged</option>{!!linked.length&&<option value="linked">Linked holds</option>}<option value="unresolved">Withheld</option>{filter==='withheld'&&<option value="withheld">Still withheld</option>}</>}{field?.key==='ur5'&&<><option value="paired">Paired</option><option value="wrap">Wraps</option></>}{field?.key==='so101'&&<option value="idle">Dwell</option>}<option value="pending">Pending</option><option value="hold">Hold</option><option value="inspect">Inspect</option><option value="clean">Clean</option>
      </select><ChevronsUpDown/></label>
+     {canFocus&&<button className="rf-focus" aria-label={focusOn?'Exit focus':'Focus review'} aria-pressed={focusOn}
+      title={focusOn?'Restore the episode list':'Review the current queue one episode at a time'} onClick={toggleFocus}>
+      {focusOn?<><Minimize2/>Exit</>:<><Maximize2/>Focus</>}
+     </button>}
     </div>
+    {focusOn&&<div className="rf-step" role="group" aria-label="Navigate filtered episodes">
+     <button aria-label="Previous episode" aria-keyshortcuts="Shift+ArrowLeft" title="Previous episode (Shift + ←)" disabled={position===0} onClick={()=>shift(-1)}><ChevronLeft/></button>
+     <div aria-live="polite" aria-atomic="true"><b>Episode {id(idx)}</b><span>{position+1} of {visible.length}</span></div>
+     <button aria-label="Next episode" aria-keyshortcuts="Shift+ArrowRight" title="Next episode (Shift + →)" disabled={position+1===visible.length} onClick={()=>shift(1)}><ChevronRight/></button>
+    </div>}
+    {focusOn&&undo?<div className="rf-receipt">
+     <span role="status">{undo.message}</span>
+     <button onClick={revert}><RotateCcw/>Undo</button>
+    </div>:focusOn&&<div className="rf-keys">Shift + ← → changes episode · Esc exits</div>}
     <div className="dk-choices" ref={list}>
      {visible.map(({v,n})=>{
       const reviewed=checks[v.episodeIndex]?.decision
@@ -647,14 +727,14 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
     {stageFilter(filter)&&!!total?<div className="dk-meter">{filter==='ready'?'Ready for review':filter==='attention'?'Needs attention':'Reviewed'} · {total} {total===1?'episode':'episodes'} · {visible.reduce((sum,row)=>sum+row.v.frameCount,0).toLocaleString('en-US')} rows</div>:filter==='linked'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>Resolve the earlier grip</div>:filter==='flagged'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>{total===1?'One flag to resolve':total+' flags to resolve'}</div>:!!total&&<div className="dk-meter"><progress aria-label="Reviewed episodes" value={done} max={total}/><span>{done===total?filter==='all'?'Review complete':'Selection reviewed':done+' / '+total+' reviewed'}</span>
      {filter==='all'&&work.attention>0&&<button className="eq-needs" onClick={()=>filterBy('attention',labels,true)}>{work.attention} to check <ArrowUpRight/></button>}</div>}
    </div>
-   {!!visible.length&&<EpisodePlayer {...{paired,pair}} timing={timing} queueOpen={queueOpen||splitOpen||!!snapshot||receipt||!!comparison} initialPin={arrival??(labels&&filter==='repeats'?repeatPin(data,episode):labels&&isWorkFilter(filter)?labelPin(data,episode):undefined)} forecast={forecast} blocker={labels?linkedHold(data,episode):undefined} dependent={dependent?.prior===idx?dependent:undefined} key={revision+':'+idx+':'+labels+':'+jump} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} flag={review?.flag} related={(n,pin)=>{arrive(pin);follow(pack!.episodes.findIndex(c=>c.id===n))}} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
+   {!!visible.length&&<EpisodePlayer {...{paired,pair,focusOn}} timing={timing} queueOpen={queueOpen||splitOpen||!!snapshot||receipt||!!comparison} initialPin={arrival??(labels&&filter==='repeats'?repeatPin(data,episode):labels&&isWorkFilter(filter)?labelPin(data,episode):undefined)} forecast={forecast} blocker={labels?linkedHold(data,episode):undefined} dependent={dependent?.prior===idx?dependent:undefined} key={revision+':'+idx+':'+labels+':'+jump} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} flag={review?.flag} related={(n,pin)=>{arrive(pin);follow(pack!.episodes.findIndex(c=>c.id===n))}} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
     note={review?.note??''} annotate={note=>update({...data,checks:{...checks,[idx]:{...review,note}}})}/>}
    {!visible.length&&<div className="dk-review ml-empty"><h3>No episodes match this filter</h3><p>Choose another filter to continue reviewing.</p></div>}
   </div>
   {!!visible.length&&<div className="dk-bottom">
    <div><b>Episode {id(idx)}</b> · {ep.frameCount} samples · {ep.fps?Number(ep.fps.toPrecision(4))+' Hz':'Unknown cadence'}</div>
    {clip?.part&&<span>{clip.part.replaceAll('_',' ')} · {clip.source}</span>}
-   <span role="status">{status}</span>
+   <span role="status">{focusOn&&undo?.message===status?'':status}</span>
    <button onClick={advanced}>Detailed audit <ArrowUpRight/></button>
   </div>}
   {pack&&!!visible.length&&<div className="dk-origin"><strong>{clip?.task}</strong> {pack.local?<span>Local recording · SHA-256 {pack.revision.slice(0,12)}… · CSV &amp; resized video</span>:<span>Adapted from <a href={sourceURL(pack)} target="_blank" rel="noreferrer">{pack.repo} ↗</a> · {pack.license==='CC-BY-4.0'?<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>:pack.license} · CSV &amp; resized video</span>}</div>}

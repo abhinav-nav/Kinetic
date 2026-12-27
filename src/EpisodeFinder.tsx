@@ -188,7 +188,7 @@ export function EpisodeFinder(props:Props){
  return <>
   <button className="eq-launch" aria-haspopup="dialog" aria-label="Open review queue" onClick={()=>{
    activate(true);props.onToggle(true)
-  }}><ListFilter/>Review queue <span>{props.count}</span></button>
+  }}><ListFilter/>{props.data.field&&props.count?'Queue':'Review queue'}<span>{props.count}</span></button>
   <dialog aria-labelledby="eq-title" className="eq-dialog" ref={dialog} onClose={()=>{activate(false);props.onToggle(false)}}>
    {active&&<Finder {...props} close={close} open={(...args)=>{close();props.open(...args)}}/>}
   </dialog>

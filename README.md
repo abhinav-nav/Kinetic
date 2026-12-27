@@ -8,6 +8,8 @@
 
 **[Try product](http://127.0.0.1:4173/?station&set=ur5&episode=16&labels)** opens a proposed recovery on a real UR5 wrist frame. Select **Compare the cut** to compare the preceding recording with this segment. Confirm the label after checking the footage, then choose **Prepare split**. Each confirmation is attached to the exact run and instruction. Export review JSON to resume later. [Read the Sarvam pipeline and benchmark](docs/mining.md).
 
+**[Focus on a review queue](docs/field.md#focus-on-a-review-queue).** Open the [UR5 ready queue](http://127.0.0.1:4173/?station&set=ur5&episode=14&labels&queue=ready) and choose **Focus**. Move between the proposed grip frames with Shift + ← or Shift + →. The recorded task, camera and signals stay available as you work through the queue.
+
 **[Watch both cameras](docs/field.md#pair-camera-views).** Open [UR5 episode 16](http://127.0.0.1:4173/?station&set=ur5&episode=16&labels&pair&frame=155&camera=wrist) and play the grip. Pause on a sample, select a view for a flag, or copy a link to the reference frame. The same controls work with a prepared two-camera folder. Private files stay in the browser and have no frame links.
 
 **[Review repeated wrist images](docs/field.md#review-repeated-wrist-images).** [Open the 29 D1V1 cases](http://127.0.0.1:4173/?station&set=d1v1&episode=1&labels&queue=repeats) and select **Wrist image repeats at F144**. See which commands and measurements changed during the identical images, open the largest step for a joint or verify the report against the recording.

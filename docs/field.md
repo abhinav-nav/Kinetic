@@ -9,6 +9,16 @@ Open **Try product**. The dataset title switches between three pinned LeRobot da
 3. **SO-101 → Episode 27.** Inspect the opening dwell and the ending from frame 349 to 421. Both the six commands and six observed channels stay constant in each interval. Optional trimming keeps six samples of context plus the boundary pose. Across this dataset, 74 intervals in 48 episodes yield 1,964 candidate rows out of 19,178. Keep pauses needed by the task. The publisher describes these demonstrations as successful.
 4. **Repeated frames** cycles through consecutive identical decoded images in the source wrist stream. Of 703 such pairs, 695 have unchanged logged state. These are observations, with no automatic exclusion. Re-encoded viewing copies can have slightly different pixels.
 
+## Focus on a review queue
+
+Open the [UR5 ready queue](http://127.0.0.1:4173/?station&set=ur5&episode=14&labels&queue=ready) with a fresh review. Choose **Focus** beside the filter. Episode 14 starts at F234. **Next episode** opens episode 16 at F155 because episode 15 falls outside this queue. Use **Queue** to find any episode or change the filter. The arrows by the episode number navigate the filtered list. The arrows below the video step one sample at a time.
+
+- Drag the playhead under the film. White ticks mark grip samples in Training labels and an amber tick marks a saved flag. Desktop reviewers can check the recorded task and the active camera’s source frame beside the decision. On a phone, tap the chart icon to jump to the signal trace, then **Back to episode** to return to the same sample.
+- Shift + ← and Shift + → move between episodes in Focus. Esc restores the list. These shortcuts leave text fields, sliders, selectors and open dialogs alone.
+- Confirm or flag a proposed label only after checking the footage. **Undo** restores the last decision and its queue. Entering or leaving Focus keeps the current frame and camera. Focus is temporary. Save the project in this browser or export review JSON to keep the decisions.
+
+The same controls work in Motion audit and with a prepared recording folder. With two camera views stacked on a phone, scroll below both to review the proposal.
+
 ## Pair camera views
 
 Open [episode 16 at the blue cube grip](http://127.0.0.1:4173/?station&set=ur5&episode=16&labels&pair&frame=155&camera=wrist). On any two-camera episode, choose **Pair** to place scene and wrist views on the same episode timeline. The scene appears first even when the folder lists the wrist first. On phones the cameras stack. The D1V1 recordings have a single wrist view.
