@@ -37,7 +37,7 @@
 .sf-panel table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse;table-layout:fixed}
 .sf-panel :is(td,th){font-size:12px;text-align:right;padding:6px 3px;overflow-wrap:anywhere;border-top:1px solid #e2e6ea}
 .sf-panel :is(td,th):first-child{text-align:left}
-.sf-panel th{color:#465973;font-weight:520}
+.sf-panel th{background:#eef3f8;color:#354b65;font-weight:520}
 .dk .sf-panel button.sf-inspect{width:100%;justify-content:space-between;gap:8px;border:1px solid #cedae9;border-radius:9px;text-align:left;color:#24466f;padding:11px 14px;margin-top:14px}
 .sf-inspect>span>span{display:block;font:12px/1.5 var(--code);margin-top:4px;overflow-wrap:anywhere}
 .sf-actions{margin-top:14px;flex-wrap:wrap;gap:6px}
@@ -72,3 +72,35 @@
  .dk .sf-steps button{align-self:stretch;gap:4px}
  .dk .sf-panel .sf-actions button{width:100%}
 }
+
+.sf-panel .ws{border-radius:10px;border:1px solid #cedce9;margin:12px 0;background:#f6f9fc;overflow:hidden}
+.dk .ws .ws-toggle,.dk .ws-sources button,.ws-settings{display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px;text-align:left}
+.dk .ws button.ws-toggle{background:transparent;padding:11px 13px;box-shadow:none;color:#1c426a}
+.dk .ws button.ws-toggle:hover{background:#eef4fa}
+.dk .ws small{font-weight:400;letter-spacing:0;display:block;font-size:12px;margin:4px 0 0;color:#516980}
+.ws-body{padding:2px 13px 12px}
+.ws-settings{font-weight:500;margin:4px 0}
+.ws-settings select{font:500 13px var(--code);border:1px solid #bfcedc;background:white;color:#203e5b;border-radius:6px;padding:6px}
+.ws-result{background:white;border-radius:8px;padding:10px 9px 1px}
+.ws-result .sf-comp{margin-bottom:8px}
+.ws-result td{font:12px var(--code);letter-spacing:-.04em}
+.ws-result td:first-child{font-family:var(--body);letter-spacing:normal}
+.ws-sources>div{max-height:224px;overflow:auto;border-radius:7px}
+.dk .ws-sources button{background:white;box-shadow:none;padding:8px;border-radius:0;font-size:12px;border-bottom:1px solid #e9eef4}
+.ws-sources button span:nth-child(2){margin-left:auto;text-align:right}
+.ws-sources button svg{flex:none}
+.dk .ws .ws-note{font-size:12px;color:#506377;margin-bottom:0}
+.dk .ws .ws-download{background:white;padding:7px 10px;font-size:12px;margin-top:7px;border:1px solid #d3dfea}
+@media(max-width:370px){
+ .ws-body{padding:2px 8px 10px}
+ .dk .ws .ws-result td{font-size:11px;padding:6px 1px}
+ .dk .ws-sources button,.dk .ws small{font-size:11px}
+}
+.sf-steps{scroll-margin-top:16px}
+.ws-baseline{font-size:13px;font-weight:560;margin:16px 0 7px}
+.dk .ws .ws-toggle small{font:400 12px/1.45 var(--body)}
+.dk .ws .sf-verify{margin-bottom:8px}
+.dk .ws .sf-verify p{font-size:12px}
+.dk .ws .sf-verify button{margin-top:0}
+.ws-sources button small{line-height:1.35}
+.ws-result td:first-child{overflow-wrap:normal}

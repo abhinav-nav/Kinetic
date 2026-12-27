@@ -8,7 +8,9 @@ import {attach} from '../src/mining.ts'
 import {decide,fromField} from '../src/desk.ts'
 import {exportSplit,exportWithCameras} from '../src/training.ts'
 import {prepareForecast,forecastReport,forecastJSON,verifyForecast} from '../src/forecastReport.ts'
-import {evaluate} from '../src/commandForecast.ts'
+import {plan} from '../src/training.ts'
+import {wristEvidence,wristImpact,wristReport} from '../src/wristStudy.ts'
+import {evaluate,fitForecast} from '../src/commandForecast.ts'
 import reference from '../src/forecast.json'
 import {reordered,sparseId} from './robotics/relayout.ts'
 
@@ -126,4 +128,72 @@ test('a verified report binds every frame, score and group to the current split 
  await assert.rejects(verifyForecast(r,new Blob([JSON.stringify(copy)])),/differs/)
  await assert.rejects(verifyForecast(r,new Blob(['{'])),/one split/)
  await assert.rejects(verifyForecast(r,new Blob([new Uint8Array(2100000)])),/2 MiB/)
+})
+
+test('a stricter wrist cutoff removes entire training episodes and reuses every original validation target and scale',async()=>{
+ const data=await real('ur5',[])
+ const draft={...options,pending:true}
+ const split=plan(data,draft)
+ const evidence=wristEvidence(data,split)
+ const impact=wristImpact(evidence,.95)
+ assert.deepEqual(impact.exclude,[12,40,41,45,46])
+ assert.deepEqual(impact.retained.map(x=>x.episode),[34,35])
+ assert.equal(impact.rows,2106)
+ const prepared=await prepareForecast(data,draft,false)
+ const {baseline,comparison}=fitForecast(prepared.input,impact.exclude)
+ const file=wristReport(forecastReport(prepared,baseline),impact,comparison)
+ assert.deepEqual(baseline,evaluate(prepared.input))
+ assert.deepEqual(plan(data,draft),split)
+ assert.equal(file.manifestSha256,reference.datasets.ur5.manifestSha256)
+ assert.equal(file.draft,true)
+ for(const [i,row] of comparison.entries()){
+  const current=baseline.scores[i]
+  assert.deepEqual(row.scale,current.scale)
+  assert.equal(row.current,current.ridge)
+  assert.deepEqual(row.groups.map(g=>[g.episodes,g.current,g.windows]),current.groups.map(g=>[g.episodes,g.ridge,g.windows]))
+ }
+ const r=comparison[1]
+ assert.deepEqual([r.trainWindows,r.keptWindows,r.validationWindows,r.trainGroups,r.keptGroups],[12849,10788,3364,23,20])
+ assert.deepEqual([r.current,r.stricter,r.better,r.worse],[.1225909,.1233554,1,5])
+ assert.throws(()=>fitForecast(prepared.input,[34]),/Only training/)
+ assert.throws(()=>fitForecast(prepared.input,[9999]),/Only training/)
+ assert.throws(()=>fitForecast(prepared.input,wristImpact(evidence,.99).exclude),/No complete training/)
+})
+
+test('return evidence includes the earlier matching colour even outside the selected rows and respects exact cutoffs',async()=>{
+ const data=await real('ur5',[35,46])
+ const selection={...options,trim:true}
+ const split=plan(data,selection)
+ assert.equal(split.items[34].split,'omit')
+ const evidence=wristEvidence(data,split)
+ assert.deepEqual(evidence.map(({episode,weakest:w})=>[episode,w.episode,w.frame,w.score]),[[35,34,141,.90689],[46,45,394,.9361]])
+ assert.deepEqual(wristImpact(evidence,.9361).exclude,[])
+ assert.deepEqual(wristImpact(evidence,.93611).exclude,[46])
+ assert.throws(()=>wristImpact(evidence,NaN))
+ assert.throws(()=>wristImpact(evidence,1.1))
+ const {p,labels}=reordered('ur5')
+ const imported=fieldData(p)
+ imported.field.annotations={run:'reordered',models:[],labels}
+ const other=fromField(imported),result=plan(other,{...options,pending:true})
+ const items=wristEvidence(other,result)
+ const {weakest}=items.find(item=>item.episode===sparseId(46))!
+ assert.equal(weakest.episode,sparseId(45))
+ assert.equal(weakest.frame,394)
+})
+
+test('unchanged training rows give exact ties and a different SO-101 selection reproduces the NumPy measurement',async()=>{
+ const draft={...options,pending:true}
+ for(const key of ['so101','d1v1'] as const){
+  const data=await real(key,[]),p=await prepareForecast(data,draft,false)
+  const impact=wristImpact(wristEvidence(data,plan(data,draft)),.95)
+  const {comparison}=fitForecast(p.input,impact.exclude)
+  const r=comparison[1]
+  if(key==='so101'){
+   assert.equal(impact.rows,0)
+   assert.deepEqual(comparison.map(s=>[s.relativeChangePct,s.better+s.worse]),[[0,0],[0,0],[0,0]])
+  }else{
+   assert.equal(impact.rows,3353)
+   assert.deepEqual([r.current,r.stricter,r.keptWindows,r.validationWindows,r.better,r.worse],[.0880269,.0881599,13112,4328,5,5])
+  }
+ }
 })

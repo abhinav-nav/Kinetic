@@ -6,9 +6,10 @@ import {attach} from '../../src/mining.ts'
 import {fromField,decide} from '../../src/desk.ts'
 import {makeFlag} from '../../src/labelFlags.ts'
 import {cameraReport} from '../../src/cameraHistory.ts'
-import {exportSplit} from '../../src/training.ts'
+import {exportSplit,plan} from '../../src/training.ts'
 import {forecastJSON,forecastReport,prepareForecast} from '../../src/forecastReport.ts'
-import {evaluate} from '../../src/commandForecast.ts'
+import {wristEvidence,wristImpact,wristReport} from '../../src/wristStudy.ts'
+import {evaluate,fitForecast} from '../../src/commandForecast.ts'
 
 // Temporary test cases only. No decisions in the product or distributed archives.
 for(const [key,episode] of [['so101',27],['ur5',16]] as const){
@@ -30,6 +31,20 @@ for(const [key,episode] of [['so101',27],['ur5',16]] as const){
  writeFileSync(join(process.argv[2],key+'-scored.zip'),exportSplit(tested,options))
  writeFileSync(join(process.argv[2],key+'-scored.json'),forecastJSON(report))
  if(key==='ur5'){
+  const project=fromField(d)
+  const draft={semantic:true,trim:false,pending:true,windows:{history:2,horizon:16}}
+  const impact=wristImpact(wristEvidence(project,plan(project,draft)),.95)
+  const tables=await prepareForecast(project,draft,false)
+  const {baseline,comparison}=fitForecast(tables.input,impact.exclude)
+  const study=wristReport(forecastReport(tables,baseline),impact,comparison)
+  writeFileSync(join(process.argv[2],'wrist.json'),JSON.stringify(study))
+  let selected=fromField(d)
+  for(const episode of [14,18,35,46])selected=decide({...selected,episode},'keep',true)
+  const paired=await prepareForecast(selected,options,false)
+  const omit=wristImpact(wristEvidence(selected,plan(selected,options)),.95)
+  const fits=fitForecast(paired.input,omit.exclude)
+  writeFileSync(join(process.argv[2],'paired-wrist.zip'),exportSplit(selected,options))
+  writeFileSync(join(process.argv[2],'paired-wrist.json'),JSON.stringify(wristReport(forecastReport(paired,fits.baseline),omit,fits.comparison)))
   const pin=makeFlag(d.field,15,{reason:'wording',frame:337,camera:1,comment:'Offline reader test',suggestion:''})
   const changed=decide({...data,episode:15},'flag',false,'all',true,pin)
   writeFileSync(join(process.argv[2],'prior-fixture.zip'),exportSplit(changed,{pending:false,trim:false,semantic:true,windows:{history:2,horizon:16}}))

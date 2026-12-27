@@ -235,6 +235,36 @@ python3 forecast.py . --allow-draft --check kinetic-forecast.json
 
 The browser reads the same numeric rows and episode boundaries as the export. It rounds state and action channels to the float32 precision of the training arrays, then uses float64 for fitting. The worker uses a Cholesky solve with the same regularization, no lagged observation from a sibling and no access to future observations as input. The Python check reconstructs examples from the downloaded NumPy arrays. The manifest hash links a report to a split configuration and its recorded provenance. This diagnostic does not establish recording authenticity or robot success.
 
+## Test a stricter wrist score
+
+A high Sarvam Clef score indicates a strong preference for a colour in one wrist crop. Treat it as a reason to inspect the frame. It cannot establish contact, task success or the value of a recording for training.
+
+1. Open **Prepare split → Forecast** for your labelled project. Select draft mode only if you want to include unreviewed proposals. **Test a stricter wrist score** appears when the split contains eligible labelled rows. You can inspect affected episodes even before both partitions are ready.
+2. Choose a minimum from 0.85 to 0.99. Each episode uses the lowest chosen-colour score from its wrist events. A return also depends on each matching earlier sustained grip in the same recording. Scene scores, language scores and other colours do not enter the minimum. A score equal to the threshold passes. The evidence covers the full annotation even if you trimmed stationary edges.
+3. Open either inspection list and select an episode. For a return, the weakest frame may belong to an earlier episode whose rows are outside the split. Check that exact camera and frame, then choose **Back to forecast**. Any review edit invalidates the previous result.
+4. Choose **Compare forecasts**. The worker excludes whole below-minimum training episodes from the second fit. All validation examples keep their original groups, anchors and targets. Both errors use the same per-command population standard deviations from the original training targets. The stricter ridge model fits its own feature scaling, intercept and coefficients using only retained training windows. Neither model uses Clef scores as input.
+5. Select an offset and expand **By recording**. Negative percentage change means lower normalized mean absolute error. Groups receive equal weight. Missing source IDs limit the comparison to the available grouping. Empty training selections or constant targets cannot support a comparison. Reviews, approvals and the training ZIP stay unchanged.
+
+Results on the three recorded drafts at +8 frames, with two history frames, 16 action steps, full episodes and a 0.95 minimum, are shown below. Both fits use exactly the listed validation windows.
+
+| Collection | Removed train rows | Train windows before → after | Validation windows | Mean error before → after | Relative change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| UR5 | 2,106 | 12,849 → 10,788 | 3,364 | 0.1225909 → 0.1233554 | +0.624% |
+| SO-101 red | 0 | 15,090 → 15,090 | 3,638 | 0.1920455 → 0.1920455 | 0% |
+| SO-101 D1V1 | 3,353 | 16,393 → 13,112 | 4,328 | 0.0880269 → 0.0881599 | +0.151% |
+
+For UR5 the second fit omits training episodes 12, 40, 41, 45 and 46. Episode 41 has a red wrist score of 0.80411 at frame 304. Episode 46 relies on episode 45 at frame 394. Validation episodes 34 and 35 both depend on episode 34 at frame 141. They remain in both evaluations. Five of six validation recordings have higher error at this offset. This small diagnostic cannot establish a general cutoff or predict a robot’s success. Reserve untouched recordings for a final policy evaluation.
+
+Choose **Comparison JSON** for the separate report. It includes the manifest hash, run identifier, affected frames and scores, omitted training IDs and every group error. It excludes review notes and media. The ordinary **Report JSON** still describes the original split.
+
+For an independent check, extract the matching ZIP, then download `wrist_study.py` under **Verify the comparison with NumPy**. Put that script and `kinetic-wrist-study.json` beside the trusted `forecast.py` and `read_training.py`. Run from that directory with Python 3.10+ and NumPy installed. Add `--allow-draft` only for a draft.
+
+```sh
+python3 wrist_study.py . --check kinetic-wrist-study.json
+```
+
+The checker reconstructs the selection from the verified annotations, including prior grips, and refits both models. It checks counts, source frames, manifest identity and scores at every offset. Numeric fit comparisons allow an absolute tolerance of 0.000001. Use the matching extraction and trusted scripts. A match establishes reproducibility against the supplied data, without authenticating its origin.
+
 ## Test the export on a held-out command
 
 After extracting the combined drafts, install NumPy and run the following in the extracted folder.

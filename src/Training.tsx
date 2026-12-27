@@ -12,7 +12,8 @@ import {CheckSplit} from './CheckSplit.tsx'
 import type {SplitProof} from './checkSplit.ts'
 import {SplitForecast} from './SplitForecast.tsx'
 import {forecastCase} from './Forecast.tsx'
-import type {LocalReport} from './forecastReport.ts'
+import type {ForecastView} from './WristStudy.tsx'
+import {cameraRoles} from './recordingLayout.ts'
 import {SplitReviews,WindowSettings,type Visit} from './SplitReviews.tsx'
 import forecast from '../scripts/semantic/forecast.py?raw'
 import reader from '../scripts/semantic/read_training.py?raw'
@@ -102,7 +103,8 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
  // The clip being inspected may change without changing the split.
  // Invalidate results on any review edit, dataset or export option change.
  const identity=useMemo(()=>({}),[data.checks,data.report,field,trim,pending,semantic,arrays,cameras,history,horizon])
- const [scored,store]=useState<{identity:object,report:LocalReport,step:number}>()
+ const [scored,store]=useState<{identity:object}&ForecastView>()
+ const [study,setStudy]=useState({open:false,minimum:.95})
  const current=scored?.identity===identity?scored:undefined
  async function save(){
   if(controller.current)return
@@ -148,6 +150,13 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
     {...{data,options,withMedia,result,oversize,save,progress,error}} view={current} show={value=>store({...value,identity})}
     usable={!!usable?.forecast} setDraft={setPending} enable={()=>{setSemantic(true);setPending(false);setArrays(true)}}
     planView={()=>screen('plan')} exportView={()=>screen('export')}
+    controls={study} setControls={setStudy} wrist={({episode:subject,weakest:{episode,frame,score}})=>{
+     const n=p.episodes.findIndex(c=>c.id===episode)
+     if(n<0)return
+     dialog.current?.close()
+     review({target:{n,episode,frame,camera:cameraRoles(p).wrist,split:result.items[n].split},
+      wrist:{subject,score},checks:data.checks,back:()=>display('forecast')})
+    }}
     inspect={row=>{
      const n=p.episodes.findIndex(c=>c.id===row.worst.episode)
      const sample=n<0?undefined:forecastCase(data,n,row)
@@ -173,7 +182,7 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
    <label><input type="checkbox" checked={pending} onChange={e=>setPending(e.target.checked)}/><span>Include unreviewed episodes as a draft <small>Held and excluded episodes always stay out.</small></span></label>
    <div className="split-counts">{[[result.train,'Train'],[result.validation,'Validation'],[omitted,'Omitted'],[result.rows.toLocaleString('en-US'),'Rows']].map(([n,s])=><div key={s}><b>{n}</b>{s}</div>)}</div>
    <button className="po-open" aria-label="Check project overlap" disabled={!!progress} onClick={()=>{preview(pending);screen('overlap')}}>Check project overlap <span>Compare →</span></button>
-   {usable?.forecast&&!oversize&&<button className="sf-open" onClick={()=>screen('forecast')}>Test this split in the browser <span>Forecast →</span></button>}
+   {usable?.forecast&&!oversize&&<button className="sf-open" onClick={()=>screen('forecast')}>Test motion and wrist scores <span>Forecast →</span></button>}
    {flagged>0&&<p><strong>{flagged} flagged · omitted</strong> from both partitions. The review file in this ZIP retains flags and comments.</p>}
    {!!holds.length&&<details className="split-windows ml-held-list">
     <summary>{holds.length} linked {holds.length===1?'recovery':'recoveries'} on hold · omitted</summary>

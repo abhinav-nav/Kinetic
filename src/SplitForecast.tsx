@@ -2,18 +2,20 @@ import {useEffect,useRef,useState} from 'react'
 import {ArrowRight,ChevronRight,Download,Play} from 'lucide-react'
 import type {Dataset} from './desk.ts'
 import type {Options,plan} from './training.ts'
-import type {Fitted,OffsetResult} from './commandForecast.ts'
+import type {fitForecast,OffsetResult} from './commandForecast.ts'
 import {forecastJSON,forecastReport,prepareForecast,verifyForecast,type LocalReport} from './forecastReport.ts'
 import {download} from './archive.ts'
+import {WristStudy,type ForecastView,type StudyControls} from './WristStudy.tsx'
+import {wristEvidence,type WristEvidence} from './wristStudy.ts'
 import './splitForecast.css'
 
 const count=(n:number)=>n.toLocaleString('en-US')
 const amount=(n:number)=>n!==0&&n<.00005?n.toExponential(2):n.toFixed(4)
-type View={report:LocalReport,step:number}
 type Props={
  data:Dataset,options:Options,withMedia:boolean,result:ReturnType<typeof plan>,usable:boolean,oversize:boolean,
  enable:()=>void,setDraft:(v:boolean)=>void,planView:()=>void,exportView:()=>void,
- view?:View,show:(next:View)=>void,inspect:(row:OffsetResult)=>void,
+ controls:StudyControls,setControls:(v:StudyControls)=>void,wrist:(item:WristEvidence)=>void,
+ view?:ForecastView,show:(next:ForecastView)=>void,inspect:(row:OffsetResult)=>void,
  save:()=>void,progress:string,error:string
 }
 
@@ -61,7 +63,7 @@ function Verification({report}:{report:LocalReport}){
  </details>
 }
 
-function Results({view,show,inspect,save,progress,error}:Required<Pick<Props,'view'|'show'|'inspect'|'save'|'progress'|'error'>>){
+function Results({view,show,inspect,save,progress,error,study,fitting}:Required<Pick<Props,'view'|'show'|'inspect'|'save'|'progress'|'error'>>&{study:React.ReactNode,fitting:boolean}){
  const {report,step}=view
  const r=report.datasets.local
  const row=r.scores.find(v=>v.step===step)!
@@ -69,10 +71,12 @@ function Results({view,show,inspect,save,progress,error}:Required<Pick<Props,'vi
  const unit=r.groupUnit==='episode'?'episode':r.groupUnit==='recording'?'recording':'group'
  return <>
   <div className="sf-steps" role="group" aria-label="Forecast offset">
-   {r.scores.map(s=><button key={s.step} aria-pressed={s.step===step} onClick={()=>show({report,step:s.step})}>
+   {r.scores.map(s=><button key={s.step} disabled={fitting} aria-pressed={s.step===step} onClick={()=>show({...view,step:s.step})}>
     +{s.step} {s.step===1?'frame':'frames'}<span>{Math.round(s.step*1000/r.fps)} ms</span>
    </button>)}
   </div>
+  {study}
+  {view.study&&<div className="ws-baseline">Current split · Ridge vs. hold</div>}
   <Comparison score={row}/>
   <p>Mean absolute error in training standard deviations. Each {unit} has equal weight.</p>
   <details className="sf-groups"><summary>By {unit} · Ridge had lower error in {row.groupsImproved} of {row.validationGroups}</summary>
@@ -99,34 +103,38 @@ function Results({view,show,inspect,save,progress,error}:Required<Pick<Props,'vi
 
 export function SplitForecast(props:Props){
  const {data,options,withMedia,result,usable,oversize,enable,setDraft,planView,exportView,view,show}=props
- const [busy,run]=useState(false),[problem,fail]=useState('')
+ const [busy,run]=useState<'regular'|'compare'>(),[problem,fail]=useState(''),[studyError,studyFail]=useState('')
  const running=useRef<AbortController|null>(null)
  useEffect(()=>()=>running.current?.abort(),[])
- function cancel(){running.current?.abort();running.current=null;run(false)}
- async function fit(){
+ function cancel(){running.current?.abort();running.current=null;run(undefined)}
+ async function fit(exclude?:number[]){
   if(running.current)return
   const job=new AbortController()
   running.current=job
-  run(true);fail('')
+  run(exclude?'compare':'regular');fail('');studyFail('')
   try{
    const prepared=await prepareForecast(data,options,withMedia)
    job.signal.throwIfAborted()
    const worker=new Worker(new URL('./forecastWorker.ts',import.meta.url),{type:'module'})
-   const result=await new Promise<Fitted>((resolve,reject)=>{
+   const result=await new Promise<ReturnType<typeof fitForecast>>((resolve,reject)=>{
     job.signal.addEventListener('abort',()=>{worker.terminate();reject(job.signal.reason)},{once:true})
     worker.onmessage=({data})=>data.result?resolve(data.result):reject(Error(data.error||'Check the selected motion.'))
     worker.onerror=e=>{e.preventDefault();reject(Error('The forecast worker could not run. Reopen this release and try again.'))}
     worker.onmessageerror=()=>reject(Error('The forecast result was unreadable.'))
-    worker.postMessage(prepared.input)
+    worker.postMessage({input:prepared.input,exclude})
    }).finally(()=>worker.terminate())
    if(job.signal.aborted)return
-   show({report:forecastReport(prepared,result),step:result.scores.at(-1)!.step})
-  }catch(e){if(!job.signal.aborted)fail(e instanceof Error?e.message:'The forecast could not run.')}
-  finally{if(running.current===job){running.current=null;run(false)}}
+   show({report:forecastReport(prepared,result.baseline),step:view?.step??result.baseline.scores.at(-1)!.step,
+    study:exclude?{minimum:props.controls.minimum,scores:result.comparison}:undefined})
+  }catch(e){if(!job.signal.aborted)(exclude?studyFail:fail)(e instanceof Error?e.message:'The forecast could not run.')}
+  finally{if(running.current===job){running.current=null;run(undefined)}}
  }
  const shape=options.windows
  const ready=options.semantic&&!!shape
  const noGroups=data.field!.pack.episodes.some(c=>!c.source)
+ const study=ready&&shape&&result.rows>0?<WristStudy evidence={wristEvidence(data,result)} view={view}
+  ready={!oversize&&shape.horizon>=2&&usable} controls={props.controls} setControls={v=>{studyFail('');props.setControls(v)}}
+  busy={!!busy} fitting={busy==='compare'} error={studyError} run={fit} cancel={cancel} inspect={props.wrist}/>:null
  return <section className="sf-panel" aria-label="Motion forecast">
   <fieldset disabled={!!props.progress}>
    <div className="sf-head"><b>Motion forecast</b>{ready&&<span data-draft={!!result.pending}>{result.pending?'Draft · '+result.pending+' pending':'Confirmed only'}</span>}</div>
@@ -134,18 +142,19 @@ export function SplitForecast(props:Props){
     <div>{shape.history} state {shape.history===1?'frame':'frames'} · {shape.horizon} action steps · {options.trim?'Trimmed':'Full length'}{withMedia?' · ZIP with clips':''}</div>
    </div>}
    {noGroups&&<p className="sf-warning">Some source IDs are missing. Check for shared runs between episodes before interpreting this result.</p>}
-   {view?<Results {...props} view={view}/>:<>
-    <p>Fit a ridge model on your training recordings and predict future commands on held-out motion. Compare its error with holding the last command.</p>
+   {view?<Results {...props} view={view} study={study} fitting={!!busy}/>:<>
+    <p>Fit a ridge model to predict commands on held-out recordings. Compare it with repeating the last command or test whether a higher Sarvam wrist score improves the forecast.</p>
     {!ready?<button className="sf-primary" onClick={enable}>Use training labels and arrays <ArrowRight/></button>:<>
-     <label><input type="checkbox" checked={options.pending} onChange={e=>setDraft(e.target.checked)} disabled={busy}/>
+     <label><input type="checkbox" checked={options.pending} onChange={e=>setDraft(e.target.checked)} disabled={!!busy}/>
       <span>Include unreviewed episodes as a draft<small>Flagged, blocked, excluded and unsupported labels stay out.</small></span></label>
      {oversize||shape.horizon<2?<><p>Choose 2–64 action steps and keep arrays under 64 MiB.</p>
       <button className="sf-primary" onClick={exportView}>Edit export settings <ArrowRight/></button></>:!usable?<><p>Both partitions need a complete motion window. Review more episodes or shorten the history and action steps.</p>
-      <button className="sf-primary" onClick={planView}>Find eligible reviews <ArrowRight/></button></>:busy?
+      <button className="sf-primary" onClick={planView}>Find eligible reviews <ArrowRight/></button></>:busy==='regular'?
        <button className="sf-primary" onClick={cancel}>Cancel forecast</button>:
-       <button className="sf-primary" onClick={fit}><Play/>Run forecast</button>}
-     {busy&&<p role="status">Fitting and checking held-out commands…</p>}
+       <button className="sf-primary" disabled={!!busy} onClick={()=>fit()}><Play/>Run forecast</button>}
+     {busy==='regular'&&<p role="status">Fitting and checking held-out commands…</p>}
      {problem&&<p role="alert">{problem}</p>}
+     {study}
     </>}
     <p>Runs on this device. Only robot states and prior commands are used for prediction. This does not test grasp success or a deployed policy.</p>
    </>}

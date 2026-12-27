@@ -377,6 +377,43 @@ class TrainingInterop(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'at least two train recordings'):
             study_step(train, test, 15, episodes)
 
+    def test_wrist_comparison_rebuilds_evidence_and_all_paired_macro_errors(self):
+        from wrist_study import verify, matches as same
+        path, check = self.folder / 'ur5', self.folder / 'wrist.json'
+        with self.assertRaises(ValueError):
+            verify(path, check)
+        result = verify(path, check, allow_draft=True)
+        self.assertEqual(result['excludedTrain'], [12, 40, 41, 45, 46])
+        score = result['scores'][1]
+        self.assertEqual((score['validationWindows'], score['keptWindows'], score['worse']), (3364, 10788, 5))
+        for field in ('source', 'score', 'count', 'units', 'hash', 'missing'):
+            saved = json.loads(check.read_bytes())
+            if field == 'source':
+                saved['unchangedValidationBelowMinimum'][1]['weakest']['episode'] = 35
+            if field == 'score':
+                saved['scores'][1]['groups'][2]['stricter'] += 0.01
+            if field == 'count':
+                saved['scores'][1]['keptWindows'] += 1
+            if field == 'units':
+                saved['scores'][0]['scale'][1] = 0
+            if field == 'hash':
+                saved['manifestSha256'] = 'a' * 64
+            if field == 'missing':
+                saved['scores'].pop()
+            self.assertFalse(same(result, saved), field)
+
+    def test_wrist_study_checks_an_omitted_prior_from_trimmed_confirmed_data(self):
+        from wrist_study import verify
+        path = self.folder / 'paired-wrist'
+        with ZipFile(path.with_suffix('.zip')) as archive:
+            archive.extractall(path)
+        result = verify(path, path.with_suffix('.json'))
+        self.assertFalse(result['draft'])
+        self.assertEqual(result['excludedTrain'], [46])
+        self.assertEqual(result['omittedTraining'][0]['weakest']['episode'], 45)
+        self.assertEqual(result['unchangedValidationBelowMinimum'][0]['weakest']['episode'], 34)
+        self.assertEqual([s['step'] for s in result['scores']], [1, 7])
+
     def test_browser_forecasts_verify_against_the_independent_numpy_reader(self):
         for key in ('ur5', 'so101'):
             with self.subTest(key=key):

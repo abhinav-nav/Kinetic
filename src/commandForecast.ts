@@ -127,10 +127,9 @@ function fit(train:Sample[]){
  return {scale,predict}
 }
 type Unit={ridge:number,hold:number,windows:number,ep:Set<number>}
-function score(a:Row[],b:Row[],groups:Map<number,string>,actions:string[],history:number,step:number){
- const train=samples(a,history,step),test=samples(b,history,step)
+function score(train:Sample[],test:Sample[],groups:Map<number,string>,actions:string[],step:number,reference?:Float64Array){
  const sources=new Set(train.map(x=>groups.get(x.r.ep)!))
- const {scale,predict}=fit(train)
+ const model=fit(train),scale=reference??model.scale
  let max=-1, worst
  const tabs=new Map<string,Unit>()
  for(const s of test){
@@ -139,7 +138,7 @@ function score(a:Row[],b:Row[],groups:Map<number,string>,actions:string[],histor
   const g=tabs.get(key)??{ridge:0,hold:0,windows:0,ep:new Set<number>()}
   tabs.set(key,g)
   g.windows++;g.ep.add(s.r.ep)
-  const y=predict(s)
+  const y=model.predict(s)
   let e=0,base=0,w=-1,index=0
   for(let j=0;j<scale.length;j++){
    const v=Math.abs(y[j]-s.y[j])/scale[j]
@@ -160,10 +159,28 @@ function score(a:Row[],b:Row[],groups:Map<number,string>,actions:string[],histor
   return {episodes:[...u.ep].sort((a,b)=>a-b),windows:u.windows,ridge:round(u.ridge/u.windows),hold:round(u.hold/u.windows)}
  })
  r/=tabs.size;bh/=tabs.size
- return {step,trainWindows:train.length,validationWindows:test.length,trainGroups:sources.size,validationGroups:tabs.size,ridge:round(r),hold:round(bh),reductionPct:bh>1e-10?round(100*(1-r/bh)):null,groupsImproved:units.filter(u=>u.ridge<u.hold).length,groups:units,scale:Array.from(scale,round),worst}
+ const row={step,trainWindows:train.length,validationWindows:test.length,trainGroups:sources.size,validationGroups:tabs.size,ridge:round(r),hold:round(bh),reductionPct:bh>1e-10?round(100*(1-r/bh)):null,groupsImproved:units.filter(u=>u.ridge<u.hold).length,groups:units,scale:Array.from(scale,round),worst}
+ return {row,scale,error:r,perGroup:Array.from(tabs.values(),g=>g.ridge/g.windows)}
 }
 
-export function evaluate(input:ForecastInput){
+// Keep the target units and validation samples fixed. The second model
+// learns all prediction parameters, including feature scaling, from scratch.
+function compare(base:ReturnType<typeof score>,other:ReturnType<typeof score>){
+ const a=base.row,b=other.row
+ const groups=a.groups.map((g,i)=>({
+  episodes:g.episodes,windows:g.windows,current:g.ridge,stricter:b.groups[i].ridge,
+  difference:round(other.perGroup[i]-base.perGroup[i])
+ }))
+ return {step:a.step,current:a.ridge,stricter:b.ridge,
+  relativeChangePct:base.error>1e-10?round(100*(other.error/base.error-1)):null,
+  trainWindows:a.trainWindows,keptWindows:b.trainWindows,trainGroups:a.trainGroups,keptGroups:b.trainGroups,
+  validationWindows:a.validationWindows,validationGroups:a.validationGroups,scale:a.scale,groups,
+  better:base.perGroup.filter((v,i)=>other.perGroup[i]<v-1e-10).length,
+  worse:base.perGroup.filter((v,i)=>other.perGroup[i]>v+1e-10).length}
+}
+export type CutoffScore=ReturnType<typeof compare>
+
+export function fitForecast(input:ForecastInput,exclude?:number[]){
  const {history,horizon}=input.shape
  if(!Number.isInteger(history)||history<1||history>8||!Number.isInteger(horizon)||horizon<2||horizon>64||
   input.fps!==30||input.train.length+input.validation.length>25000||input.items.length>500)
@@ -180,8 +197,24 @@ export function evaluate(input:ForecastInput){
  const layout=columns(input)
  const a=rowsFor(input,'train',layout),b=rowsFor(input,'validation',layout)
  const steps=[...new Set([1,8,horizon-1])].filter(k=>k<horizon)
- const scores=steps.map(step=>score(a,b,groups,layout.actions,history,step))
- return {...layout,scores}
+ const skip=new Set(exclude),training=new Set(input.items.filter(c=>c.split==='train').map(c=>c.episode))
+ for(const id of skip)if(!training.has(id))throw Error('Only training episodes can be removed for comparison.')
+ const comparison:CutoffScore[]=[]
+ const scores=steps.map(step=>{
+  const train=samples(a,history,step),test=samples(b,history,step)
+  const base=score(train,test,groups,layout.actions,step)
+  if(exclude){
+   const kept=train.filter(s=>!skip.has(s.r.ep))
+   if(!kept.length)throw Error('No complete training windows remain at +'+step+'. Lower the wrist minimum.')
+   const other=kept.length===train.length?base:score(kept,test,groups,layout.actions,step,base.scale)
+   comparison.push(compare(base,other))
+  }
+  return base.row
+ })
+ return {baseline:{...layout,scores},comparison}
+}
+export function evaluate(input:ForecastInput){
+ return fitForecast(input).baseline
 }
 export type Fitted=ReturnType<typeof evaluate>
 export type OffsetResult=Fitted['scores'][number]
