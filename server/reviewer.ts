@@ -27,6 +27,10 @@ export async function askReviewer(key:string,data:z.infer<typeof interview>,conn
  const pcm=input.mode==='audio'?recording(input.audio).subarray(44):null
  const chunks:Buffer[]=[]
  let question='',answer='',streamed='',answerAt=0,active=false,bytes=0
+ let ready=false,connected=false,greeted=false,finished=0,overflow=false
+ function clearReply(){
+  chunks.length=0;bytes=0;answer='';finished=0;overflow=false
+ }
  const greeting='Review episode '+episode+'.'
  function capture(text:string){
   const s=text.trim()
@@ -38,11 +42,27 @@ export async function askReviewer(key:string,data:z.infer<typeof interview>,conn
   config:{org_id,workspace_id,app_id,version,user_identifier:randomUUID(),user_identifier_type:'custom',
    interaction_type:pcm?InteractionType.CALL:InteractionType.CHAT,input_sample_rate:16000,output_sample_rate:16000,
    initial_bot_message:greeting,agent_variables:{user_name:'Kinetic',episode:String(episode)}},
-  audioInterface:pcm?{async start(){},async stop(){},interrupt(){chunks.length=0;bytes=0},
-   async output(a){if(active&&question&&a.length>0&&bytes+a.length<=800000){chunks.push(Buffer.from(a));bytes+=a.length;answerAt=Date.now()}}}:undefined,
+  stateCallback:async state=>{if(state==='connected')connected=true},
+  audioInterface:pcm?{async start(){ready=true},async stop(){},interrupt:clearReply,
+   async output(a){
+    if(!active||!question||finished||!a.length)return
+    if(bytes+a.length>800000){overflow=true;return}
+    chunks.push(Buffer.from(a));bytes+=a.length
+   }}:undefined,
+  audioCallback:async m=>{
+   // Samvaad can stream ambient room noise between turns. Packet silence is not an endpoint.
+   if(m.status!=='completed')return
+   if(!active){if(connected)greeted=true;return}
+   if(answer&&bytes&&!finished)finished=Date.now()
+  },
   transcriptCallback:async m=>{
    if(!active)return
-   if(m.role==='user')question=m.content.trim()
+   if(m.role==='user'){
+    const heard=m.content.trim()
+    if(!heard)return
+    if(pcm&&question!==heard)clearReply()
+    question=heard
+   }
    if(m.role==='bot'&&(!pcm||question))capture(m.content)
   },
   textCallback:async m=>{
@@ -51,13 +71,26 @@ export async function askReviewer(key:string,data:z.infer<typeof interview>,conn
    else capture(m.text)
   }
  })
- const expiry=Date.now()+42000
+ const expiry=Date.now()+50000
  let timer:ReturnType<typeof setTimeout>|undefined,cancelled=false
  async function run(){
   await bot.start()
   if(cancelled){await bot.stop();throw timeout()}
-  if(!await bot.waitForConnect(9))throw timeout()
-  await delay(pcm?2200:850)
+  if(pcm){
+   // Send silence as soon as the transport opens. The live call acknowledges the
+   // interaction after receiving media. Keep the operator recording out of the greeting.
+   const introLimit=Date.now()+12000
+   const silence=Buffer.alloc(640)
+   while(!cancelled&&!greeted&&Date.now()<introLimit){
+    if(ready)await bot.sendAudio(silence)
+    await delay(20)
+   }
+   if(!connected||!greeted)throw timeout()
+   await delay(350)
+  }else{
+   if(!await bot.waitForConnect(9))throw timeout()
+   await delay(850)
+  }
   if(cancelled)throw timeout()
   active=true
   if(input.mode==='chat'){
@@ -72,7 +105,8 @@ export async function askReviewer(key:string,data:z.infer<typeof interview>,conn
    }
   }
   while(!cancelled&&Date.now()<expiry){
-   if(answer&&question&&Date.now()-answerAt>(pcm?1600:260)){
+   if(overflow)throw new DocumentError(502,'Voice answer too long. Ask a shorter question.')
+   if(answer&&question&&(pcm?finished&&Date.now()-finished>250:Date.now()-answerAt>260)){
     return {answer,question:question.slice(0,1600),...(bytes?{audio:Buffer.from(asWave(Buffer.concat(chunks))).toString('base64')}:{})}
    }
    await delay(140)
@@ -80,7 +114,7 @@ export async function askReviewer(key:string,data:z.infer<typeof interview>,conn
   throw timeout()
  }
  try{
-  return await Promise.race([run(),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(timeout()),43000)})])
+  return await Promise.race([run(),new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(timeout()),51000)})])
  }catch(err){
   if(err instanceof DocumentError)throw err
   throw new DocumentError(502,'Voice Agents could not connect. Use a Samvaad workspace key and a committed agent with SDK access.')

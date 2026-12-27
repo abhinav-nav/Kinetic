@@ -24,24 +24,38 @@ globalThis.fetch=async (url,init)=>{
 }
 peer.on('connection',socket=>{
  const send=msg=>socket.send(JSON.stringify({origin:'server',timestamp:Date.now()/1000,...msg}))
- let samples=0,answered=false
+ let samples=0,answered=false,greeted=false
+ const connected=()=>send({type:'server.action.interaction_connected',interaction_id:'offline'})
+ const endAudio=()=>send({type:'server.media.audio_chunk',status:'completed',audio_base64:'',sample_rate:16000})
  socket.on('message',raw=>{
   const msg=JSON.parse(raw.toString())
   if(msg.type==='client.action.interaction_start'){
-   send({type:'server.action.interaction_connected',interaction_id:'offline'})
+   if(sessions.length===1)connected()
   }else if(msg.type==='client.media.text'){
    assert.match(msg.text,/Episode 20/)
    send({type:'server.media.text',text:'Check the earlier grip.'})
   }else if(msg.type==='client.media.audio_chunk'){
    assert.equal(msg.sample_rate,16000)
    const pcm=Buffer.from(msg.audio_base64,'base64')
+   if(!greeted){
+    // Production waits on media before signalling that the call has connected.
+    assert(pcm.equals(Buffer.alloc(640)))
+    connected()
+    send({type:'server.media.audio_chunk',status:'pending',audio_base64:Buffer.alloc(640,3).toString('base64'),sample_rate:16000})
+    endAudio()
+    greeted=true
+    return
+   }
    inputs.push(pcm)
    samples+=pcm.length
    if(!answered&&samples>=wav.length-44){
     answered=true
     send({type:'server.event.transcription',role:'user',content:'Place the red cylinder.'})
     send({type:'server.event.transcription',role:'bot',content:'Check the earlier grip.'})
-    send({type:'server.media.audio_chunk',audio_base64:replyAudio.toString('base64'),sample_rate:16000})
+    send({type:'server.media.audio_chunk',status:'pending',audio_base64:replyAudio.toString('base64'),sample_rate:16000})
+    endAudio()
+    // Background audio may continue after the agent stops speaking.
+    send({type:'server.media.audio_chunk',status:'pending',audio_base64:Buffer.alloc(640,2).toString('base64'),sample_rate:16000})
    }
   }
  })
