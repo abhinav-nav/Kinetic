@@ -25,4 +25,6 @@ release.json
 
 __pycache__/
 *.pyc
+studio/sdk/*.egg-info/
+studio/sdk/build/
 *.alignment.json

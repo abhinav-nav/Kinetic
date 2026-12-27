@@ -1,6 +1,50 @@
 # Kinetic
 
-**Which demonstrations should a robot learn from?** Kinetic lets robotics data teams inspect robot telemetry alongside recorded camera frames, keep related episodes together during train and validation splits, and decide whether to keep or trim a demonstration.
+**Which demonstrations should a robot learn from?** A robot picks up a red cylinder. Did it pick it up for the first time, or did it recover a displaced object? The answer can depend on what happened in the previous recording. Kinetic connects the cameras and action logs, checks each proposed instruction against the evidence and measures the effect of excluding a demonstration.
+
+**[Train in your browser](https://kinetic-policy-studio.vercel.app/train)** · [Watch the 60-second live Sarvam run](https://drive.google.com/file/d/1UQ4Q87GlfszfkUh2olfrhBmThhJAG0Ep/view) · [Review episode 14](https://kinetic-policy-studio.vercel.app/?station&set=ur5&episode=14&labels) · [Python client](studio/sdk/README.md)
+
+## Reproduce the experiment
+
+1. Open [Policy Studio](https://kinetic-policy-studio.vercel.app/train) in a current desktop browser. Switch between **14 · Recovery** and **20 · Flagged**. Both proposed instructions use “return”. Only the first has evidence of a previous pick.
+2. Select **Train on 53 real UR5 episodes**. The browser fits two behavior cloning policies for 20 epochs. Compare the traces on an unseen recording and download both checkpoints, the prediction script, model card and metrics.
+3. Clear **Exclude 8 flagged training episodes** and train again to isolate the effect of trimming repeated actions. For your own data, drop a CSV or JSONL file below the example.
+
+The public trainer runs Python and NumPy on your device using saved Sarvam decisions. No login or paid inference is needed. The [full service](studio/README.md) adds LeRobot and Hugging Face ingestion, fresh Sarvam inference on authorized camera crops, run history, an HTTP API and a Python client. The [video](https://drive.google.com/file/d/1UQ4Q87GlfszfkUh2olfrhBmThhJAG0Ep/view) shows that service with live inference.
+
+## What happened on real robot data
+
+The [EvntCN UR5 dataset](https://huggingface.co/datasets/EvntCN/ur5-pickplace-2obj) contains 20,613 frames in 53 episodes. Kinetic kept related segments together across 34 source recordings. All three fits used the same 10 validation episodes, including three flagged ones.
+
+| Training selection | Training frames | Normalized action MAE ↓ |
+| --- | ---: | ---: |
+| All 43 training episodes | 16,570 | 0.10097 |
+| Trim repeated commands | 16,436 | 0.10215 |
+| Trim repeats and hold eight flagged episodes | 14,181 | 0.10362 |
+
+**The unfiltered policy performed best on this split.** Combining both filters raised action error by 2.62% on the same 4,043 validation frames. A questionable instruction can still accompany useful motion. Reviewers can keep the motion, revisit the label and test the decision. These are offline action errors. No physical rollout was measured. Browser and native NumPy results may differ slightly.
+
+### How Sarvam influences training
+
+The live run made 149 successful requests through Sarvam Token Factory. Clef inspected 78 wrist crops and 34 scene pairs. Sarvam 105B proposed task instructions, 105B Conversations repaired malformed proposals, Prism checked pick order and destination, and EmbeddingGemma 2 matched related descriptions. Repeated inputs shared responses within the run. Kinetic's rules also check earlier picks and displacement before accepting a recovery label.
+
+The review produced 42 supported labels, including 8 recoveries, and 11 flags. Flagged training episodes can be excluded from the curated fit. Neither policy takes language or video as a runtime input. [Inspect the decisions](studio/reference/decisions.json) · [Reproduce the scores](studio/reference/README.md) · [Read the camera checks](docs/mining.md)
+
+## Run locally
+
+Use Node 22.13+, npm, Python 3.12, uv and FFmpeg. The first build downloads the browser runtime.
+
+```sh
+npm ci
+sh studio/release.sh
+uv run --python 3.12 --with-requirements studio/requirements.txt python -m studio.launch
+```
+
+Open [the local trainer](http://127.0.0.1:4181/train). The default configuration uses saved examples. For fresh calls, read [Managed Sarvam](studio/README.md#managed-sarvam) and configure credentials on the server only. See [Development](studio/DEVELOPMENT.md) for tests and builds.
+
+## Reviewer guide
+
+The links below target a local review station. For the hosted edition, start at [Kinetic](https://kinetic-policy-studio.vercel.app/) and choose **Review a recording**.
 
 **[Public web deployment](deploy/README.md)** · To build the guest edition, run `npm run package:web`, then `npm run test:web` with Chrome and FFmpeg installed. Preview it with `npm run preview:web`. Deploy the extracted contents of `.runtime/Kinetic-web.zip` at the root of an HTTPS domain. The public service runs without a key. Leave the private station on loopback. Visitors can inspect three sets of saved Sarvam labels or open their own logs and prepared folders locally. The guest build also offers a [standalone Sarvam labeler](scripts/semantic/labeler-guide.md) for compatible recordings. Visitors can inspect crops offline and generate proposals from their desktops with their own account.
 

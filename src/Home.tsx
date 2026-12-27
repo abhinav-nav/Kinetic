@@ -97,6 +97,7 @@ function Demonstration(){
 }
 
 const hosted=import.meta.env.MODE==='web'
+const studio=hosted&&['yes','browser'].includes(document.documentElement.dataset.studio??'')
 const intake='/?station=import'
 const example='/?station&set=ur5&episode=16&labels'
 const sections=['Overview','Method','Sarvam','Benchmarks']
@@ -122,7 +123,7 @@ function Top(){
     <a href="/?station=projects">Projects</a>
     <a href="/?station&set=ur5">Trajectory audit <ArrowUpRight/></a>
    </nav>
-   {hosted?<a className="login" href={intake}>Open my data <ArrowUpRight/></a>:document.documentElement.dataset.edition==='review'?<a className="login" href="/?sample">Sample review <ArrowUpRight/></a>:<a className="login" href="/?station=workspace">Log in <ArrowUpRight/></a>}
+   {studio?<a className="login" href="/train">Train a policy <ArrowUpRight/></a>:hosted?<a className="login" href={intake}>Open my data <ArrowUpRight/></a>:document.documentElement.dataset.edition==='review'?<a className="login" href="/?sample">Sample review <ArrowUpRight/></a>:<a className="login" href="/?station=workspace">Log in <ArrowUpRight/></a>}
    <button className="home-menu" ref={button} onClick={()=>toggle(!menu)} aria-label={menu?'Close menu':'Open menu'} aria-controls="home-nav" aria-expanded={menu}>{menu?<X/>:<Menu/>}</button>
  </header>
 }
@@ -229,11 +230,11 @@ export default function Home(){
   <main>
    <section className="hero">
     <a href="#sarvam" className="sv-badge"><i/>Powered by <b>Sarvam</b><ArrowDown/></a>
-    <h1>Quality control for robot data</h1>
-    <p>Find recovery attempts, review task labels and export training data.</p>
+    <h1>{studio?'From robot data to a trained policy':'Quality control for robot data'}</h1>
+    <p>{studio?'Review demonstrations, train on recorded actions and compare held-out errors.':'Find recovery attempts, review task labels and export training data.'}</p>
     <div className="hero-links">
-     <a className="launch try" href={example}>Try product <ArrowUpRight/></a>
-     <a className="web-import-cta" href={intake}>Analyze my own data <ArrowUpRight/></a>
+     {studio?<a className="launch try" href="/train">Train a policy <ArrowUpRight/></a>:<a className="launch try" href={example}>Try product <ArrowUpRight/></a>}
+     <a className="web-import-cta" href={studio?example:intake}>{studio?'Review a recording':'Analyze my own data'} <ArrowUpRight/></a>
     </div>
     <RecoveryPreview href={example}/>
    </section>
@@ -247,6 +248,7 @@ export default function Home(){
     <Sarvam/>
     <section className="section-block" id="station">
      <div className="section-id"><span>03</span> Inside the station</div>
+     {studio&&<a className="path" href="/train"><h3>Policy Studio</h3><p>Train two policies, compare predictions on unseen recordings and download both checkpoints.</p><ArrowUpRight/></a>}
      {paths.map(([title,desc,path])=><a className="path" key={path} href={path}>
         <h3>{title}</h3><p>{desc}</p><ArrowUpRight/></a>)}
     </section>

@@ -82,7 +82,7 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
  }
  return <section className="intake" aria-label="Open my data">
   {snapshot&&<SnapshotDialog files={snapshot} ready={d=>void run(async()=>fromField(d))} close={()=>inspect(undefined)} open={()=>directory.current?.click()}/>}
-  <div className="intake-label">01 &nbsp; / &nbsp; Robot data</div>
+  <div className="intake-label">01 &nbsp; / &nbsp; Robot data{['yes','browser'].includes(document.documentElement.dataset.studio??'')&&<> &nbsp; · &nbsp; <a href="/train">Train a policy ↗</a></>}</div>
   <h1>Check your recordings</h1>
   <p>Find gaps, inspect motion and export review decisions. {privateStation?'You choose whether to share selected evidence for labelling.':'Your files stay on this device.'} Save a project here or export a review to keep your work.</p>
   <input type="file" ref={log} aria-label="Robot action log" hidden accept=".csv,.jsonl,.ndjson" onChange={e=>{open(Array.from(e.target.files??[]));e.target.value=''}}/>

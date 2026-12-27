@@ -1,0 +1,1429 @@
+{
+  "dataset": "EvntCN/ur5-pickplace-2obj",
+  "revision": "cf97f1fe4c89049a58195ff6ef3c95fbaf079f39",
+  "license": "CC BY 4.0",
+  "telemetrySHA256": "9c5dd71f485ef33fa5a2668a04e1207141b68df8064f4525b4b400ad66d009b7",
+  "fps": 30.0,
+  "states": [
+    "robot_x",
+    "robot_y",
+    "robot_z",
+    "robot_rx",
+    "robot_ry",
+    "robot_rz",
+    "q1",
+    "q2",
+    "q3",
+    "q4",
+    "q5",
+    "q6",
+    "gripper"
+  ],
+  "actions": [
+    "target_x",
+    "target_y",
+    "target_z",
+    "target_rx",
+    "target_ry",
+    "target_rz",
+    "gripper"
+  ],
+  "split": {
+    "strategy": "seeded",
+    "train": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      6,
+      8,
+      9,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50
+    ],
+    "validation": [
+      5,
+      7,
+      10,
+      25,
+      26,
+      34,
+      35,
+      44,
+      51,
+      52
+    ],
+    "trainGroups": 27,
+    "validationGroups": 7
+  },
+  "referenceErrors": {
+    "baseline": 0.75586585657197,
+    "unfiltered": 0.1009690053097693,
+    "curated": 0.10361854055911858
+  },
+  "modelResponses": {
+    "clef": 112,
+    "sarvam-105b": 15,
+    "sarvam-prism": 14,
+    "sarvam-105b-conversations": 7,
+    "embeddinggemma-2": 1
+  },
+  "episodes": [
+    {
+      "id": 0,
+      "group": "source:20261111_162220_ep002",
+      "frames": 482,
+      "kind": "transfer",
+      "instruction": "Pick the red cylinder and place it into the storage box. Pick the blue cube and place it into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 114,
+          "frame": 132,
+          "open": 244,
+          "color": "red"
+        },
+        {
+          "close": 354,
+          "frame": 372,
+          "open": 451,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 0,
+        "last": 0,
+        "left": 262,
+        "right": 287
+      },
+      "displacement": "none"
+    },
+    {
+      "id": 1,
+      "group": "source:20261111_162256_ep003",
+      "frames": 487,
+      "kind": "transfer",
+      "instruction": "Pick the red cylinder and place it into the storage box. Pick the blue cube and place it into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 102,
+          "frame": 120,
+          "open": 199,
+          "color": "red"
+        },
+        {
+          "close": 333,
+          "frame": 351,
+          "open": 448,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 1,
+        "last": 1,
+        "left": 217,
+        "right": 242
+      },
+      "displacement": "none"
+    },
+    {
+      "id": 2,
+      "group": "source:20261111_162923_ep006",
+      "frames": 558,
+      "kind": "transfer",
+      "instruction": "Place the blue cube into the box. Place the red cylinder into the box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 136,
+          "frame": 154,
+          "open": 255,
+          "color": "blue"
+        },
+        {
+          "close": 419,
+          "frame": 437,
+          "open": 527,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 2,
+        "last": 2,
+        "left": 273,
+        "right": 298
+      },
+      "displacement": "none"
+    },
+    {
+      "id": 3,
+      "group": "source:20261111_163001_ep007",
+      "frames": 530,
+      "kind": "transfer",
+      "instruction": "Place the blue cube into the box. Place the red cylinder into the box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 126,
+          "frame": 144,
+          "open": 248,
+          "color": "blue"
+        },
+        {
+          "close": 378,
+          "frame": 396,
+          "open": 499,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 3,
+        "last": 3,
+        "left": 266,
+        "right": 291
+      },
+      "displacement": "none"
+    },
+    {
+      "id": 4,
+      "group": "source:20261111_163035_ep008",
+      "frames": 585,
+      "kind": "transfer",
+      "instruction": "Pick the red cylinder and place it into the storage box. Pick the blue cube and place it into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 151,
+          "frame": 169,
+          "open": 268,
+          "color": "red"
+        },
+        {
+          "close": 428,
+          "frame": 446,
+          "open": 552,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 4,
+        "last": 4,
+        "left": 286,
+        "right": 311
+      },
+      "displacement": "red"
+    },
+    {
+      "id": 5,
+      "group": "source:20261111_163110_ep009",
+      "frames": 499,
+      "kind": "transfer",
+      "instruction": "Pick the red cylinder and place it into the storage box. Pick the blue cube and place it into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 86,
+          "frame": 104,
+          "open": 181,
+          "color": "red"
+        },
+        {
+          "close": 321,
+          "frame": 339,
+          "open": 465,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 5,
+        "last": 5,
+        "left": 199,
+        "right": 224
+      },
+      "displacement": "none"
+    },
+    {
+      "id": 6,
+      "group": "source:20261111_163145_ep010",
+      "frames": 511,
+      "kind": "transfer",
+      "instruction": "Place the blue cube into the box. Place the red cylinder into the box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 102,
+          "frame": 120,
+          "open": 253,
+          "color": "blue"
+        },
+        {
+          "close": 379,
+          "frame": 397,
+          "open": 484,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 6,
+        "last": 6,
+        "left": 271,
+        "right": 296
+      },
+      "displacement": "none"
+    },
+    {
+      "id": 7,
+      "group": "source:20261111_163219_ep011",
+      "frames": 450,
+      "kind": "transfer",
+      "instruction": "Pick the red cylinder and place it into the storage box. Pick the blue cube and place it into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 78,
+          "frame": 96,
+          "open": 211,
+          "color": "red"
+        },
+        {
+          "close": 326,
+          "frame": 344,
+          "open": 423,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 7,
+        "last": 7,
+        "left": 229,
+        "right": 254
+      },
+      "displacement": "none"
+    },
+    {
+      "id": 8,
+      "group": "source:20261111_163302_ep012",
+      "frames": 451,
+      "kind": "transfer",
+      "instruction": "Pick the red cylinder and place it into the storage box. Pick the blue cube and place it into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 108,
+          "frame": 126,
+          "open": 231,
+          "color": "red"
+        },
+        {
+          "close": 334,
+          "frame": 352,
+          "open": 430,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 8,
+        "last": 8,
+        "left": 249,
+        "right": 274
+      },
+      "displacement": "none"
+    },
+    {
+      "id": 9,
+      "group": "source:20261111_163338_ep013",
+      "frames": 474,
+      "kind": "transfer",
+      "instruction": "Pick the red cylinder and place it into the storage box. Pick the blue cube and place it into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 103,
+          "frame": 121,
+          "open": 207,
+          "color": "red"
+        },
+        {
+          "close": 347,
+          "frame": 365,
+          "open": 453,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 9,
+        "last": 9,
+        "left": 225,
+        "right": 250
+      },
+      "displacement": "none"
+    },
+    {
+      "id": 10,
+      "group": "source:20261111_163409_ep014",
+      "frames": 493,
+      "kind": "transfer",
+      "instruction": "Pick the red cylinder and place it into the storage box. Pick the blue cube and place it into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 108,
+          "frame": 126,
+          "open": 220,
+          "color": "red"
+        },
+        {
+          "close": 361,
+          "frame": 379,
+          "open": 471,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 10,
+        "last": 10,
+        "left": 238,
+        "right": 263
+      },
+      "displacement": "none"
+    },
+    {
+      "id": 11,
+      "group": "source:20261111_163440_ep015",
+      "frames": 466,
+      "kind": "transfer",
+      "instruction": "Pick the red cylinder and place it into the storage box. Pick the blue cube and place it into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 97,
+          "frame": 115,
+          "open": 199,
+          "color": "red"
+        },
+        {
+          "close": 348,
+          "frame": 366,
+          "open": 447,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 11,
+        "last": 11,
+        "left": 217,
+        "right": 242
+      },
+      "displacement": "none"
+    },
+    {
+      "id": 12,
+      "group": "source:20261111_163848_ep016",
+      "frames": 503,
+      "kind": "transfer",
+      "instruction": "Pick the red cylinder and place it into the storage box. Pick the blue cube and place it into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 119,
+          "frame": 137,
+          "open": 221,
+          "color": "red"
+        },
+        {
+          "close": 370,
+          "frame": 388,
+          "open": 479,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 12,
+        "last": 12,
+        "left": 239,
+        "right": 264
+      },
+      "displacement": "none"
+    },
+    {
+      "id": 13,
+      "group": "source:20261111_163937_ep017",
+      "frames": 272,
+      "kind": "transfer",
+      "instruction": "Place the red cylinder into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 94,
+          "frame": 112,
+          "open": 211,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 14,
+      "group": "source:20261111_163937_ep017",
+      "frames": 339,
+      "kind": "recovery",
+      "instruction": "Place the blue cube and return the red cylinder to the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 42,
+          "frame": 60,
+          "open": 125,
+          "color": "blue"
+        },
+        {
+          "close": 216,
+          "frame": 234,
+          "open": 312,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 13,
+        "last": 14,
+        "left": 271,
+        "right": 0
+      },
+      "displacement": "red"
+    },
+    {
+      "id": 15,
+      "group": "source:20261111_165008_ep020",
+      "frames": 429,
+      "kind": "transfer",
+      "instruction": "Pick the red cylinder and place it into the storage box. Pick the blue cube and place it into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 104,
+          "frame": 122,
+          "open": 214,
+          "color": "red"
+        },
+        {
+          "close": 319,
+          "frame": 337,
+          "open": 413,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 16,
+      "group": "source:20261111_165008_ep020",
+      "frames": 316,
+      "kind": "recovery",
+      "instruction": "Return the blue cube to the box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 137,
+          "frame": 155,
+          "open": 257,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 15,
+        "last": 16,
+        "left": 428,
+        "right": 0
+      },
+      "displacement": "blue"
+    },
+    {
+      "id": 17,
+      "group": "source:20261111_165101_ep021",
+      "frames": 360,
+      "kind": "transfer",
+      "instruction": "Place the blue cube into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 135,
+          "frame": 153,
+          "open": 268,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 18,
+      "group": "source:20261111_165101_ep021",
+      "frames": 390,
+      "kind": "recovery",
+      "instruction": "Place the red cylinder into the storage box. Return the blue cube into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 62,
+          "frame": 80,
+          "open": 160,
+          "color": "red"
+        },
+        {
+          "close": 249,
+          "frame": 267,
+          "open": 337,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 17,
+        "last": 18,
+        "left": 359,
+        "right": 0
+      },
+      "displacement": "blue"
+    },
+    {
+      "id": 19,
+      "group": "source:20261111_165151_ep022",
+      "frames": 103,
+      "kind": "inspect",
+      "instruction": "",
+      "hold": "No sustained pick · No proposed instruction",
+      "picks": [],
+      "supported": false,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 20,
+      "group": "source:20261111_165151_ep022",
+      "frames": 541,
+      "kind": "transfer",
+      "instruction": "Return the red cylinder and place the blue cube into the storage box. Leave all other objects outside the box.",
+      "hold": "Unsupported return wording",
+      "picks": [
+        {
+          "close": 135,
+          "frame": 153,
+          "open": 252,
+          "color": "red"
+        },
+        {
+          "close": 385,
+          "frame": 403,
+          "open": 490,
+          "color": "blue"
+        }
+      ],
+      "supported": false,
+      "comparison": {
+        "first": 19,
+        "last": 20,
+        "left": 102,
+        "right": 0
+      },
+      "displacement": "red"
+    },
+    {
+      "id": 21,
+      "group": "source:20261111_165237_ep023",
+      "frames": 570,
+      "kind": "transfer",
+      "instruction": "Place the blue cube into the box. Place the red cylinder into the box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 125,
+          "frame": 143,
+          "open": 235,
+          "color": "blue"
+        },
+        {
+          "close": 397,
+          "frame": 415,
+          "open": 537,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 22,
+      "group": "source:20261111_165237_ep023",
+      "frames": 284,
+      "kind": "recovery",
+      "instruction": "Return the blue cube to the box. Leave all other objects outside the box.",
+      "hold": "Brief gripper pulse",
+      "picks": [
+        {
+          "close": 135,
+          "frame": 135,
+          "open": 136,
+          "color": "blue"
+        },
+        {
+          "close": 142,
+          "frame": 160,
+          "open": 243,
+          "color": "blue"
+        }
+      ],
+      "supported": false,
+      "comparison": {
+        "first": 21,
+        "last": 22,
+        "left": 569,
+        "right": 0
+      },
+      "displacement": "blue"
+    },
+    {
+      "id": 23,
+      "group": "source:20261111_165330_ep024",
+      "frames": 152,
+      "kind": "inspect",
+      "instruction": "",
+      "hold": "No sustained pick · No proposed instruction",
+      "picks": [],
+      "supported": false,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 24,
+      "group": "source:20261111_165330_ep024",
+      "frames": 530,
+      "kind": "transfer",
+      "instruction": "Place the red cylinder into the box. Place the blue cube into the box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 108,
+          "frame": 126,
+          "open": 207,
+          "color": "red"
+        },
+        {
+          "close": 364,
+          "frame": 382,
+          "open": 463,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 23,
+        "last": 24,
+        "left": 151,
+        "right": 0
+      },
+      "displacement": "blue"
+    },
+    {
+      "id": 25,
+      "group": "source:20261111_165416_ep025",
+      "frames": 330,
+      "kind": "transfer",
+      "instruction": "Place the blue cube into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 113,
+          "frame": 131,
+          "open": 231,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 26,
+      "group": "source:20261111_165416_ep025",
+      "frames": 307,
+      "kind": "transfer",
+      "instruction": "Place the red cylinder into the storage box. Leave all other objects outside the box.",
+      "hold": "Scene change unresolved",
+      "picks": [
+        {
+          "close": 140,
+          "frame": 158,
+          "open": 235,
+          "color": "red"
+        }
+      ],
+      "supported": false,
+      "comparison": {
+        "first": 25,
+        "last": 26,
+        "left": 329,
+        "right": 0
+      },
+      "displacement": "none"
+    },
+    {
+      "id": 27,
+      "group": "source:20261111_165911_ep026",
+      "frames": 269,
+      "kind": "transfer",
+      "instruction": "Place the red cylinder into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 122,
+          "frame": 140,
+          "open": 240,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 28,
+      "group": "source:20261111_165911_ep026",
+      "frames": 463,
+      "kind": "recovery",
+      "instruction": "Return the red cylinder to the box. Place the blue cube into the box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 131,
+          "frame": 149,
+          "open": 228,
+          "color": "red"
+        },
+        {
+          "close": 327,
+          "frame": 345,
+          "open": 410,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 27,
+        "last": 28,
+        "left": 268,
+        "right": 0
+      },
+      "displacement": "red"
+    },
+    {
+      "id": 29,
+      "group": "source:20261111_170009_ep039",
+      "frames": 461,
+      "kind": "transfer",
+      "instruction": "Pick the red cylinder and place it into the storage box. Pick the blue cube and place it into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 103,
+          "frame": 121,
+          "open": 209,
+          "color": "red"
+        },
+        {
+          "close": 321,
+          "frame": 339,
+          "open": 420,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 29,
+        "last": 29,
+        "left": 227,
+        "right": 252
+      },
+      "displacement": "red"
+    },
+    {
+      "id": 30,
+      "group": "source:20261111_170220_ep040",
+      "frames": 206,
+      "kind": "transfer",
+      "instruction": "Place the red cylinder into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 75,
+          "frame": 93,
+          "open": 179,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 31,
+      "group": "source:20261111_170220_ep040",
+      "frames": 315,
+      "kind": "transfer",
+      "instruction": "Place the blue cube into the box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 138,
+          "frame": 156,
+          "open": 276,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 30,
+        "last": 31,
+        "left": 205,
+        "right": 0
+      },
+      "displacement": "blue"
+    },
+    {
+      "id": 32,
+      "group": "source:20261111_170306_ep041",
+      "frames": 348,
+      "kind": "transfer",
+      "instruction": "Place the red cylinder into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 120,
+          "frame": 138,
+          "open": 259,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 33,
+      "group": "source:20261111_170306_ep041",
+      "frames": 445,
+      "kind": "recovery",
+      "instruction": "Place the blue cube and return the red cylinder to the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 62,
+          "frame": 80,
+          "open": 159,
+          "color": "blue"
+        },
+        {
+          "close": 290,
+          "frame": 308,
+          "open": 403,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 32,
+        "last": 33,
+        "left": 347,
+        "right": 0
+      },
+      "displacement": "red"
+    },
+    {
+      "id": 34,
+      "group": "source:20261111_170402_ep042",
+      "frames": 504,
+      "kind": "transfer",
+      "instruction": "Pick the red cylinder and place it into the storage box. Pick the blue cube and place it into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 123,
+          "frame": 141,
+          "open": 232,
+          "color": "red"
+        },
+        {
+          "close": 361,
+          "frame": 379,
+          "open": 470,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 35,
+      "group": "source:20261111_170402_ep042",
+      "frames": 311,
+      "kind": "recovery",
+      "instruction": "Return the red cylinder to the box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 140,
+          "frame": 158,
+          "open": 268,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 34,
+        "last": 35,
+        "left": 503,
+        "right": 0
+      },
+      "displacement": "red"
+    },
+    {
+      "id": 36,
+      "group": "source:20261111_170455_ep043",
+      "frames": 140,
+      "kind": "inspect",
+      "instruction": "",
+      "hold": "No sustained pick · No proposed instruction",
+      "picks": [],
+      "supported": false,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 37,
+      "group": "source:20261111_170455_ep043",
+      "frames": 442,
+      "kind": "transfer",
+      "instruction": "Pick the red cylinder and place it into the storage box. Pick the blue cube and place it into the storage box. Leave all other objects outside the box.",
+      "hold": "Scene change unresolved",
+      "picks": [
+        {
+          "close": 90,
+          "frame": 108,
+          "open": 192,
+          "color": "red"
+        },
+        {
+          "close": 298,
+          "frame": 316,
+          "open": 401,
+          "color": "blue"
+        }
+      ],
+      "supported": false,
+      "comparison": {
+        "first": 36,
+        "last": 37,
+        "left": 139,
+        "right": 0
+      },
+      "displacement": "none"
+    },
+    {
+      "id": 38,
+      "group": "source:20261111_170540_ep044",
+      "frames": 323,
+      "kind": "transfer",
+      "instruction": "Place the red cylinder into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 116,
+          "frame": 134,
+          "open": 243,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 39,
+      "group": "source:20261111_170540_ep044",
+      "frames": 346,
+      "kind": "transfer",
+      "instruction": "Place the blue cube into the box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 90,
+          "frame": 108,
+          "open": 280,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 38,
+        "last": 39,
+        "left": 322,
+        "right": 0
+      },
+      "displacement": "blue"
+    },
+    {
+      "id": 40,
+      "group": "source:20261111_171325_ep045",
+      "frames": 322,
+      "kind": "transfer",
+      "instruction": "Place the red cylinder into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 124,
+          "frame": 142,
+          "open": 248,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 41,
+      "group": "source:20261111_171325_ep045",
+      "frames": 455,
+      "kind": "recovery",
+      "instruction": "Place the blue cube and return the red cylinder to the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 60,
+          "frame": 78,
+          "open": 159,
+          "color": "blue"
+        },
+        {
+          "close": 286,
+          "frame": 304,
+          "open": 409,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 40,
+        "last": 41,
+        "left": 321,
+        "right": 0
+      },
+      "displacement": "red"
+    },
+    {
+      "id": 42,
+      "group": "source:20261111_171421_ep046",
+      "frames": 336,
+      "kind": "transfer",
+      "instruction": "Place the blue cube into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 151,
+          "frame": 169,
+          "open": 282,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 43,
+      "group": "source:20261111_171421_ep046",
+      "frames": 256,
+      "kind": "transfer",
+      "instruction": "Place the red cylinder into the box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 110,
+          "frame": 128,
+          "open": 215,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 42,
+        "last": 43,
+        "left": 335,
+        "right": 0
+      },
+      "displacement": "red"
+    },
+    {
+      "id": 44,
+      "group": "source:20261111_171504_ep047",
+      "frames": 487,
+      "kind": "transfer",
+      "instruction": "Pick the red cylinder and place it into the storage box. Pick the blue cube and place it into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 128,
+          "frame": 146,
+          "open": 226,
+          "color": "red"
+        },
+        {
+          "close": 332,
+          "frame": 350,
+          "open": 432,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 44,
+        "last": 44,
+        "left": 244,
+        "right": 269
+      },
+      "displacement": "none"
+    },
+    {
+      "id": 45,
+      "group": "source:20261111_171540_ep048",
+      "frames": 548,
+      "kind": "transfer",
+      "instruction": "Place the blue cube into the box. Place the red cylinder into the box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 133,
+          "frame": 151,
+          "open": 255,
+          "color": "blue"
+        },
+        {
+          "close": 376,
+          "frame": 394,
+          "open": 500,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 46,
+      "group": "source:20261111_171540_ep048",
+      "frames": 278,
+      "kind": "recovery",
+      "instruction": "Return the red cylinder to the box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 78,
+          "frame": 96,
+          "open": 229,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 45,
+        "last": 46,
+        "left": 547,
+        "right": 0
+      },
+      "displacement": "red"
+    },
+    {
+      "id": 47,
+      "group": "source:20261111_172052_ep049",
+      "frames": 320,
+      "kind": "transfer",
+      "instruction": "Place the red cylinder into the storage box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 103,
+          "frame": 121,
+          "open": 240,
+          "color": "red"
+        }
+      ],
+      "supported": true,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 48,
+      "group": "source:20261111_172052_ep049",
+      "frames": 341,
+      "kind": "transfer",
+      "instruction": "Place the blue cube into the box. Leave all other objects outside the box.",
+      "hold": "",
+      "picks": [
+        {
+          "close": 168,
+          "frame": 186,
+          "open": 286,
+          "color": "blue"
+        }
+      ],
+      "supported": true,
+      "comparison": {
+        "first": 47,
+        "last": 48,
+        "left": 319,
+        "right": 0
+      },
+      "displacement": "blue"
+    },
+    {
+      "id": 49,
+      "group": "source:20261111_172149_ep050",
+      "frames": 133,
+      "kind": "inspect",
+      "instruction": "",
+      "hold": "No sustained pick · No proposed instruction",
+      "picks": [],
+      "supported": false,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 50,
+      "group": "source:20261111_172149_ep050",
+      "frames": 490,
+      "kind": "transfer",
+      "instruction": "Return the red cylinder and place the blue cube into the storage box. Leave all other objects outside the box.",
+      "hold": "Unsupported return wording",
+      "picks": [
+        {
+          "close": 78,
+          "frame": 96,
+          "open": 203,
+          "color": "red"
+        },
+        {
+          "close": 346,
+          "frame": 364,
+          "open": 440,
+          "color": "blue"
+        }
+      ],
+      "supported": false,
+      "comparison": {
+        "first": 49,
+        "last": 50,
+        "left": 132,
+        "right": 0
+      },
+      "displacement": "red"
+    },
+    {
+      "id": 51,
+      "group": "source:20261111_172535_ep052",
+      "frames": 141,
+      "kind": "inspect",
+      "instruction": "",
+      "hold": "No sustained pick · No proposed instruction",
+      "picks": [],
+      "supported": false,
+      "comparison": null,
+      "displacement": null
+    },
+    {
+      "id": 52,
+      "group": "source:20261111_172535_ep052",
+      "frames": 521,
+      "kind": "transfer",
+      "instruction": "Place the blue cube and return the red cylinder into the storage box. Leave all other objects outside the box.",
+      "hold": "Unsupported return wording",
+      "picks": [
+        {
+          "close": 70,
+          "frame": 88,
+          "open": 184,
+          "color": "blue"
+        },
+        {
+          "close": 334,
+          "frame": 352,
+          "open": 464,
+          "color": "red"
+        }
+      ],
+      "supported": false,
+      "comparison": {
+        "first": 51,
+        "last": 52,
+        "left": 140,
+        "right": 0
+      },
+      "displacement": "red"
+    }
+  ]
+}

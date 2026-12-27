@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; font-src data:; media-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Kinetic · Train a robot policy</title>
+<style>
+@font-face{font-family:Questrial;src:url(data:font/woff2;base64,@FONT@)}
+*{box-sizing:border-box}body{margin:0;background:#f6f8f6;color:#14201c;font:15px/1.5 'Helvetica Neue',Arial,sans-serif}
+main,nav{width:min(91%,900px);margin:auto}header{background:white;border-bottom:1px solid #d6ddd7}nav,.row,article,section{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav{height:72px}b,h1,h2{font:400 32px/1.07 Questrial,sans-serif;letter-spacing:-.055em}nav b{-webkit-text-stroke:.4px}nav small{margin-left:auto}small{font:12px monospace;color:#107159}svg{height:25px;width:30px;vertical-align:-1px}h1{font-size:clamp(35px,5vw,57px);margin:50px 0 14px}h2{margin:0;font-size:26px}p{color:#515b57;margin:8px 0 18px}article{margin-top:28px;padding:clamp(19px,4vw,34px);background:white;border-radius:16px;box-shadow:0 0 0 1px #d8dfd9;display:block}
+section{text-align:center;flex-direction:column;justify-content:center;border:1px dashed #99b5aa;border-radius:10px;min-height:197px;background:#f6faf7;padding:16px;overflow-wrap:anywhere}
+button,select,a.action{display:inline-block;padding:11px 16px;text-decoration:none;border:1px solid #b9c7bf;background:white;color:#17241e;border-radius:7px;cursor:pointer;font:500 14px/1.4 Arial,sans-serif}button:disabled{opacity:.45;cursor:default}button.primary,a.action{background:#12201b;color:white;border-color:#12201b}button:hover:not(:disabled){box-shadow:0 0 0 2px #579087}summary{cursor:pointer}details{margin:18px 0}
+a{color:#085b43}code,pre{overflow-wrap:anywhere;white-space:pre-wrap;font-size:12px}progress{width:100%;accent-color:#08755e}#note{margin:17px 0 0}
+#scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));margin:18px 0}
+#scores b{display:block;font-size:38px;margin-top:3px}
+[hidden]{display:none!important}
+#title{max-width:100%;overflow-wrap:anywhere}footer{margin:26px 0 60px;color:#555e5a;font-size:13px}#log{color:#8b3a13}canvas{width:100%;display:block;height:175px;margin:12px 0}.legend{display:flex;gap:17px;font-size:13px;margin:12px 0}.legend span:nth-child(2){color:#a1531a}.legend span:last-child{color:#007862}
+main,nav{width:min(92%,1056px)}
+nav>a{font-size:14px;text-decoration:none;margin-left:14px}nav>a:hover{text-decoration:underline}
+h1{margin-top:36px}h1+p{font-size:16px}
+#example{padding:0;display:grid;grid-template-columns:1.04fr 1fr;overflow:hidden;margin-top:22px}
+#camera{background:#101b18;color:white;padding:15px;display:flex;gap:12px;flex-flow:column;justify-content:center}
+#camera small{color:#91e0bc;display:flex;justify-content:space-between;letter-spacing:.08em}
+video{background:#182625;width:100%;aspect-ratio:16/9;border-radius:7px;object-fit:cover}
+#camera .row{justify-content:space-between;gap:6px}
+#camera button{border:none;background:#24342f;color:#ddeee3;font:13px monospace;padding:9px;flex:1}
+#camera button[aria-pressed=true]{background:#bdebd5;color:#0b261c}
+#inspect{padding:24px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:13px}
+#inspect p{margin:0;font-size:14px}#inspect h2{font-size:30px}#reference{width:100%;padding:14px}
+input[type=checkbox]{accent-color:#176d51}#inspect label{font-size:14px}#inspect small{letter-spacing:.04em}
+#holdNote{border-left:3px solid #208263;padding:2px 0 2px 12px;color:#165b47!important}
+#holdNote.warn{border-color:#b47b32;color:#754710!important}
+#summary{font-weight:500;color:#152d25;font-size:18px}#local{margin-top:20px}#local>h2{margin-bottom:16px}
+#note{scroll-margin:30px}#results{scroll-margin:18px}#reviewInfo{font-size:14px;padding:14px 16px;background:#eff6f2;border-radius:8px}
+#drop{min-height:146px}#drop h2{font-size:22px}
+@media(max-width:760px){#example{grid-template-columns:1fr}#camera{padding:12px}#inspect{padding:19px}nav{font-size:13px;gap:6px;height:auto;min-height:64px;padding:11px 0}nav b{font-size:26px}nav small{font-size:10px}nav>a{margin-left:5px}h1{margin-top:24px}#inspect h2{font-size:26px}#scores{gap:12px}#scores p{margin:0}#scores b{font-size:31px}.legend{gap:10px}#camera button{font-size:12px}.row select{max-width:100%}}
+</style></head>
+<body><header><nav><b><svg aria-hidden="true" viewBox="0 0 39 34" fill="currentColor"><path d="M0 32 11 2H17L6 32Z M11 32 22 2H28L17 32Z M22 32 33 2H39L28 32Z"/></svg> Kinetic</b> Policy Studio <!--NAV--> <small>● ON DEVICE</small></nav></header>
+<main><h1>Which takes should a robot learn from?</h1>
+<p>Train on all the demonstrations, then on a curated set. Compare both policies on the same unseen actions.</p>
+<article id="example">
+<div id="camera">
+<small>UR5 &nbsp; / &nbsp; WRIST CAMERA <span>30 HZ</span></small>
+<video muted playsinline loop controls preload="metadata" id="clip" aria-label="Wrist camera from the selected UR5 demonstration"></video>
+<div class="row"><button aria-pressed="true" id="recovery">14 · Recovery</button><button id="hold" aria-pressed="false">20 · Flagged</button></div>
+</div>
+<div id="inspect"><small>SAVED SARVAM REVIEW &nbsp; / &nbsp; 53 EPISODES</small>
+<h2 id="instruction"></h2><p id="holdNote"></p>
+<p>Clef checked the picks. Sarvam 105B proposed instructions and Prism checked the object order. This run uses the saved decisions.</p>
+<label><input id="holds" type="checkbox" checked> Exclude 8 flagged training episodes from the curated fit</label>
+<button class="primary" id="reference">Train on 53 real UR5 episodes →</button>
+<p>20 epochs · 4,043 validation frames · Runs in your browser</p></div>
+</article>
+<div id="status"><p id="note" tabindex="-1" role="status"></p><progress hidden id="progress"></progress><div id="log" role="alert"></div><button id="cancel" hidden>Stop training</button></div>
+<article id="local"><h2>Use your own recordings</h2>
+<section id="drop"><h2 id="title">Drop a CSV or JSONL file</h2><div>At least two recordings · 16 MiB · 50,000 rows</div><div class="row"><button class="primary" id="file">Choose file</button><button id="demo">Use six UR5 recordings</button></div>
+<input hidden type="file" id="picker" accept=".csv,.jsonl"></section>
+<div id="mapping" hidden style="padding-top:15px"><label><input id="manual" type="checkbox"> Choose CSV columns</label>
+<div id="roles" hidden><p>Check the suggested roles for each numeric channel. Choose one episode column. Kinetic numbers episodes in the order they appear.</p><div id="choices" style="max-height:245px;overflow:auto"></div></div></div>
+<details><summary>Data format and example</summary>
+<p>Give each step an episode ID and numeric state and action channels. Use the group column to keep segments of the same recording together. Add a timestamp or fps for data recorded at a rate other than 30 Hz.</p>
+<code>episode_index,frame_index,state_0,state_1,action_0</code><p>JSONL also accepts arrays called state and action. Use up to 2 million combined numeric values.</p>
+<button id="sample">Save example CSV</button></details>
+<div class="row"><label>Epochs <select id="epochs"><option>5</option><option selected>10</option><option>20</option><option>40</option></select></label>
+<button class="primary" id="run" disabled>Train both policies →</button></div>
+<p>Files stay in this tab. Custom training trims repeated actions and uses no saved labels.</p></article>
+<article id="results" hidden>
+<small>✓ CHECKPOINTS VERIFIED</small>
+<div id="scores"><p>All training data<b id="before"></b></p><p>Curated data<b id="after"></b></p><p>Constant baseline<b id="mean"></b></p></div>
+<p id="summary"></p><p id="reviewInfo" hidden></p><p id="counts"></p><p>Lower normalized action error means closer agreement with recorded actions. This is an offline comparison. Physical task success has not been tested.</p>
+<div class="row"><h2 id="ep"></h2><select id="axis" aria-label="Action channel"></select></div>
+<div class="legend"><span>Recorded</span><span>All data</span><span>Curated</span></div><canvas width="1120" height="280" id="trace"></canvas>
+<p>Both models use the last four state readings. Training excludes long stretches of unchanged commands from the curated model.</p>
+<div class="row"><a class="action" id="zip" download="kinetic-policies.zip">Download both policies ↓</a><a id="metrics" download="metrics.json">Save metrics</a></div>
+<p>Includes NumPy checkpoints, the Python prediction script, model card, metrics and checksums. Save your results before closing the tab.</p>
+</article>
+<footer>Demonstrations adapted from <a href="https://huggingface.co/datasets/EvntCN/ur5-pickplace-2obj" target="_blank" rel="noreferrer">EvntCN UR5</a>, CC BY 4.0. The reference includes 53 numeric episodes and two resized wrist videos. The six-recording CSV is a smaller motion-only exercise. Training runs locally without paid inference.
+<details><summary>Open-source software and licenses</summary><pre>@LICENSE@</pre></details></footer></main>
+<script>
+/*COLUMNS*/
+const el=id=>document.getElementById(id),sample='@SAMPLE@',worker='@WORKER@'
+const unzip=async s=>new Response(new Blob([Uint8Array.from(atob(s),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+const examples={14:'@EP14@',20:'@EP20@'}
+const player=el('clip')
+function showEpisode(which){
+ const recovery=which===14
+ player.src='data:video/mp4;base64,'+examples[which]
+ player.setAttribute('aria-label','Episode '+which+' · wrist camera')
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)player.play().catch(()=>{})
+ el('recovery').setAttribute('aria-pressed',String(recovery))
+ el('hold').setAttribute('aria-pressed',String(!recovery))
+ el('instruction').textContent=recovery?'Place the blue cube and return the red cylinder.':'Did the robot return the red cylinder?'
+ el('holdNote').className=recovery?'':'warn'
+ el('holdNote').textContent=recovery?'Episode 14 · The earlier recording shows a prior pick. The robot picks up the displaced red cylinder again.':'Episode 20 · The proposed label says “return”. The earlier recording lacks a sustained pick, so Kinetic flagged the claim.'
+}
+el('recovery').onclick=()=>showEpisode(14)
+el('hold').onclick=()=>showEpisode(20)
+showEpisode(14)
+let chosen,job,workerURL,generation=0
+function message(text){el('note').textContent=text}
+function busy(b){
+ for(const id of ['file','demo','run','epochs','picker','holds','reference','manual'])el(id).disabled=b
+ el('cancel').hidden=el('progress').hidden=!b
+ if(!b){job?.terminate();job=null;el('run').disabled=!chosen}
+}
+el('manual').onchange=()=>{el('roles').hidden=!el('manual').checked}
+async function select(file){
+ if(job)return
+ el('results').hidden=true;el('log').textContent=''
+ if(!file||!file.size||file.size>16777216||!/\.(csv|jsonl)$/i.test(file.name)){
+  el('log').textContent='Select a CSV or JSONL up to 16 MiB.';chosen=null
+ }else chosen=file
+ el('title').textContent=chosen?chosen.name:'Drop a CSV or JSONL file'
+ el('mapping').hidden=true;el('manual').checked=false;el('choices').replaceChildren()
+ if(chosen&&/\.csv$/i.test(chosen.name)){
+  const names=csvMap.header(await chosen.slice(0,65536).text())
+  if(!names.length||chosen!==file){busy(false);return}
+  const roles=csvMap.infer(names)
+  for(const [index,name] of names.entries()){
+   const label=document.createElement('label'),field=document.createElement('select')
+   label.style.cssText='display:flex;justify-content:space-between;align-items:center;overflow-wrap:anywhere;gap:12px;padding:4px'
+   label.textContent=name
+   for(const [key,text] of Object.entries(csvMap.roles))field.add(new Option(text,key))
+   field.value=roles[index]
+   label.appendChild(field);el('choices').appendChild(label)
+  }
+  el('manual').checked=!csvMap.standard(names);el('manual').onchange()
+  el('mapping').hidden=false
+ }
+ busy(false)
+ message('The original and filtered policies use the same held-out recordings.')
+}
+el('picker').onchange=e=>select(e.target.files[0])
+el('file').onclick=()=>el('picker').click()
+el('demo').onclick=async()=>select(new File([await unzip(sample)],'UR5 · Six recordings.csv'))
+el('sample').onclick=async()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([await unzip(sample)]));a.download='ur5.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+el('drop').ondragover=e=>e.preventDefault()
+el('drop').ondrop=e=>{e.preventDefault();select(e.dataTransfer.files[0])}
+el('cancel').onclick=()=>{generation++;busy(false);message('Stopped. No policy saved.')}
+function draw(p,ax){
+ const canvas=el('trace'),ctx=canvas.getContext('2d')
+ const rows=[p.actual,p.unfiltered,p.curated].map(cols=>cols.map(row=>row[ax]))
+ const min=Math.min(...rows.flat()),max=Math.max(...rows.flat())
+ ctx.clearRect(0,0,1120,280)
+ ctx.lineWidth=1;ctx.strokeStyle='#dde3de'
+ for(let i=10;i<=270;i+=65){ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(1120,i);ctx.stroke()}
+ for(const [j,r] of rows.entries()){
+  ctx.strokeStyle=['#111d18','#c57131','#007456'][j];ctx.lineWidth=3;ctx.beginPath()
+  for(let i=0;i<r.length;i++)ctx.lineTo(2+1116*i/Math.max(1,r.length-1),270-260*(r[i]-min)/(max-min||1))
+  ctx.stroke()
+ }
+}
+function display(r,bytes){
+ for(const [id,key] of [['before','unfiltered'],['after','curated'],['mean','baseline']])el(id).textContent=r.models[key].nmae.toFixed(5)
+ const all=r.models.unfiltered.nmae,filtered=r.models.curated.nmae
+ el('summary').textContent=all===filtered?'Both policies had the same held-out error.':all===0?'The unfiltered policy had zero error.':'Filtering '+(filtered>all?'raised':'lowered')+' held-out error by '+Math.abs(100*(filtered-all)/all).toFixed(2)+'%.'
+ el('reviewInfo').hidden=!r.review
+ if(r.review)el('reviewInfo').textContent=r.review.mode==='saved'?'Saved Sarvam review · Training episodes '+r.review.appliedHolds.join(', ')+' were excluded from the curated fit. All 10 validation episodes stayed in. Uncheck the review option above to compare motion filtering alone.':'Motion filtering only · Repeated actions were trimmed. No episode was excluded for its label.'
+ el('counts').textContent=r.counts.episodes+' episodes · '+r.counts.trainFrames+' training frames · '+r.counts.removedFrames+' removed · '+r.counts.validationFrames+' validation frames'
+ el('ep').textContent='Episode '+r.preview.episode
+ el('axis').replaceChildren(...r.actions.map((label,i)=>new Option(label,i)))
+ el('axis').onchange=()=>draw(r.preview,Number(el('axis').value))
+ el('axis').onchange()
+ for(const [k,b] of [['zip',new Blob([bytes],{type:'application/zip'})],['metrics',new Blob([JSON.stringify(r,null,2)],{type:'application/json'})]]){
+  if(el(k).hasAttribute('href'))URL.revokeObjectURL(el(k).href)
+  el(k).href=URL.createObjectURL(b)
+ }
+ el('results').hidden=false;message('Both policies are ready.');el('results').scrollIntoView({block:'start'})
+}
+function fail(e){busy(false);el('log').textContent=String(e);message('Training stopped.')}
+el('reference').onclick=()=>start(true)
+el('run').onclick=()=>start(false)
+async function start(reference){
+ const ticket=++generation
+ const file=chosen
+ const holds=reference&&el('holds').checked
+ el('status').after(el('results'))
+ if(!reference)el('local').after(el('status'),el('results'))
+ else el('example').after(el('status'),el('results'))
+ player.pause()
+ try{
+  const columns=!reference&&el('manual').checked?Array.from(el('choices').querySelectorAll('select')).map(s=>s.value).join(''):''
+  if(columns&&!csvMap.valid(columns))throw Error('Select one episode ID, at least one state and one action. Assign each metadata role once.')
+  busy(true);el('results').hidden=true;el('log').textContent=''
+  message('Starting the local worker…');el('note').scrollIntoView({block:'nearest'})
+  workerURL??=URL.createObjectURL(new Blob([await unzip(worker)],{type:'text/javascript'}))
+  if(ticket!==generation)return
+  job=new Worker(workerURL)
+  job.onerror=e=>ticket===generation&&fail(e.message||'Open the file in a current desktop browser.')
+  job.onmessage=({data})=>{
+   if(ticket!==generation)return
+   if(data.msg)message(data.msg)
+   if(data.error)fail(data.error)
+   if(data.metrics){busy(false);display(data.metrics,data.bytes)}
+  }
+  const input=reference?new ArrayBuffer(0):await file.arrayBuffer()
+  if(ticket!==generation)return
+  job?.postMessage({input,reference,holds,columns,json:!reference&&file.name.toLowerCase().endsWith('.jsonl'),epochs:reference?20:+el('epochs').value},[input])
+ }catch(e){if(ticket===generation)fail(e)}
+}
+</script></body></html>

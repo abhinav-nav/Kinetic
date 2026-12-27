@@ -110,6 +110,25 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
  const [scored,store]=useState<{identity:object}&ForecastView>()
  const [study,setStudy]=useState({open:false,minimum:.95})
  const current=scored?.identity===identity?scored:undefined
+ async function trainPolicy(){
+  if(!window.confirm('Send this '+(result.pending?'draft':'reviewed')+' split to Policy Studio? The training server receives the split ZIP, including review notes, without camera clips. Results include sample states and actions and expire in 7 days. No new Sarvam requests.'))return
+  const job=new AbortController()
+  controller.current=job
+  update('Submitting split…')
+  fail('')
+  try{
+   const bytes=exportSplit(data,options,reader,forecast)
+   const headers={'X-Kinetic':'1'}
+   const session=await fetch('/v1/session',{method:'POST',headers,signal:job.signal})
+   if(!session.ok)throw Error('Could not open the training workspace.')
+   const url='/v1/runs?format=zip&name='+encodeURIComponent(p.name+(result.pending?' · Draft':' · Reviewed'))
+   const response=await fetch(url,{method:'POST',headers,signal:job.signal,body:new Uint8Array(bytes)})
+   const row=await response.json()
+   if(!response.ok)throw Error(row.detail)
+   location.assign('/train?run='+encodeURIComponent(row.id))
+  }catch(e){if(!job.signal.aborted)fail(e instanceof Error?e.message:'Could not train this split.')}
+  finally{if(controller.current===job){controller.current=null;update('')}}
+ }
  async function save(){
   if(controller.current)return
   const job=new AbortController()
@@ -195,6 +214,8 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
    {progress&&<p role="status">{progress} · Close this dialog to cancel.</p>}
    <button className="sp-export" disabled={!result.rows||oversize||!!progress} onClick={save}><Download/>Download {result.pending?'draft':'split'} ZIP</button>
    <fieldset disabled={!!progress}>
+   {document.documentElement.dataset.studio==='yes'&&<button className="po-open" disabled={!result.train||!result.validation||oversize} onClick={trainPolicy}>
+    {result.train&&result.validation?'Train a policy from this split':'Select both train and validation episodes to train'} <span>Studio →</span></button>}
    <button className="po-open" aria-label="Check project overlap" disabled={!!progress} onClick={()=>{preview(pending);screen('overlap')}}>Check project overlap <span>Compare →</span></button>
    {usable?.forecast&&!oversize&&<button className="sf-open" onClick={()=>screen('forecast')}>Test motion and wrist scores <span>Forecast →</span></button>}
    {flagged>0&&<p><strong>{flagged} flagged · omitted</strong> from both partitions. The review file in this ZIP retains flags and comments.</p>}

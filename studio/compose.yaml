@@ -1,0 +1,29 @@
+services:
+  studio:
+    build: .
+    image: kinetic-policy-studio:1
+    ports:
+      - "127.0.0.1:4181:8080"
+    volumes:
+      - kinetic-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    environment:
+      KINETIC_ORIGIN: ${KINETIC_ORIGIN:-}
+      KINETIC_MANAGED: ${KINETIC_MANAGED:-0}
+      KINETIC_LIVE_DAILY: ${KINETIC_LIVE_DAILY:-3}
+      KINETIC_LABEL_PROFILE: ${KINETIC_LABEL_PROFILE:-standard}
+      KINETIC_LABEL_MAX_CALLS: ${KINETIC_LABEL_MAX_CALLS:-96}
+      KINETIC_LABEL_LIMIT_INR: ${KINETIC_LABEL_LIMIT_INR:-3}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+    mem_limit: 4g
+    pids_limit: 256
+    cpus: 2
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    restart: unless-stopped
+volumes:
+  kinetic-data:
