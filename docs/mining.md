@@ -258,6 +258,8 @@ Choose **Inspect evidence**. Check the image taken during each grip. Step throug
 - **Attach label file** validates an existing `kinetic-labels.json` against this exact manifest, recording layout, grip intervals, camera comparison frames and review rules. It cannot verify who generated a third-party file. Only load data you trust.
 - **Download labels** saves the resulting file beside your downloads. Place it beside the field manifest for future imports. Notes and motion decisions carry over, and each proposed instruction still needs review. Choose **Save project** to keep a labelled copy. A previously saved motion-only project remains separate.
 
+For a [batch of complete recordings](field.md#choose-complete-recordings), the proposals and neighbor list belong to that batch. A single recording can contain a pick and its recovery. Cross-recording neighbors are impossible in that case, so the labeler skips the embedding request. With multiple independent recordings, a change in batch composition can require different cached embedding requests. An exact saved response is still required at each attempted step in cache-only mode. A full-folder label file cannot be attached to a smaller batch.
+
 ### Checking a local source
 
 With [a private recording](field.md#private-recording), the project, review and exported manifest identify the source by SHA-256. They make no public repository claim. Kinetic offers the bundled prediction shortcut only for a matching reference revision. For unpublished data, inspect the evidence and use the station cache, a matching sidecar or an explicitly authorized inference job.

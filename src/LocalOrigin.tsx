@@ -25,7 +25,8 @@ export function LocalOrigin({field,close}:{field:Field,close:()=>void}){
  const clips=p.episodes.length*p.cameras.length
  function save(){
   const record={version:'kinetic.source-receipt.v1',revision:p.revision,fieldSha256:field.manifestHash,
-   local,episodes:p.episodes.length,frames:p.frames,clips}
+   local,episodes:p.episodes.length,frames:p.frames,clips,
+   ...(p.batch?{batch:{totalEpisodes:p.batch.totalEpisodes,totalFrames:p.batch.totalFrames}}:{})}
   download('kinetic-source-'+p.revision.slice(0,12)+'.json',JSON.stringify(record,null,2))
  }
  return createPortal(<dialog className="raw-plan ko-dialog" aria-label="Local source" ref={dialog} onCancel={close}>
@@ -37,6 +38,8 @@ export function LocalOrigin({field,close}:{field:Field,close:()=>void}){
    <strong>Prepared files checked</strong>
    <span>{p.frames.toLocaleString('en-US')} rows · {p.episodes.length} episodes · {clips} camera {clips===1?'clip':'clips'}</span>
   </div></div>
+  {p.batch&&<><p>Batch from a reported {p.batch.totalEpisodes.toLocaleString('en-US')} episodes and {p.batch.totalFrames.toLocaleString('en-US')} rows. Recheck the original snapshot to verify these totals.</p>
+   <div className="batch-ids">Episode IDs {p.episodes.map(e=>e.id).join(', ')}</div></>}
   <p>The samples, camera index and clip checksums match the prepared manifest. The original files stay outside the project.</p>
   <div className="raw-sub"><h3>Original files</h3><span>{local.inputs.length} recorded hashes</span></div>
   <table><thead><tr><th>Input</th><th>Files</th><th>Size</th></tr></thead>

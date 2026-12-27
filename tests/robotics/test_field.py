@@ -258,6 +258,99 @@ class Snapshot(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'changed prepared clip'):
             verify()
 
+    def test_numeric_v3_index_is_bound_to_metadata_without_tasks_or_telemetry(self):
+        self.data.unlink()
+        target = self.base/'kinetic-index.json'
+        args = field.arguments([str(self.root),str(target),'--catalog'])
+        self.assertEqual(field.run(args),0)
+        raw = json.loads(target.read_bytes())
+        self.assertEqual(raw['items'],[[9,2,2,4,2,4],[17,2,2,4,2,4]])
+        self.assertEqual(raw['hashes'],[field.file_digest(self.meta/'info.json'),field.file_digest(self.index)])
+        self.assertNotIn('pick',target.read_text())
+        self.assertNotIn(str(self.base),target.read_text())
+        with self.assertRaises(FileExistsError):
+            field.run(args)
+        args.output = self.root/'output.json'
+        with self.assertRaisesRegex(ValueError,'outside'):
+            field.run(args)
+
+    def test_batch_requires_distinct_existing_whole_recordings(self):
+        for ids,msg in [('9','Also include episodes 17'),('17','Also include episodes 9'),
+                        ('9,9','distinct'),('-1','--episodes'),('18','Unknown episode'),('9;ls','--episodes')]:
+            with self.subTest(ids=ids), self.assertRaisesRegex(ValueError,msg):
+                field.plan(self.private('--episodes='+ids))
+        _,batch,_ = field.plan(self.private('--episodes=17,9'))
+        self.assertEqual([e['id'] for e in batch['episodes']],[9,17])
+        self.tags = []
+        self.write()
+        _,batch,jobs = field.plan(self.private('--episodes=17'))
+        self.assertEqual((batch['frames'],jobs[0][1]),(2,6))
+        self.assertNotIn('\n9,',batch['csv'])
+        self.entries[1]['videos/images.front/from_timestamp'] = 5/30
+        self.entries[1]['videos/images.front/to_timestamp'] = 7/30
+        self.write()
+        with self.assertRaisesRegex(ValueError,'Overlapping'):
+            field.plan(self.private('--episodes=17'))
+
+    def test_large_shared_shard_checks_outside_counts_and_keeps_only_selected_rows(self):
+        self.tags = []
+        self.info['total_frames'] = 25003
+        self.entries[1]['length'] = 25001
+        for view in self.files:
+            self.entries[1][f'videos/images.{view}/to_timestamp'] = 25007/30
+        self.rows = self.rows[:2]+[dict(self.rows[2],frame_index=i,timestamp=i/30) for i in range(25001)]
+        self.write()
+        with self.assertRaisesRegex(ValueError,'25,000'):
+            field.plan(self.private())
+        with self.assertRaisesRegex(ValueError,'25,000'):
+            field.plan(self.private('--episodes=17'))
+        report,body,jobs = field.plan(self.private('--episodes=9'))
+        self.assertEqual(report['batch'],dict(ids=[9],totalFrames=25003,totalEpisodes=2))
+        self.assertEqual(body['frames'],2)
+        self.assertEqual(len(jobs),1)
+        self.rows[-1]['episode_index'] = 101
+        self.write()
+        with self.assertRaisesRegex(ValueError,'counts'):
+            field.plan(self.private('--episodes=9'))
+
+    def test_v2_batch_requires_only_the_selected_episode_tables_and_files(self):
+        self.tags = []
+        self.info.update(codebase_version='v2.1',chunks_size=10)
+        self.write()
+        (self.meta/'episodes.jsonl').write_text('\n'.join(map(json.dumps,self.entries)))
+        table = self.root/'data/chunk-001/episode_000017.parquet'
+        table.parent.mkdir()
+        pq.write_table(pa.Table.from_pylist(self.rows[2:]),table)
+        video = self.root/'videos/chunk-001/images.wrist/episode_000017.mp4'
+        video.parent.mkdir(parents=True)
+        video.write_bytes(b'index only')
+        report,body,jobs = field.plan(self.private('--episodes=17'))
+        self.assertTrue(report['ready'])
+        record,identity = field.receipt(self.root,body,jobs)
+        self.assertEqual(record['inputs'][-2],['telemetry',table.stat().st_size,field.file_digest(table)])
+        self.data.unlink()
+        self.assertEqual(field.receipt(self.root,body,jobs)[1],identity)
+        pq.write_table(pa.Table.from_pylist(self.rows[:2]),table)
+        with self.assertRaisesRegex(ValueError,'episode IDs'):
+            field.plan(self.private('--episodes=17'))
+
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'FFmpeg needed')
+    def test_verify_selection_against_original_and_reject_a_changed_scope(self):
+        self.tags = []
+        self.write()
+        shutil.copyfile(ROOT/'public/assets/field-ur5-16-1.mp4',self.files['wrist'])
+        def verify():
+            return field.run(field.arguments([str(self.root),'--verify',str(self.out)]))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(field.run(self.private('--episodes=17')),0)
+            self.assertEqual(verify(),0)
+        path = self.out/'field-arm.json'
+        saved = json.loads(path.read_bytes())
+        saved['batch']['totalFrames'] = 2
+        path.write_text(json.dumps(saved))
+        with self.assertRaisesRegex(ValueError,'snapshot counts'):
+            verify()
+
     def test_protect_output_and_source(self):
         self.out.mkdir()
         old = self.out/'field-arm.json'

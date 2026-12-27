@@ -6,13 +6,15 @@ This desktop companion runs the Kinetic recovery and semantic labelling pipeline
 
 Extract this toolkit on your computer in a private, writable directory. Keep the toolkit outside the dataset folder. Run the commands below from the extracted directory, replacing `./prepared` with the path to your prepared folder. Quote paths containing spaces.
 
-A prepared folder contains one `field-*.json` and its MP4 clips at the same level. For a raw LeRobot v2.1 or v3.0 snapshot, use the included converter locally with Python 3.12, PyArrow 20, NumPy, FFmpeg and ffprobe. For published recordings, supply your real dataset identifier, full 40-character revision and license. Use a new destination directory. Each dataset must fit within 25,000 rows. For UR5 recovery comparisons across a recording cut, preserve the original pre and post segment tags in meta/segment_tags.json.
+A prepared folder contains one `field-*.json` and its MP4 clips at the same level. For a raw LeRobot v2.1 or v3.0 snapshot, use the included converter locally with Python 3.12, PyArrow 20, NumPy, FFmpeg and ffprobe. For published recordings, supply your real dataset identifier, full 40-character revision and license. Use a new destination directory. Each prepared project must fit within 500 episodes and 25,000 rows. For UR5 recovery comparisons across a recording cut, preserve the original pre and post segment tags in meta/segment_tags.json.
 
 Use **Open LeRobot folder** on the website to preview the raw cameras or inspect from the terminal. Inspection does not decode video or write files.
 
 ```sh
 python3 field.py ./snapshot --inspect
 ```
+
+For a large folder, select **Choose recordings** to work in batches that keep tagged cuts together. For v3.0, run `python3 field.py ./snapshot ./kinetic-index.json --catalog` with a new output filename. Select **Open index JSON** in the browser. Copy the generated commands or pass the same original episode IDs to inspection and conversion, for example `--episodes=15,16`. Use a separate directory for each batch and keep the source metadata unchanged. The receipt includes selected v2.1 sample files or all v3.0 telemetry shards and all camera files used for that batch. Verify against the same source folder before labelling. Never combine batches from different selection sizes without checking for duplicate recordings.
 
 Check the counts and restore missing recordings before converting. All cameras are required by default. To choose an explicit subset, repeat `--camera ROLE` on both commands for each included view. For instance, `--camera wrist` keeps just the wrist camera on a compatible SO-101. Keep both global and wrist views for UR5. The converter checks source timing and decodes the selected files during conversion. Choose a new destination outside the snapshot.
 

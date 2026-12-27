@@ -131,6 +131,91 @@ def validate_export(args, root):
         raise ValueError('Choose a new output folder outside the snapshot. Existing files will not be replaced.')
 
 
+def episode_ids(value):
+    if type(value) is not str or not re.fullmatch(r'[0-9]{1,10}(?:,[0-9]{1,10}){0,499}', value):
+        raise ValueError('Use --episodes=ID,ID with up to 500 original episode IDs')
+    ids = [integer(int(n), 'episode ID') for n in value.split(',')]
+    if len(set(ids)) != len(ids):
+        raise ValueError('Use distinct episode IDs')
+    return set(ids)
+
+
+def indexed_snapshot(root):
+    info_path = local(root, root/'meta/info.json')
+    if info_path.stat().st_size > 2 * 1024**2:
+        raise ValueError('meta/info.json exceeds 2 MiB')
+    info = json.loads(info_path.read_text(encoding='utf-8'))
+    version = info['codebase_version']
+    if version not in ('v2.1', 'v3.0'):
+        raise ValueError('Expected LeRobot v2.1 or v3.0')
+    total = integer(info['total_episodes'], 'source episode count', 1, 10000)
+    frames = integer(info['total_frames'], 'source row count', total, 5000000)
+    fps = float(info['fps'])
+    if not 1 <= fps <= 120 or not isinstance(info['robot_type'], str) or not info['robot_type'].strip():
+        raise ValueError('Expected a robot type and 1–120 FPS')
+    keys = [name for name, spec in info['features'].items() if spec.get('dtype') == 'video']
+    if not 1 <= len(keys) <= 6 or any(not re.fullmatch(r'[\w-]+(?:\.[\w-]+)*', k, re.ASCII) or len(k)>180 for k in keys):
+        raise ValueError('Expected one to six named camera channels')
+    if len({key.split('.')[-1].lower() for key in keys}) != len(keys):
+        raise ValueError('Ambiguous camera roles. Each video feature needs a unique final name.')
+    indexes = read_index(root, version, total, keys)
+    if sum(integer(e['length'], 'episode length', 1, frames) for e in indexes) != frames:
+        raise ValueError('Total length differs from the episode index.')
+    return info, keys, indexes
+
+
+def catalog(root):
+    """Bounded numeric camera index for local v3 batch selection. No tasks or samples."""
+    info, keys, indexes = indexed_snapshot(root)
+    if info['codebase_version'] != 'v3.0':
+        raise ValueError('The browser reads the v2.1 index directly.')
+    paths = [root/'meta/info.json', *sorted(root.glob('meta/episodes/*/*.parquet'))]
+    if len(paths) > 4096:
+        raise ValueError('Expected at most 4096 index files')
+    items = []
+    for e in indexes:
+        row = [e['episode_index'], e['length']]
+        for key in keys:
+            video_source(info, e, key, float(info['fps']))
+            row.extend(e[f'videos/{key}/{k}'] for k in ('chunk_index','file_index'))
+        items.append(row)
+    return dict(version=1, hashes=[file_digest(local(root,p)) for p in paths], items=items)
+
+
+def episode_files(info, ids):
+    chunk = integer(info.get('chunks_size', 1000), 'chunk size', 1)
+    return [f'data/chunk-{i//chunk:03d}/episode_{i:06d}.parquet' for i in sorted(ids)]
+
+
+def selected_rows(root, info, indexes, selected, columns):
+    # v2.1 has one canonical table per episode. v3.0 can interleave episodes
+    # across shared shards. Check all IDs/counts but materialize only the batch.
+    single = info['codebase_version']=='v2.1'
+    lengths = {e['episode_index']:e['length'] for e in indexes if not single or e['episode_index'] in selected}
+    paths = ([(root/name,i) for name,i in zip(episode_files(info,selected),sorted(selected))]
+             if single else [(path,None) for path in sorted(root.glob('data/*/*.parquet'))])
+    seen = Counter()
+    remaining = sum(lengths.values())
+    for path, expected in paths:
+        with pq.ParquetFile(local(root, path)) as table:
+            if table.metadata.num_rows > remaining or set(columns)-set(table.schema_arrow.names):
+                raise ValueError('Check telemetry counts and columns.')
+            for batch in table.iter_batches(batch_size=1024, columns=columns, use_threads=False):
+                keep = []
+                for n, value in enumerate(batch.column('episode_index').to_pylist()):
+                    i = integer(value, 'sample episode ID')
+                    seen[i] += 1
+                    if seen[i] > lengths.get(i,0) or expected is not None and i != expected:
+                        raise ValueError('Telemetry episode IDs or counts differ from the index.')
+                    if i in selected:
+                        keep.append(n)
+                remaining -= batch.num_rows
+                if keep:
+                    yield from batch.take(keep).to_pylist()
+    if remaining:
+        raise ValueError('Incomplete telemetry for this selection.')
+
+
 def plan(args):
     root = args.snapshot.resolve(strict=True)
     if not args.inspect:
@@ -140,22 +225,10 @@ def plan(args):
         if path.stat().st_size > 2 * 1024**2:
             raise ValueError(f'{rel} exceeds 2 MiB')
         return json.loads(path.read_text(encoding='utf-8'))
-    info = load('meta/info.json')
-    version = info['codebase_version']
-    if version not in ('v2.1', 'v3.0'):
-        raise ValueError('Expected LeRobot v2.1 or v3.0')
-    fps = float(info['fps'])
-    total = integer(info['total_episodes'], 'episode count', 1, 500)
-    frames = integer(info['total_frames'], 'row count', total, 25000)
-    if not 1 <= fps <= 120 or not isinstance(info['robot_type'], str) or not info['robot_type'].strip():
-        raise ValueError('Expected a robot type and 1–120 FPS')
-    specs = info['features']
-    keys = [name for name, spec in specs.items() if spec.get('dtype') == 'video']
-    if not 1 <= len(keys) <= 6 or any(not re.fullmatch(r'[\w-]+(?:\.[\w-]+)*', k, re.ASCII) or len(k)>180 for k in keys):
-        raise ValueError('Expected one to six named camera channels')
+    info, keys, indexes = indexed_snapshot(root)
+    fps, version, specs = float(info['fps']), info['codebase_version'], info['features']
+    total, frames = info['total_episodes'], info['total_frames']
     roles = [key.split('.')[-1] for key in keys]
-    if len(set(r.lower() for r in roles)) != len(roles):
-        raise ValueError('Ambiguous camera roles. Each video feature needs a unique final name.')
     chosen = args.camera or roles
     if len(chosen) != len(set(chosen)) or set(chosen) - set(roles):
         raise ValueError('Use --camera once per selected view. Available views: ' + ', '.join(roles))
@@ -173,7 +246,6 @@ def plan(args):
             raise ValueError('Check channel names and width for ' + key)
         return names
     actions, states = labels('action'), labels('observation.state')
-    indexes = read_index(root, version, total, keys)
     tags = {}
     if local(root, root/'meta/segment_tags.json').is_file():
         for tag in load('meta/segment_tags.json'):
@@ -186,8 +258,36 @@ def plan(args):
         if set(tags) - {e['episode_index'] for e in indexes}:
             raise ValueError('Segment tags refer to unknown episodes')
     cols = ['episode_index', 'frame_index', 'timestamp', 'task_index', 'action', 'observation.state']
+    batch = None
+    if args.episodes is not None:
+        ids = episode_ids(args.episodes)
+        if ids - {e['episode_index'] for e in indexes}:
+            raise ValueError('Unknown episode in --episodes')
+        linked = {t['source'] for i,t in tags.items() if i in ids and t.get('source')}
+        missing = sorted(i for i,t in tags.items() if i not in ids and t.get('source') in linked)
+        if missing:
+            raise ValueError('Keep each recording together. Also include episodes ' + ', '.join(map(str,missing[:12])))
+        batch = dict(totalEpisodes=total, totalFrames=frames)
+        telemetry = selected_rows(root, info, indexes, ids, cols)
+        # Even a subset must never alias another cut in a shared camera file.
+        if version == 'v3.0':
+            spans = {}
+            for e in indexes:
+                for key in keys:
+                    file, first = video_source(info, e, key, fps)
+                    spans.setdefault(file, []).append((first, first+e['length']))
+            for cuts in spans.values():
+                cuts.sort()
+                if any(a[1] > b[0] for a,b in zip(cuts, cuts[1:])):
+                    raise ValueError('Overlapping episode spans in camera index')
+        indexes = [e for e in indexes if e['episode_index'] in ids]
+        total, frames = len(indexes), sum(e['length'] for e in indexes)
+    if total>500 or frames>25000:
+        raise ValueError('Select up to 500 episodes and 25,000 rows with --episodes=ID,ID. Keep linked recordings together.')
+    if batch is None:
+        telemetry = records(root, 'data/*/*.parquet', frames, cols, 'telemetry rows')
     rows = {}
-    for x in records(root, 'data/*/*.parquet', frames, cols, 'telemetry rows'):
+    for x in telemetry:
         rows.setdefault(integer(x['episode_index'], 'sample episode ID'), []).append(x)
     if set(rows) != {e['episode_index'] for e in indexes}:
         raise ValueError('Telemetry episode IDs differ from the index.')
@@ -252,6 +352,11 @@ def plan(args):
                   sourceGroups=len(groups), linkedGroups=sum(v>1 for v in groups.values()),
                   cameras=cameras, previews=len(jobs), csvBytes=out.tell(),
                   ready=not any(c['selected'] and c['missing'] for c in cameras))
+    if batch:
+        body['batch'] = batch
+        report['batch'] = {**batch, 'ids':sorted(ids)}
+        if args.local and body['name']=='Local recordings':
+            body['name'] += f" · Ep {min(ids)}" + (f" +{len(ids)-1}" if len(ids)>1 else "")
     return report, body, jobs
 
 
@@ -291,7 +396,12 @@ def receipt(root, body, jobs):
         meta.extend(sorted(root.glob('meta/episodes/*/*.parquet')))
     if (root/'meta/segment_tags.json').is_file():
         meta.append(root/'meta/segment_tags.json')
-    sources = [('metadata', meta), ('telemetry', sorted(root.glob('data/*/*.parquet'))),
+    if body.get('batch') and body['format']=='v2.1':
+        info = json.loads(meta[0].read_text(encoding='utf-8'))
+        data = sorted(root/path for path in episode_files(info, [e['id'] for e in body['episodes']]))
+    else:
+        data = sorted(root.glob('data/*/*.parquet'))
+    sources = [('metadata', meta), ('telemetry', data),
                ('video', list(dict.fromkeys(j[0] for j in jobs)))]
     files = []
     for kind, paths in sources:
@@ -323,7 +433,13 @@ def verify_local(args):
         raise ValueError('Expected a prepared local snapshot. Use --local during conversion.')
     args.slug, args.camera = match[1], saved['cameras']
     args.inspect, args.local = True, True
+    if 'batch' in saved:
+        if not isinstance(saved['episodes'], list) or not 1<=len(saved['episodes'])<=500:
+            raise ValueError('Invalid prepared batch')
+        args.episodes = ','.join(str(integer(e['id'], 'episode ID')) for e in saved['episodes'])
     report, fresh, jobs = plan(args)
+    if fresh.get('batch') != saved.get('batch'):
+        raise ValueError('Original snapshot counts differ from the prepared batch.')
     if not report['ready']:
         raise ValueError(describe(report))
     record, identity = receipt(args.snapshot.resolve(), fresh, jobs)
@@ -355,6 +471,8 @@ def verify_local(args):
 def describe(report):
     lines = ["{robot} · LeRobot {format} · {fps:g} Hz · {episodes} episodes · {frames:,} rows".format(**report),
              "{actions} actions · {states} states · {sourceGroups} source groups ({linkedGroups} linked)".format(**report)]
+    if 'batch' in report:
+        lines.append('Selection from {totalEpisodes:,} episodes and {totalFrames:,} rows'.format(**report['batch']))
     for c in report['cameras']:
         count = c['files'] - len(c['missing'])
         mark = 'selected' if c['selected'] else 'excluded'
@@ -424,6 +542,17 @@ def encode(folder, body, jobs, station=False):
 
 
 def run(args):
+    if args.catalog:
+        root = args.snapshot.resolve(strict=True)
+        text = compact(catalog(root))
+        if args.output:
+            if args.output.resolve().is_relative_to(root):
+                raise ValueError('Choose a new index file outside the snapshot.')
+            with args.output.open('x', encoding='utf-8') as dest:
+                dest.write(text)
+        else:
+            print(text)
+        return 0
     if args.verify:
         return verify_local(args)
     report, body, jobs = plan(args)
@@ -484,10 +613,16 @@ def arguments(argv=None):
     parser.add_argument('--verify', type=Path, metavar='PREPARED', help='Check a local folder against the original snapshot without encoding')
     parser.add_argument('--station', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--json', action='store_true', help='Emit the inspection or verification as JSON')
+    parser.add_argument('--catalog', action='store_true', help='Print a numeric v3.0 episode and shard index for browser selection')
+    parser.add_argument('--episodes', metavar='ID,ID', help='Select original episode IDs, including every cut of each recording')
     parser.add_argument('--camera', action='append', metavar='ROLE', help='Include this view. Repeat for more. Default: require every view.')
     for arg in ('slug','name','repo','revision','license'):
         parser.add_argument('--'+arg)
     args = parser.parse_args(argv)
+    if args.catalog and any(v is not None and v is not False for k,v in vars(args).items() if k not in ('catalog','snapshot','output')):
+        parser.error('Use field.py SNAPSHOT --catalog separately')
+    if args.verify and args.episodes is not None:
+        parser.error('--verify reads the selection from the prepared folder')
     if args.station and (not args.local or args.inspect or not args.output):
         parser.error('Station progress requires local conversion')
     if args.verify and any(getattr(args, k) is not None for k in ('output','slug','camera','repo','revision','name','license')):

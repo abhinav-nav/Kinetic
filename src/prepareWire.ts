@@ -3,7 +3,10 @@ import {z} from 'zod'
 export const MiB=1024**2,maxInput=1024*MiB,maxOutput=256*MiB,maxHeader=2*MiB
 const file=z.strictObject({name:z.string().min(1).max(300),size:z.number().int().positive().max(maxInput)})
 const roles=z.array(z.string().max(180).regex(/^[\w-]+$/)).min(1).max(6)
-const request=z.strictObject({version:z.literal(1),format:z.enum(['v2.1','v3.0']),cameras:roles,files:z.array(file).min(4).max(4096)})
+const ids=z.array(z.number().int().min(0).max(2147483647)).min(1).max(500)
+ .refine(v=>v.every((n,i)=>!i||n>v[i-1]))
+const request=z.strictObject({version:z.literal(1),format:z.enum(['v2.1','v3.0']),cameras:roles,
+ catalog:z.literal(true).optional(),episodes:ids.optional(),files:z.array(file).min(2).max(4096)})
 export type Transfer=z.infer<typeof request>
 const v2Video=/^videos\/chunk-\d{3,10}\/([\w-]+(?:\.[\w-]+)*)\/episode_\d{6,10}\.mp4$/
 const v3Video=/^videos\/([\w-]+(?:\.[\w-]+)*)\/chunk-\d{3,10}\/file-\d{3,10}\.mp4$/
@@ -19,6 +22,8 @@ export function checkInput(raw:unknown){
  if(!parsed.success)return bad()
  const {files,cameras,format}=parsed.data
  const old=format==='v2.1'
+ const catalog=parsed.data.catalog
+ if(catalog&&(old||parsed.data.episodes))return bad()
  const names=new Set<string>(),channels=new Map<string,string>()
  let info=false,episodes=false,data=false,bytes=0
  if(new Set(cameras.map(r=>r.toLowerCase())).size!==cameras.length)return bad()
@@ -28,6 +33,7 @@ export function checkInput(raw:unknown){
   names.add(key)
   bytes+=size
   if(bytes>maxInput)return tooBig()
+  if(catalog&&(bytes>64*MiB||name!=='meta/info.json'&&!index.test(name)))return bad()
   if(name==='meta/info.json'||name==='meta/segment_tags.json'){
    if(size>2*MiB)return bad()
    if(name==='meta/info.json')info=true
@@ -43,7 +49,7 @@ export function checkInput(raw:unknown){
    channels.set(role,channel)
   }
  }
- if(!data||!info||!episodes||channels.size!==cameras.length)return bad()
+ if(!info||!episodes||!catalog&&(!data||channels.size!==cameras.length))return bad()
  return {header:parsed.data,bytes}
 }
 
@@ -72,7 +78,7 @@ export function checkOutput(files:Transfer['files']){
 
 // Four-byte big-endian length, UTF-8 JSON, then exactly the stated file
 // lengths in order. Transport chunks can split or coalesce any boundary.
-export function frame(data:Transfer|Update){
+export function frame(data:Transfer|Update|{type:'catalog',value:unknown}){
  const json=new TextEncoder().encode(JSON.stringify(data))
  if(json.length>maxHeader)throw Error('The transfer index is too large.')
  const result=new Uint8Array(4+json.length)

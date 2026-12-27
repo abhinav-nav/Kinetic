@@ -27,6 +27,10 @@ export async function annotate(client:Gateway,p:Pack,picks:(Pick&{target:Score})
    const t=labels[i].proposed.instruction
    if(t&&swap(t)!==t)swaps[ep.id]=await verify(client,evidence,swap(t))
   }
+  // Neighbors must belong to another recording. A single recording (even
+  // across multiple cuts) has no candidates, so send no embedding request.
+  const sources=new Set(labels.flatMap((l,i)=>l.proposed.instruction?[p.episodes[i].source||p.episodes[i].id]:[]))
+  if(sources.size<2)return {labels,swaps}
   const vec=await embed(client,labels.map(l=>l.proposed.instruction))
   for(const [i,row] of labels.entries()){
    const a=vec.get(row.proposed.instruction)

@@ -1,9 +1,11 @@
 import {cameraRoles,robotChannels} from './recordingLayout.ts'
 
-export type View={role:string,files:number,bytes:number,missing?:number,first?:File,clips:File[]}
+import {fitsProject,type Cut} from './recordingBatches.ts'
+
+export type View={key:string,role:string,files:number,bytes:number,missing?:number,first?:File,clips:File[]}
 export type Snapshot={
  folder:string,robot:string,format:'v2.1'|'v3.0',episodes:number,frames:number,fps:number,
- actions:string[],states:string[],views:View[],tables:number,issues:string[]
+ actions:string[],states:string[],views:View[],tables:number,issues:string[],cuts?:Cut[],batch?:{ids:number[],tables?:Set<string>}
 }
 export const hasSnapshot=(files:File[])=>files.some(f=>/^[^/]+\/meta\/info\.json$/.test(f.webkitRelativePath))
 const positive=(n:unknown,max:number):n is number=>typeof n==='number'&&Number.isInteger(n)&&n>0&&n<=max
@@ -26,8 +28,8 @@ export async function inventory(files:File[]):Promise<Snapshot>{
  const raw=JSON.parse(await info.text())
  const {codebase_version:format,robot_type:robot,total_episodes:episodes,total_frames:frames,fps,features}=raw??{}
  if(format!=='v2.1'&&format!=='v3.0')throw Error('Use a LeRobot v2.1 or v3.0 snapshot with MP4 cameras.')
- if(typeof robot!=='string'||!robot.trim()||!positive(episodes,500)||!positive(frames,25000)||frames<episodes||!Number.isFinite(fps)||fps<1||fps>120)
-  throw Error('Check robot_type and sample counts. Prepare up to 500 episodes and 25,000 rows at 1–120 Hz.')
+ if(typeof robot!=='string'||!robot.trim()||!positive(episodes,10000)||!positive(frames,5000000)||frames<episodes||!Number.isFinite(fps)||fps<1||fps>120)
+  throw Error('Check robot_type and sample counts. Use up to 10,000 episodes and 5,000,000 rows at 1–120 Hz.')
  function channels(key:string):string[]{
   const {shape,names}=features?.[key]??{}
   if(!Array.isArray(shape)||shape.length!==1||!positive(shape[0],64))throw Error('Expected 1–64 channels for '+key+'.')
@@ -46,7 +48,7 @@ export async function inventory(files:File[]):Promise<Snapshot>{
  const tables=paths.filter(p=>/^data\/[^/]+\/[^/]+\.parquet$/.test(p)).length
  const issues:string[]=[]
  if(!tables)issues.push('Restore the telemetry Parquet files under data/.')
- let ids:number[]|undefined
+ let cuts:Cut[]|undefined
  const chunk=raw.chunks_size??1000
  if(format==='v2.1'){
   const index=tree.get('meta/episodes.jsonl')
@@ -57,13 +59,19 @@ export async function inventory(files:File[]):Promise<Snapshot>{
    if(items.length!==episodes||new Set(indices).size!==episodes||indices.some(n=>!Number.isInteger(n)||n<0||n>2147483647)
      ||items.some(e=>!positive(e?.length,frames))||items.reduce((sum,e)=>sum+e.length,0)!==frames)
     issues.push('Episode IDs or sample counts disagree with the index.')
-   else ids=indices
+   else cuts=items.map(e=>{
+    const id=e.episode_index
+    const shard='chunk-'+String(Math.floor(id/chunk)).padStart(3,'0')
+    const stem='episode_'+String(id).padStart(6,'0')
+    return {id,rows:e.length,table:'data/'+shard+'/'+stem+'.parquet',
+     videos:keys.map(key=>'videos/'+shard+'/'+key+'/'+stem+'.mp4')}
+   }).sort((a,b)=>a.id-b.id)
   }
  }else if(!paths.some(p=>/^meta\/episodes\/[^/]+\/[^/]+\.parquet$/.test(p)))issues.push('Restore the episode index under meta/episodes/.')
  const views=keys.map((key,i):View=>{
   let clips:File[]
-  if(ids){
-   const expected=ids.map(id=>'videos/chunk-'+String(Math.floor(id/chunk)).padStart(3,'0')+'/'+key+'/episode_'+String(id).padStart(6,'0')+'.mp4')
+  if(cuts){
+   const expected=cuts.map(c=>c.videos[i])
    clips=expected.map(p=>tree.get(p)).filter((f):f is File=>!!f?.size)
   }else{
    clips=paths.filter(path=>{
@@ -73,15 +81,16 @@ export async function inventory(files:File[]):Promise<Snapshot>{
       a===key&&/^chunk-\d{3,}$/.test(b)&&/^file-\d{3,}\.mp4$/.test(c)
    }).map(path=>tree.get(path)!)
   }
-  return {role:roles[i],clips,files:clips.length,first:clips[0],bytes:clips.reduce((sum,f)=>sum+f.size,0),missing:ids?ids.length-clips.length:undefined}
+  return {key,role:roles[i],clips,files:clips.length,first:clips[0],bytes:clips.reduce((sum,f)=>sum+f.size,0),missing:cuts?cuts.length-clips.length:undefined}
  })
- return {folder,format,robot,episodes,frames,fps,actions,states,views,tables,issues}
+ return {folder,format,robot,episodes,frames,fps,actions,states,views,tables,issues,cuts}
 }
 
 export function cameraPlan(source:Snapshot,chosen:string[]){
  const views=source.views.filter(v=>chosen.includes(v.role))
  const missing=views.filter(v=>!v.files||v.missing).map(v=>v.role)
- const issue=source.issues.join(' ')||(!views.length?'Select at least one camera.':
+ const issue=source.issues.join(' ')||(!fitsProject(source)?source.batch?'This recording alone exceeds 500 episodes or 25,000 rows. Choose another batch.':'Choose a batch with up to 500 episodes and 25,000 rows.':
+  !views.length?'Select at least one camera.':
   missing.length?'Restore missing files or deselect '+missing.join(', ')+'.':'')
  let calibrated=false
  try{
@@ -96,14 +105,16 @@ export function cameraPlan(source:Snapshot,chosen:string[]){
 export function commands(source:Snapshot,chosen:string[],repo:string,revision:string,license:string,local=false){
  const {views,issue}=cameraPlan(source,chosen)
  const input=/^[a-zA-Z0-9_-][\w.-]{0,179}$/.test(source.folder)?'./'+source.folder:'./snapshot'
+ const ids=source.batch?.ids
+ if(ids&&ids.some(id=>!Number.isInteger(id)||id<0||id>2147483647))throw Error('Invalid episode ID.')
  const flags=views.map(v=>{
   if(!/^[\w-]+$/.test(v.role))throw Error('Invalid camera name.')
   return ' --camera='+v.role
- }).join('')
+ }).join('')+(ids&&fitsProject(source)?' --episodes='+ids.join(','):'')
  const inspect='python3 field.py '+input+' --inspect'+flags
  const valid=/^[\w.-]+\/[\w.-]+$/.test(repo)&&repo.split('/').every(p=>p!=='.'&&p!=='..')&&
   /^[a-f0-9]{40}$/.test(revision)&&/^[\w][\w.+-]{0,99}$/.test(license)
  const prepare=local&&!issue?'python3 field.py '+input+' ./prepared --local'+flags:valid&&!issue?'python3 field.py '+input+' ./prepared'+flags+' --repo='+repo+' --revision='+revision+
   ' --license='+license+' --slug arm --name='+repo.split('/')[1]:''
- return {inspect,prepare,input}
+ return {inspect,prepare,input,catalog:'python3 field.py '+input+' ./kinetic-index.json --catalog'}
 }

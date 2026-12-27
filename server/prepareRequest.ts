@@ -23,12 +23,15 @@ type Progress=(phase:Phase,done:number,total:number)=>void
 
 // Never load a project, .env or script from the incoming directory. Only an
 // existing Python installation or an offline, cached uv environment is used.
-async function convert(cwd:string,cameras:string[],signal:AbortSignal,progress:Progress){
+async function convert(cwd:string,header:Transfer,signal:AbortSignal,progress:Progress){
+ let result:unknown
  const env={PATH:process.env.PATH,UV_OFFLINE:'1',UV_PYTHON_DOWNLOADS:'never',UV_NO_CONFIG:'1',OPENBLAS_NUM_THREADS:'1'}
  function run(binary:string,options:string[],probe:boolean){
   signal.throwIfAborted()
   const check='import numpy, pyarrow.parquet, shutil, sys; sys.exit(0 if shutil.which("ffmpeg") and shutil.which("ffprobe") else 1)'
-  const args=probe?['-c',check]:[converter,'input','result','--local','--station',...cameras.map(r=>'--camera='+r)]
+  const args=probe?['-c',check]:header.catalog?[converter,'input','--catalog']:
+   [converter,'input','result','--local','--station',...header.cameras.map(r=>'--camera='+r)]
+  if(!probe&&header.episodes)args.push('--episodes='+header.episodes.join(','))
   const child=spawn(binary,[...options,'-I','-B',...args],{cwd,env,detached:true,stdio:['ignore','pipe','ignore']})
   return new Promise<number>(resolve=>{
    const stop=()=>{
@@ -41,6 +44,10 @@ async function convert(cwd:string,cameras:string[],signal:AbortSignal,progress:P
    child.on('error',()=>{}) // Missing executable also emits close.
    const lines=createInterface({input:child.stdout})
    lines.on('line',line=>{
+    if(header.catalog&&!probe){
+     try{if(line.length<=maxHeader)result=JSON.parse(line)}catch{/* reject missing output below */}
+     return
+    }
     const match=/^(check|encode|verify) (\d{1,4}) (\d{1,4})$/.exec(line)
     if(!match||signal.aborted||probe)return
     const n=Number(match[2]),m=Number(match[3])
@@ -64,7 +71,8 @@ async function convert(cwd:string,cameras:string[],signal:AbortSignal,progress:P
  signal.throwIfAborted()
  if(code===3)throw large()
  if(code===4)throw new PreparationError('A selected view is missing video segments. Restore its files or deselect the camera and retry.')
- if(code!==0)throw invalid()
+ if(code!==0||header.catalog&&!result)throw invalid()
+ return result
 }
 
 async function receive(root:string,input:Packets,header:Transfer,signal:AbortSignal){
@@ -100,6 +108,7 @@ async function verify(dir:string,header:Transfer,hashes:Map<string,string>,signa
  checkOutput(files)
  const p:Pack=JSON.parse(await readFile(join(dir,'field-arm.json'),'utf8'))
  validateSource(p)
+ if(header.episodes&&JSON.stringify(p.episodes.map(e=>e.id))!==JSON.stringify(header.episodes))throw invalid()
  if(!p.local||p.format!==header.format||JSON.stringify(p.cameras)!==JSON.stringify(header.cameras))throw invalid()
  verifyLocalSourceSync(p,sha)
  // Match the converter's consumed-file receipt against the bytes received.
@@ -165,7 +174,12 @@ export async function prepareRequest(req:IncomingMessage,res:ServerResponse){
   }
   progress('index',0,1)
   try{
-   await convert(root,plan.header.cameras,signal,progress)
+   const result=await convert(root,plan.header,signal,progress)
+   if(plan.header.catalog){
+    signal.throwIfAborted()
+    res.end(frame({type:'catalog',value:result}))
+    return
+   }
   }catch(e){
    if(e instanceof InputError&&['check','encode'].includes(stage))
     throw new PreparationError('Could not align the footage. Check the selected MP4s, timestamps, frame rate and FFmpeg with libx264.')

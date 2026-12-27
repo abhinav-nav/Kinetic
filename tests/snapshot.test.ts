@@ -68,7 +68,9 @@ test('missing tables, wrong roots, duplicate camera roles and limits block plann
  const info=JSON.parse(await all[0].text())
  const check=()=>inventory([file('meta/info.json',JSON.stringify(info)),...all.slice(1)])
  info.total_frames=25001
- await assert.rejects(check(),/25,000/)
+ assert.match(cameraPlan(await check(),['wrist']).issue,/25,000/)
+ info.total_frames=5000001
+ await assert.rejects(check(),/5,000,000/)
  info.total_frames=22
  info.features['other.Wrist']={dtype:'video'}
  await assert.rejects(check(),/unique final/)

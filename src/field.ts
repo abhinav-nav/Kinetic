@@ -10,7 +10,7 @@ export const collections={
 export type Key=keyof typeof collections
 export type Camera={file:string,first:number,original:string,sha256:string,repeats:number[]}
 export type Clip={id:number,frames:number,source:string|null,part:string|null,task:string,cameras:Camera[]}
-export type Pack={version:'kinetic.field.v1',local?:LocalSource,name:string,repo:string,revision:string,license:string,robot:string,format:string,fps:number,frames:number,
+export type Pack={version:'kinetic.field.v1',batch?:{totalEpisodes:number,totalFrames:number},local?:LocalSource,name:string,repo:string,revision:string,license:string,robot:string,format:string,fps:number,frames:number,
  actions:string[],states:string[],cameras:string[],episodes:Clip[],csv:string}
 type Inspection={summary:ReturnType<typeof import('./evidence.ts').planMining>['summary']}|{reason:string}
 export type Field={pack:Pack,documents?:File[],manifestHash?:string,pinnedSha256?:string,inspection?:Inspection,annotations?:import('./semantic.ts').AnnotationSet,key?:Key,files?:Map<string,File>}
@@ -82,6 +82,12 @@ export function fieldData(p:Pack,key?:Key,files?:Map<string,File>):FieldResult{
  if(report.format!=='csv'||report.synthetic||!p.csv.startsWith('episode_index,frame_index,timestamp,task_index,')||
     p.csv.trimEnd().split(/\r?\n/).length!==p.frames+1)reject()
  if(report.episodeCount!==p.episodes.length||report.frameCount!==p.frames)reject()
+ if(p.batch!==undefined){
+  const b=p.batch
+  if(!b||!Number.isInteger(b.totalEpisodes)||b.totalEpisodes<p.episodes.length||b.totalEpisodes>10000||
+     !Number.isInteger(b.totalFrames)||b.totalFrames<p.frames+b.totalEpisodes-p.episodes.length||
+     b.totalFrames>5000000||b.totalEpisodes===p.episodes.length&&b.totalFrames!==p.frames)reject()
+ }
  const seen=new Set<string>()
  const rows=p.csv.trimEnd().split(/\r?\n/)
  let offset=1

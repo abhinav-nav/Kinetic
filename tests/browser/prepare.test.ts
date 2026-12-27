@@ -142,3 +142,78 @@ test('the full station cancels, retries, verifies UR5 and reopens the ZIP with t
  await page.getByText(p.revision,{exact:true}).waitFor()
  assert.deepEqual(posts,[base+'/api/prepare',base+'/api/prepare'])
 })
+
+test('a v3 batch reads only metadata first and retains an exact recorded episode beside a 25k-row source',async t=>{
+ const {base,page,root,click}=await temporaryStation(t)
+ const dir=join(root,'large')
+ const {p,ep}=fixture(dir)
+ const source=join(dir,'data/chunk-000/episode_000016.parquet')
+ // The second, oversized cut is a test-only table. Its MP4 is absent and
+ // must never be requested. The first trace and both views are recorded.
+ const script=[
+  'import json,sys,pyarrow as pa,pyarrow.parquet as pq,numpy,shutil',
+  'from pathlib import Path',
+  'assert shutil.which("ffmpeg") and shutil.which("ffprobe")',
+  'meta=Path("meta/info.json")',
+  'info=json.loads(meta.read_bytes())',
+  'info.update(codebase_version="v3.0",total_frames=25317,total_episodes=2)',
+  'meta.write_text(json.dumps(info))',
+  'entries=[dict(episode_index=i,length=n,tasks=[task]) for i,n,task in [(16,316,sys.argv[1]), (41,25001,"outside")]]',
+  'for role in ("global","wrist"):',
+  ' key="observation.images."+role',
+  ' target=Path("videos")/key/"chunk-002/file-000.mp4"',
+  ' target.parent.mkdir(parents=True)',
+  ' (Path("videos/chunk-000")/key/"episode_000016.mp4").rename(target)',
+  ' for i,e in enumerate(entries):',
+  '  for k,v in dict(chunk_index=2,file_index=i,from_timestamp=0.,to_timestamp=e["length"]/30).items():',
+  '   e["videos/"+key+"/"+k]=v',
+  'idx=Path("meta/episodes/chunk-000/file-000.parquet")',
+  'idx.parent.mkdir(parents=True)',
+  'pq.write_table(pa.Table.from_pylist(entries),idx)',
+  'rows=json.load(sys.stdin)',
+  'rows.extend(dict(rows[0],episode_index=41,frame_index=i,timestamp=i/30) for i in range(25001))',
+  'pq.write_table(pa.Table.from_pylist(rows),"data/chunk-000/file-000.parquet")',
+  'Path(sys.argv[2]).unlink()'
+ ].join('\n')
+ const rows=p.csv.split('\n').filter(s=>s.startsWith('16,')).map(line=>{
+  const [episode_index,frame_index,timestamp,task_index,...rest]=line.split(',').map(Number)
+  return {episode_index,frame_index,timestamp,task_index,action:rest.slice(0,p.actions.length),'observation.state':rest.slice(p.actions.length)}
+ })
+ const opts={cwd:dir,env:{PATH:process.env.PATH,UV_NO_CONFIG:'1',UV_PYTHON_DOWNLOADS:'never'},input:JSON.stringify(rows),timeout:20000}
+ if(process.platform==='win32'||!parquet(join(root,'probe'))){t.skip('Offline PyArrow, NumPy and FFmpeg required');return}
+ const args=['-I','-B','-c',script,ep.task,source]
+ const run=spawnSync('python3',args,opts)
+ if(run.status!==0){
+  const viaUv=spawnSync('uv',['run','--offline','--no-project','--python','3.12','--with','pyarrow==20.0.0','--with','numpy','python',...args],opts)
+  assert.equal(viaUv.status,0,viaUv.stderr?.toString())
+ }
+ const sent:Array<{catalog?:boolean,episodes?:number[],files:{name:string}[]}>=[]
+ page.on('request',req=>{
+  if(req.url()===base+'/api/prepare'){
+   const body=req.postDataBuffer()!
+   sent.push(JSON.parse(body.subarray(4,4+body.readUInt32BE(0)).toString()))
+  }
+ })
+ await page.goto(base+'/?station=import')
+ await page.getByLabel('Prepared LeRobot folder').setInputFiles(dir)
+ await click('Choose recordings')
+ assert.equal(sent.length,0)
+ await click('Read local index')
+ await page.getByText('Episode IDs 16',{exact:true}).waitFor({timeout:35000})
+ assert.equal(sent.length,1)
+ assert.equal(sent[0].catalog,true)
+ assert.deepEqual(sent[0].files.map(f=>f.name),['meta/info.json','meta/episodes/chunk-000/file-000.parquet'])
+ await click('Next batch')
+ await page.getByText(/alone exceeds/).waitFor()
+ assert.equal(await page.getByRole('button',{name:button}).count(),0)
+ await click('Previous batch')
+ await click(button)
+ await page.getByText(/Verified 2 clips/).waitFor({timeout:55000})
+ assert.deepEqual(sent[1].episodes,[16])
+ assert.equal(sent[1].files.length,5)
+ assert(await page.getByRole('button',{name:'Next batch'}).isDisabled())
+ await click('Open in review')
+ await click('Local source')
+ await page.getByText(/2 episodes and 25,317 rows/).waitFor()
+ await clean(root)
+})

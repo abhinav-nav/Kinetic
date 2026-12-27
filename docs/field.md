@@ -78,6 +78,29 @@ Choose **Open my data → Open LeRobot folder** and select the snapshot root con
 
 Download **field.py** or use the copy in the source tree. Work on a local copy of a snapshot you have permission to process. Keep the metadata, segment tags, Parquet files and camera paths intact. Use ordinary files within the snapshot root. The converter rejects links outside it. Use Python 3.12, PyArrow 20 and NumPy for inspection. Conversion also needs FFmpeg with libx264 and ffprobe.
 
+### Choose complete recordings
+
+Select **Choose recordings** to focus on a small batch or open a snapshot larger than 25,000 rows. The four figures at the top describe the full source. The batch panel shows the selected rows and original episode IDs. Preparation stays off until the selection fits.
+
+1. For LeRobot v2.1, Kinetic reads `meta/episodes.jsonl` in the browser. For v3.0 on the full station, select **Read local index**. Only `meta/info.json` and the episode index Parquet files go to the local converter at this step.
+2. On the guest site or portable reviewer use **Use an offline index** for v3.0. Run `python3 field.py ./snapshot ./kinetic-index.json --catalog` locally, then **Open index JSON**. Choose a new output filename. This numeric map contains IDs, episode lengths, camera chunk and file indices and SHA-256 hashes of the metadata. It excludes tasks, footage, samples and paths. Keep it private. The browser checks it against the selected index. Preparation reads the original index again.
+3. Set **Recordings per batch**. Use **Next** or enter an original episode ID and select **Find batch**. Episodes sharing a source in `meta/segment_tags.json` stay together, even when separated in the index. Untagged episodes count independently. Verify your source tags before splitting. Kinetic cannot infer undocumented links.
+4. Choose cameras, then prepare and save a separate project for each batch. **Change selection** unlocks the picker after preparation. Keep the batch size and source fixed to avoid overlapping projects. To find the same batch later, use its first episode ID and the same batch size. Reopen the saved project to retain decisions. Each split and forecast covers one project.
+
+For the recorded UR5 dataset, enter episode 16 with one recording per batch. The selection includes episodes 15 and 16, all 745 rows and both sides of the cut. The command line accepts the same original IDs. A partial source group is rejected.
+
+```sh
+python3 field.py ./snapshot --inspect --episodes=15,16
+python3 field.py ./snapshot ./pair --local --episodes=15,16
+python3 field.py ./snapshot --verify ./pair
+```
+
+The planner accepts up to 10,000 episodes and 5,000,000 rows in the source index. A batch fills in order of first episode ID until the next recording would exceed the selected count, 500 episodes or 25,000 rows. An oversized recording occupies a blocked batch so you can reach the next one. File and byte limits still apply. The v2.1 JSONL limit is 8 MiB. The v3.0 browser selection uses up to 4,096 index files and 64 MiB of metadata. A batch can exceed the CSV or video budget even if its row count fits. Choose fewer recordings or cameras.
+
+- v2.1 batches read the standard per-episode Parquet tables and MP4s for the selected cuts. The receipt covers those files and the original metadata.
+- v3.0 batches read all telemetry shards in blocks, check the declared episode counts and retain samples only for selected IDs. The converter checks for overlapping camera spans across the index. Shared MP4s can include other episodes. Their first frame in the preview can precede the selected cut. The receipt includes the full telemetry files and the camera shards used. Verification checks the original batch, without decoding video again.
+- Signal values, timestamps, tasks and camera decoding are checked for the selected episodes. The other recordings still require their own review. The project does not combine or deduplicate exports across batches.
+
 ### Prepare on this computer
 
 For unpublished recordings, use the full station on macOS or Linux. Open the folder, choose views and check the file count and size shown under **Private recording**. Review that selection before choosing **Prepare on this computer**. Previewing alone keeps the files in your browser. The website and portable reviewer support the command line instead.
@@ -130,7 +153,7 @@ python3 scripts/robotics/field.py /path/to/snapshot /path/to/new-folder \
   --slug arm --name 'Arm recordings' --license CC-BY-4.0
 ```
 
-The converter stages the clips before writing the field manifest. It will not replace an existing output directory. Select **Open prepared folder** in the inspection panel or **Open LeRobot folder** and choose the newly prepared directory, one manifest per folder. The browser verifies video digests. The converter expects standard LeRobot v2.1 episode MP4s or v3.0 indexed camera chunks, contiguous zero-based frame numbers, regular 1–120 Hz timing, one task per episode, one to six cameras with distinct names and numeric action and state arrays. It converts telemetry to float32 for export. Current limits include 25,000 telemetry rows, 500 episodes, 64 channels per vector, 8 MiB CSV, 15 MiB manifest and 64 MiB per proxy. Use the raw log importer to inspect incomplete trajectories. In the full source package, run `npm run audit:field` to reproduce the bundled audit summaries and draft ZIPs.
+The converter stages the clips before writing the field manifest. It will not replace an existing output directory. Select **Open prepared folder** in the inspection panel or **Open LeRobot folder** and choose the newly prepared directory, one manifest per folder. The browser verifies video digests. The converter expects standard LeRobot v2.1 episode MP4s or v3.0 indexed camera chunks, contiguous zero-based frame numbers, regular 1–120 Hz timing, one task per episode, one to six cameras with distinct names and numeric action and state arrays. It converts telemetry to float32 for export. Per-project limits include 25,000 telemetry rows, 500 episodes, 64 channels per vector, 8 MiB CSV, 15 MiB manifest and 64 MiB per proxy. Use the raw log importer to inspect incomplete trajectories. In the full source package, run `npm run audit:field` to reproduce the bundled audit summaries and draft ZIPs.
 
 When there is no label file, open **Ready for label mining** to check which camera and action channel will supply the grip evidence. A **Motion audit only** message explains any incompatible metadata. The [mining guide](mining.md#supported-30-hz-recordings) lists calibrated channel names, camera roles and tasks. Reordered channels and sparse episode IDs keep their source order in the CSVs and arrays.
 
