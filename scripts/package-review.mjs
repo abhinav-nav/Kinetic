@@ -4,6 +4,7 @@ import {build} from 'esbuild'
 import {zipSync,unzipSync} from 'fflate'
 import {existsSync,lstatSync,mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {posix} from 'node:path'
 import {execFileSync} from 'node:child_process'
 
 // Capture only synthetic fixtures, once, before reading any local config.
@@ -85,8 +86,14 @@ for(const key of ['ur5','so101','d1v1']){
  }
 }
 if(recordings.size!==256)throw Error('Incomplete camera index.')
-copy('docs/field.md')
-copy('docs/mining.md')
+// Keep the guide usable when the portable folder is the only installation.
+function guide(name){
+ const path='docs/'+name+'.md'
+ if(!lstatSync(path).isFile())throw Error('Expected a regular guide.')
+ return readFileSync(path,'utf8').replaceAll('http://127.0.0.1:4173/','http://127.0.0.1:4174/')
+}
+put('docs/field.md',guide('field').replace('[team workspace](workspace.md)','team workspace guide in the source edition (`docs/workspace.md`)'))
+put('docs/mining.md',guide('mining').replace('[desktop labeler](../scripts/semantic/labeler-guide.md)','desktop labeler (see `README.md` in the separate `Kinetic-labeler.zip`)'))
 copy('scripts/semantic/read_training.py')
 copy('scripts/semantic/forecast.py')
 copy('scripts/robotics/field.py')
@@ -94,7 +101,20 @@ if([...files.keys()].filter(k=>k.endsWith('.mp4')&&!recordings.has(k)).length!==
 copy('src/type/OFL.txt','licenses/questrial.txt')
 copy('scripts/launch.mjs','launch.mjs')
 copy('scripts/robotics/align.py')
-copy('docs/reviewer.md','README.md')
+put('README.md',guide('reviewer').replace(/\]\((field|mining)\.md/g,'](docs/$1.md'))
+for(const [path,bytes] of files){
+ if(!path.endsWith('.md'))continue
+ for(const [,link] of bytes.toString().matchAll(/\]\(([^)\n]+)\)/g)){
+  if(/^https?:\/\//.test(link))continue
+  const [file,anchor]=link.split('#')
+  const target=file?posix.join(posix.dirname(path),decodeURIComponent(file)):path
+  const doc=files.get(target)
+  if(!doc)throw Error('Missing portable guide link in '+path+': '+link)
+  if(!anchor||!target.endsWith('.md'))continue
+  const sections=[...doc.toString().matchAll(/^#+ (.+)$/gm)].map(([,title])=>title.toLowerCase().replace(/[^\w -]/g,'').trim().replaceAll(' ','-'))
+  if(!sections.includes(anchor))throw Error('Missing portable guide section in '+path+': '+link)
+ }
+}
 for(const n of ['react','react-dom','scheduler','lucide-react','ws','zod','fflate','vite','three']){
  copy('node_modules/'+n+'/LICENSE'+(n==='vite'?'.md':''),'licenses/'+n+'.txt')
 }

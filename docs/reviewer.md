@@ -12,13 +12,13 @@ There is no npm install, cloud account or device permission needed for this walk
 
 ## Try the product
 
-Select **Try product** to inspect [UR5 episode 16](http://127.0.0.1:4174/?station&set=ur5&episode=16&labels). Compare the cut, check the grip and the placement, and confirm or exclude the proposal. **Prepare split** uses confirmed labels by default in this view. The draft option also includes pending proposals that cleared the automated checks. Saved Sarvam inference is available offline. See [methods](docs/mining.md) and the included Python reader.
+Select **Try product** to inspect [UR5 episode 16](http://127.0.0.1:4174/?station&set=ur5&episode=16&labels). Compare the cut, check the grip and the placement, and confirm or exclude the proposal. **Prepare split** uses confirmed labels by default in this view. The draft option also includes pending proposals that cleared the automated checks. Saved Sarvam inference is available offline. See [methods](mining.md) and the included Python reader.
 
 Before any decisions, **Prepare split** previews draft counts. Use **Review episode 16** to check the return or **Compare draft grips** to include pending proposals and compare measured paths. The comparison leaves labels pending. **Back to split** restores the settings. Clear **Include unreviewed episodes as a draft** to restrict the download to reviewed data. The omission list explains why each episode stays out and can open the exact flagged source of a blocked return.
 
 **Compare wrist grips** inside the cut comparison opens a pair of recorded frames. In episode 16, select the earlier blue grip at episode 15 F337 to review that exact camera frame. If the earlier object, observed action or camera evidence is disputed, **Linked holds** shows the recovery that depends on it. A linked hold pauses a saved confirmation and keeps that label out of semantic splits until the earlier dispute is resolved. Reopening the split dialog always starts with drafts off.
 
-Choose **Flag label** to pin a concern to the current camera frame. A saved flag blocks the episode from every split, including drafts. **Export flags** produces JSONL for a separate review. Use **Import** on the same dataset to preview any decisions that would be replaced. See [how to reopen a flag](docs/mining.md#flag-a-label-for-correction).
+Choose **Flag label** to pin a concern to the current camera frame. A saved flag blocks the episode from every split, including drafts. **Export flags** produces JSONL for a separate review. Use **Import** on the same dataset to preview any decisions that would be replaced. See [how to reopen a flag](mining.md#flag-a-label-for-correction).
 
 **Inspect one action at a time.** In UR5 episode 14 choose **Compare the cut**. The first wrist image supports a blue cube placement at F42–124. The second supports a possible return of the red cylinder at F216–311. The opening command falls outside each interval. Use **Compare wrist grips** to check the earlier red grip at episode 13 F112. The scene change and color match provide evidence for the proposal. Confirming an instruction does not certify physical success.
 
@@ -28,13 +28,13 @@ When a UR5 split includes usable returns and placements, **Grip targets** shows 
 
 In **Prepare split**, expand **Task coverage** to inspect instructions unique to validation. Open **NumPy** to adjust the observation and action lengths or disable arrays. Extract a confirmed labelled split, install NumPy and run `python3 read_training.py . --arrays` in the extracted folder. Use the included masks to remove padded actions from the loss. For an explicitly requested draft, append `--allow-draft` to inspect unconfirmed data.
 
-Open [Motion audit](http://127.0.0.1:4174/?station). Inspect the rotation change between frames 20 and 21. Toggle Wrist, open Prepare split and see how the source groups affect the holdout. Select the title to switch to the SO-101 cube transfers. Use **Export review** to save notes and decisions, and **Import** on the matching dataset to resume. See [dataset sources, credits, methods and limits](docs/field.md).
+Open [Motion audit](http://127.0.0.1:4174/?station). Inspect the rotation change between frames 20 and 21. Toggle Wrist, open Prepare split and see how the source groups affect the holdout. Select the title to switch to the SO-101 cube transfers. Use **Export review** to save notes and decisions, and **Import** on the matching dataset to resume. See [dataset sources, credits, methods and limits](field.md).
 
-Choose **Open LeRobot folder** for a [prepared local recording](docs/field.md). A folder without labels shows a local compatibility check. Expand it to inspect the camera roles and gripper indices or find out why mining is unavailable. To generate labels, use the [source edition instructions](docs/mining.md#bring-a-compatible-recording).
+Choose **Open LeRobot folder** for a [prepared local recording](field.md). A folder without labels shows a local compatibility check. Expand it to inspect the camera roles and gripper indices or find out why mining is unavailable. To generate labels, use the [source edition instructions](mining.md#bring-a-compatible-recording).
 
 Imported CSV and JSONL logs open in Signals. The optional three-axis model is illustrative. Use it only for matching joint offsets in radians. Overview keeps your work in memory as you switch station tools. For installed datasets, **Save review in this tab** can restore decisions and notes on reload. Uncheck it to clear that dataset’s tab copy. Imports stay in memory until you select **Save project**. A saved project includes copies of imported recordings and review data in this browser profile. Wait for **Saved** and open **Projects** to resume. Export a backup before moving devices or clearing site data.
 
-For a semantic split with arrays, **Camera inputs** shows the RGB tensor shape. Copy the selected camera clips into the ZIP or point the Python reader to this reviewer's `dist/assets` folder for built-in recordings. [Check the camera batches](docs/mining.md#camera-observations).
+For a semantic split with arrays, **Camera inputs** shows the RGB tensor shape. Copy the selected camera clips into the ZIP or point the Python reader to this reviewer's `dist/assets` folder for built-in recordings. [Check the camera batches](mining.md#camera-observations).
 
 ## Check a disputed return
 
