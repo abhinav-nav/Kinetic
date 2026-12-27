@@ -1,6 +1,6 @@
 import {cameraRoles,robotChannels} from './recordingLayout.ts'
 import React,{lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState} from 'react'
-import {ArrowUpRight,ArrowUpFromLine,Box,ChartNoAxesCombined,Check,ChevronLeft,ChevronRight,ChevronsUpDown,CircleAlert,Download,FileUp,Flag,Info,MessageSquare,Pause,Play,RotateCcw,SkipBack,SkipForward,X} from 'lucide-react'
+import {ArrowUpRight,ArrowUpFromLine,Box,ChartNoAxesCombined,Check,ChevronLeft,ChevronRight,ChevronsUpDown,CircleAlert,Download,FileUp,Flag,Info,MessageSquare,PanelsTopLeft,Pause,Play,RotateCcw,SkipBack,SkipForward,X} from 'lucide-react'
 import {trajectoryLimits,type TrajectoryEpisode as Episode} from './trajectoryAudit.ts'
 import {dataset,localLog,decide,issueRow,names,reviewFile,scale,series,type Dataset,type Decision} from './desk.ts'
 import {collections,sourceURL,loadField,importFolder,type Key,type Field,type Clip,type FieldResult} from './field.ts'
@@ -8,6 +8,7 @@ import {LocalOrigin} from './LocalOrigin.tsx'
 import {fromField,command,PreparedReviewError,restoreReview,queue,reviewed as isReviewed} from './desk.ts'
 import {gripTiming,type Timing} from './gripTiming.ts'
 import {TravelPanel} from './TravelPanel.tsx'
+import {PairedRecording,viewName} from './PairedRecording.tsx'
 import {Recording,type Excerpt} from './Recording.tsx'
 import {ForecastEvidence,forecastFor,type ForecastCase} from './Forecast.tsx'
 import {FlagEditor,FlagPreview} from './FlagEditor.tsx'
@@ -97,8 +98,8 @@ function FolderCheck({result}:{result:NonNullable<Field['inspection']>}){
 }
 
 type Pin={frame:number,camera:number,axis?:number}
-function EpisodePlayer({ep,timing,label,queueOpen,forecast,initialPin,blocker,dependent,related,accepted,flag,example,field,clip,sibling,onSibling,reportDecision,reviewed,note,annotate,undo,canUndo}:{
- ep:Episode,timing?:{data:FieldResult,audit:Timing},label?:Label,queueOpen:boolean,forecast?:ForecastCase,initialPin?:Pin,blocker?:LabelFlag,dependent?:RecoveryLink,related:(n:number,pin?:Pin)=>void,accepted?:string,example:boolean,field?:Field,clip?:Clip,sibling?:Clip,onSibling:()=>void,reportDecision:(d:Decision|undefined,accept?:boolean,flag?:LabelFlag)=>void,flag?:LabelFlag,reviewed?:Decision,note:string,
+function EpisodePlayer({ep,paired,pair,timing,label,queueOpen,forecast,initialPin,blocker,dependent,related,accepted,flag,example,field,clip,sibling,onSibling,reportDecision,reviewed,note,annotate,undo,canUndo}:{
+ ep:Episode,paired:boolean,pair:(on:boolean)=>void,timing?:{data:FieldResult,audit:Timing},label?:Label,queueOpen:boolean,forecast?:ForecastCase,initialPin?:Pin,blocker?:LabelFlag,dependent?:RecoveryLink,related:(n:number,pin?:Pin)=>void,accepted?:string,example:boolean,field?:Field,clip?:Clip,sibling?:Clip,onSibling:()=>void,reportDecision:(d:Decision|undefined,accept?:boolean,flag?:LabelFlag)=>void,flag?:LabelFlag,reviewed?:Decision,note:string,
  annotate:(text:string)=>void,undo:()=>void,canUndo:boolean
 }){
  const [issueIndex,inspect]=useState(0),issue=ep.issues[issueIndex]
@@ -177,15 +178,25 @@ function EpisodePlayer({ep,timing,label,queueOpen,forecast,initialPin,blocker,de
   document.addEventListener('keydown',key);document.addEventListener('visibilitychange',pause)
   return ()=>{document.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',pause)}
  })
+ const canPair=clip?.cameras.length===2
+ const showPair=mode==='camera'&&canPair&&paired
+ function togglePair(){
+  play(false);show('camera');pair(!showPair)
+  if(!showPair&&window.matchMedia('(max-width:720px)').matches){
+   requestAnimationFrame(()=>document.querySelector('.pc-stage')?.scrollIntoView({block:'start'}))
+  }
+ }
  const channels=<Channels {...{ep,row,axis,seek,select}}/>
  const hold=ep.status==='hold'
  const maxAxis=Math.max(ep.actionWidth,ep.stateWidth??0,axis+1)
  return <>
   <div className="dk-review">
-   <div className="dk-stage">
+   <div className={'dk-stage'+(showPair?' pc-stage':'')}>
     <div className="dk-camera">
      <div className="dk-view">
-      {field?field.pack.cameras.map((name,i)=><button key={i} aria-pressed={mode==='camera'&&camera===i} onClick={()=>chooseCamera(i)}>{name==='handeye'?'Wrist':name[0].toUpperCase()+name.slice(1)}</button>):<button aria-pressed={mode==='arm'} disabled={!compatible} title={compatible?'Fixed reach model. Three joint offsets in radians':'Needs at least three channels'} onClick={()=>{if(!example)describe(true);show('arm')}}><Box/>3D view</button>}
+      {field?field.pack.cameras.map((name,i)=><button key={i} aria-pressed={mode==='camera'&&camera===i} onClick={()=>chooseCamera(i)}>{viewName(name)}</button>):<button aria-pressed={mode==='arm'} disabled={!compatible} title={compatible?'Fixed reach model. Three joint offsets in radians':'Needs at least three channels'} onClick={()=>{if(!example)describe(true);show('arm')}}><Box/>3D view</button>}
+      {canPair&&<button className="pc-switch" aria-pressed={!!showPair} aria-label="Pair cameras" onClick={togglePair}
+       title={showPair?'Show only the selected camera':'Compare both cameras on one timeline'}><PanelsTopLeft/> Pair</button>}
       <button aria-pressed={mode==='signals'} onClick={()=>{play(false);show('signals');describe(false)}}><ChartNoAxesCombined/>Signals</button>
      </div>
      {!field&&<div className="dk-select">
@@ -197,10 +208,11 @@ function EpisodePlayer({ep,timing,label,queueOpen,forecast,initialPin,blocker,de
       <button title="Model details" aria-label="Model details" aria-expanded={info} onClick={()=>describe(!info)}><Info/></button>
      </div>}
     </div>
-    {mode==='camera'&&field&&cam?<Recording key={cam.file} file={cam.file} {...{field,row,last,playing,speed,setRow,play,excerpt}}/>:mode==='signals'?channels:<Suspense fallback={<div className="dk-loading">Preparing 3D view…</div>}>
+    {showPair&&field&&clip?<PairedRecording labels={!!label} {...{field,clip,camera,row,playing,speed,excerpt,setRow,play}}
+     choose={chooseCamera} single={k=>{chooseCamera(k);pair(false)}}/>:mode==='camera'&&field&&cam?<Recording key={cam.file} file={cam.file} {...{field,row,last,playing,speed,setRow,play,excerpt}}/>:mode==='signals'?channels:<Suspense fallback={<div className="dk-loading">Preparing 3D view…</div>}>
       <Arm episode={ep} index={row} source={source} fallback={channels}/>
     </Suspense>}
-    {excerpt&&<div className="dk-stamp ml-preview" role="status">{excerpt.index===undefined?'Forecast':'Grip '+(excerpt.index+1)} · F{excerpt.from}–{excerpt.through}</div>}
+    {excerpt&&!showPair&&<div className="dk-stamp ml-preview" role="status">{excerpt.index===undefined?'Forecast':'Grip '+(excerpt.index+1)} · F{excerpt.from}–{excerpt.through}</div>}
     {mode==='arm'&&<div className="dk-stamp"><i/> Simulated path</div>}
     {info&&<div className="dk-help"><button onClick={()=>describe(false)} aria-label="Close model details"><X/></button>
      <strong>Reach model</strong><p>This illustrative arm uses the first three channels as joint offsets in radians. It assumes a fixed base and a vertical tool. Use Signals for other robots or units.</p>
@@ -311,6 +323,11 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  const [snapshot,scan]=useState<File[]>()
  const folder=useRef<HTMLInputElement>(null)
  const field=data.field,pack=field?.pack,clip=pack?.episodes[data.episode]
+ const [paired,pair]=useState(()=>{
+  const q=new URLSearchParams(location.search)
+  return !!field?.key&&!field.files&&!initial.project&&clip?.cameras.length===2&&
+   q.has('pair')&&q.get('set')===field.key&&q.get('episode')===String(clip?.id)
+ })
  const [viewLabels,setView]=useState(()=>{
   const params=new URLSearchParams(location.search)
   if(initial.project)return params.has('queue')?params.get('view')!=='motion'&&!!field?.annotations:initial.project.labels
@@ -325,10 +342,13 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  // Each episode mounts a fresh player. Consume an explicit camera jump only on arrival.
  const [arrival,arrive]=useState<Pin|undefined>(()=>{
   const params=new URLSearchParams(location.search),number=params.get('grip')
-  if(!labels||!pack||!field?.key||field.files||params.has('forecast')||params.get('episode')!==String(clip?.id))return
+  if(!pack||!field?.key||field.files||params.has('forecast')||params.get('episode')!==String(clip?.id))return
   const exact=params.get('frame')
-  if(exact&&/^(0|[1-9]\d*)$/.test(exact)&&clip&&Number(exact)<clip.frames)return {frame:Number(exact),camera:cameraRoles(pack).wrist}
-  if(!number||!/^[1-9]\d*$/.test(number))return
+  if((labels||paired)&&exact&&/^(0|[1-9]\d*)$/.test(exact)&&clip&&Number(exact)<clip.frames){
+   const selected=paired?pack.cameras.indexOf(params.get('camera')??''):-1
+   return {frame:Number(exact),camera:selected>=0?selected:cameraRoles(pack).wrist}
+  }
+  if(!labels||!number||!/^[1-9]\d*$/.test(number))return
   const event=batch.labels[data.episode]?.events[Number(number)-1]
   if(event)return {frame:event.frame,camera:cameraRoles(pack).wrist}
  })
@@ -347,9 +367,9 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   }
   if(route!==''&&route!=='project')return
   if(browserOnly&&(field?.files||data.file)){history.replaceState(null,'','/?station=import');return}
-  if(field?.key)history.replaceState(null,'','/?station&set='+field.key+'&episode='+clip!.id+(labels?'&labels':'')+(forecast?.key?'&forecast='+forecast.step:'')+(filter==='all'?'':'&queue='+filter))
+  if(field?.key)history.replaceState(null,'','/?station&set='+field.key+'&episode='+clip!.id+(labels?'&labels':'')+(paired?'&pair':'')+(forecast?.key?'&forecast='+forecast.step:'')+(filter==='all'?'':'&queue='+filter))
   else if(!data.report.synthetic)history.replaceState(null,'','/?station')
- },[cache,data,field,clip,labels,filter,forecast])
+ },[cache,data,field,clip,labels,paired,filter,forecast])
  const [replace,ask]=useState<Dataset>()
  const [comparison,compare]=useState<{incoming:Dataset,name:string}>()
  const [incoming,preview]=useState<ReturnType<typeof previewFlags>>()
@@ -412,6 +432,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   const hasDecisions=Object.values(checks).some(c=>c.decision||c.note?.trim())
   const replacingEdits=data.project?data.project.saved!==checks||next.report===report&&hasDecisions:hasDecisions
   if(!force&&replacingEdits){ask(next);return}
+  if(next.report!==report)pair(false)
   if(next.report!==report&&next.field?.files&&next.field.annotations)setView(true)
   track(undefined);toggleSplit(false);resetStudy(undefined);update(next);bump(n=>n+1);ask(undefined);choose('all');remember(undefined);say('');fail('')
  }
@@ -621,7 +642,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
     {stageFilter(filter)&&!!total?<div className="dk-meter">{filter==='ready'?'Ready for review':filter==='attention'?'Needs attention':'Reviewed'} · {total} {total===1?'episode':'episodes'} · {visible.reduce((sum,row)=>sum+row.v.frameCount,0).toLocaleString('en-US')} rows</div>:filter==='linked'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>Resolve the earlier grip</div>:filter==='flagged'&&!!total?<div className="dk-meter ml-awaiting"><Flag/>{total===1?'One flag to resolve':total+' flags to resolve'}</div>:!!total&&<div className="dk-meter"><progress aria-label="Reviewed episodes" value={done} max={total}/><span>{done===total?filter==='all'?'Review complete':'Selection reviewed':done+' / '+total+' reviewed'}</span>
      {filter==='all'&&work.attention>0&&<button className="eq-needs" onClick={()=>filterBy('attention',labels,true)}>{work.attention} to check <ArrowUpRight/></button>}</div>}
    </div>
-   {!!visible.length&&<EpisodePlayer timing={timing} queueOpen={queueOpen||splitOpen||!!snapshot||receipt||!!comparison} initialPin={arrival??(labels&&isWorkFilter(filter)?labelPin(data,episode):undefined)} forecast={forecast} blocker={labels?linkedHold(data,episode):undefined} dependent={dependent?.prior===idx?dependent:undefined} key={revision+':'+idx+':'+labels+':'+jump} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} flag={review?.flag} related={(n,pin)=>{arrive(pin);follow(pack!.episodes.findIndex(c=>c.id===n))}} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
+   {!!visible.length&&<EpisodePlayer {...{paired,pair}} timing={timing} queueOpen={queueOpen||splitOpen||!!snapshot||receipt||!!comparison} initialPin={arrival??(labels&&isWorkFilter(filter)?labelPin(data,episode):undefined)} forecast={forecast} blocker={labels?linkedHold(data,episode):undefined} dependent={dependent?.prior===idx?dependent:undefined} key={revision+':'+idx+':'+labels+':'+jump} label={labels?batch?.labels[episode]:undefined} accepted={review?.accepted} flag={review?.flag} related={(n,pin)=>{arrive(pin);follow(pack!.episodes.findIndex(c=>c.id===n))}} ep={ep} example={!!report.synthetic} {...{field,clip,sibling}} onSibling={()=>follow(pack!.episodes.indexOf(sibling!))} reviewed={review?.decision} reportDecision={decision} canUndo={!!undo} undo={revert}
     note={review?.note??''} annotate={note=>update({...data,checks:{...checks,[idx]:{...review,note}}})}/>}
    {!visible.length&&<div className="dk-review ml-empty"><h3>No episodes match this filter</h3><p>Choose another filter to continue reviewing.</p></div>}
   </div>

@@ -9,6 +9,17 @@ Open **Try product**. The dataset title switches between three pinned LeRobot da
 3. **SO-101 → Episode 27.** Inspect the opening dwell and the ending from frame 349 to 421. Both the six commands and six observed channels stay constant in each interval. Optional trimming keeps six samples of context plus the boundary pose. Across this dataset, 74 intervals in 48 episodes yield 1,964 candidate rows out of 19,178. Keep pauses needed by the task. The publisher describes these demonstrations as successful.
 4. **Repeated frames** cycles through consecutive identical decoded images in the source wrist stream. Of 703 such pairs, 695 have unchanged logged state. These are observations, with no automatic exclusion. Re-encoded viewing copies can have slightly different pixels.
 
+## Pair camera views
+
+Open [episode 16 at the blue cube grip](http://127.0.0.1:4173/?station&set=ur5&episode=16&labels&pair&frame=155&camera=wrist). On any two-camera episode, choose **Pair** to place scene and wrist views on the same episode timeline. The scene appears first even when the folder lists the wrist first. On phones the cameras stack. The D1V1 recordings have a single wrist view.
+
+- **Play grip 1** covers F125 through F275 on this episode. Change playback speed, scrub or step through the gripper trace. Pause and wait for **Aligned at F…** before comparing images. That message requires both clips to have an image ready at the requested sample.
+- Select a view to pause and choose the camera used for a new flag. Reopening a flag preserves its pin until you explicitly move it. **Source** is the original video frame, including the episode start offset. **Frame link** opens a copyable URL for a paused reference episode. It includes the dataset, episode, display mode, sample and selected camera. Local folders, project IDs, notes and decisions stay out of the URL. A loopback address works only on the same computer.
+- Open [SO-101 episode 23 at F1](http://127.0.0.1:4173/?station&set=so101&episode=23&labels&pair&frame=1&camera=handeye). The wrist image at source frame 9,581 repeats its predecessor while the fixed image differs. **Next repeat** jumps within the selected camera, wrapping at the end. Repeats come from the original decoded images and do not automatically exclude data.
+- Both prepared clips use the same sample index. During playback Kinetic compares the media clocks and indicates a one-frame difference. If they drift further apart it stops both and tries the earlier sample. If a clip is missing, short or stalls, retry or choose one view. The browser can present images at slightly different times even when media clocks agree. The check cannot establish hardware synchronization or physical contact.
+
+The **Paired** queue filter identifies related cuts of one recording. **Pair** above the player shows two views of one cut.
+
 ## Grip timing
 
 Open **Grip timing** above the signal trace. Pick **UR5 → Episode 16** for an example. The first wrist frame shows the close command at F137. The middle frame at F155 supplied the crop for Sarvam Clef. The third shows F170, the first frame that met the sustained 90% travel rule. The blue cube is clearer in the earlier image.

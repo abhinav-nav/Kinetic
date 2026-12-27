@@ -1,0 +1,65 @@
+.dk .pc-switch svg{width:14px;height:14px}
+.dk .dk-stage.pc-stage{display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#151a20;color:#eef2f6;min-height:clamp(318px,39svh,540px);gap:10px;padding:12px}
+.dk .pc-stage .dk-camera{position:static}
+.dk .pc-stage .dk-view{background:#272e35;border-color:#373e45;box-shadow:none}
+.dk .pc-stage .dk-view button{color:#e0e4e9}
+.dk .pc-stage .dk-view button:hover{background:#353f49;color:white}
+.dk .pc-stage .dk-view button[aria-pressed=true]{color:#17212a;background:white}
+.dk .pc-stage .dk-view .pc-switch[aria-pressed=true]{background:#bcf7da;color:#113c2c}
+.pc-panes{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.dk .pc-panes .pc-view{display:grid;position:relative;grid-template-rows:minmax(0,1fr) auto;justify-content:stretch;align-items:stretch;gap:0;border-radius:7px;background:#080a0c;color:#eff4f9;padding:0;border:1px solid #3a4048;overflow:hidden;min-height:0}
+.dk .pc-panes .pc-view:hover{border-color:#99a5b1}
+.dk .pc-panes .pc-view:focus-visible{outline-offset:-3px;outline:3px solid #9cccfc}
+.dk .pc-panes .pc-view[aria-pressed=true]{border-color:#83dcb5}
+.pc-image{position:relative;display:block;grid-row:1;min-height:0}
+.pc-film{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.pc-caption{grid-row:2;display:flex;align-items:center;gap:8px;padding:9px 10px;min-height:34px;background:#252b32;font-size:12px;line-height:1.2}
+.pc-caption b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:540}
+.pc-view[aria-pressed=true] .pc-caption{background:#193b32}
+.pc-selected{font-size:11px;font-weight:460;color:#a9f1cd}
+.pc-original{margin-left:auto;color:#cdd6de;font:11px var(--code);white-space:nowrap;flex:none}
+.pc-original em{color:#ffca83;background:#4a3621;border-radius:4px;padding:2px 4px;font:500 11px var(--body);margin-right:5px}
+.pc-strip,.pc-clock,.pc-error>div{display:flex;align-items:center;gap:7px}
+.pc-strip{min-height:22px;justify-content:space-between;font-size:12px;font-variant-numeric:tabular-nums;color:#c9d1da}
+.pc-clock{color:#e3edf3}
+.pc-clock:before{content:'';display:block;background:#7cdaad;width:6px;height:6px;border-radius:50%}
+.pc-clock[data-alert=true]:before{background:#ffc17a}
+.dk .pc-strip button{color:#ffce8d;font-size:12px;background:transparent;min-height:24px}
+.dk .pc-strip button:hover{color:white;text-decoration:underline;background:transparent}
+.pc-strip svg{width:14px}
+.pc-error{position:absolute;inset:0;padding:10px;display:grid;place-content:center;justify-items:center;gap:12px;background:#101721df;font-size:14px;text-align:center;z-index:1;overflow-wrap:anywhere}
+.dk .pc-error button{padding:9px 12px;color:#223042;background:white}
+@media (max-width:720px){
+ .dk .dk-stage.pc-stage{min-height:clamp(422px,125vw,665px);gap:8px;padding:9px}
+ .pc-panes{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:7px}
+ .pc-caption{padding:6px 9px;min-height:26px}
+ .pc-strip,.dk .pc-strip button{font-size:11px}
+ .pc-strip{flex-wrap:wrap;row-gap:4px}
+ .dk .dk-camera .dk-view:has(.pc-switch) button{padding-inline:7px}
+}
+@media(max-width:390px){
+ .dk .dk-camera .dk-view:has(.pc-switch) button{padding-inline:6px;gap:3px}
+ .dk .dk-camera .dk-view:has(.pc-switch) svg{display:none}
+ .pc-caption{font-size:11px;gap:5px}
+ .pc-original,.pc-original em{font-size:10px}
+}
+.dk .pc-link{position:absolute;top:12px;right:14px;z-index:2}
+.dk .pc-link>button{min-height:36px;padding:5px 9px;color:#edf2fc;font-size:12px}
+.dk .pc-link>button:hover{background:#2c343e}
+.dk .pc-link dialog{border:0;padding:19px;background:white;border-radius:14px;max-width:min(380px,92vw);margin:auto;color:#162432;font-size:14px}
+.pc-link dialog::backdrop{background:#0b172555}
+.pc-link dialog>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pc-link dialog>div b{font-size:16px}
+.pc-link dialog p{margin-top:8px;line-height:1.45;color:#485260}
+.pc-link dialog input{width:100%;padding:9px;margin-block:14px;border:1px solid #ccd5df;border-radius:6px;color:#334251;font-size:14px}
+.dk .pc-link dialog button{padding:8px}
+.dk .pc-link dialog>div:last-child button{color:white;background:#151a20;padding:10px 14px;flex-shrink:0}
+.pc-link dialog [role=status]{font-size:13px;color:#135d42}
+@media(max-width:720px){
+ .dk .pc-link{top:8px;right:9px}
+ .dk .pc-link>button{min-height:32px}
+}
+@media(max-width:500px){
+ .pc-link>button span{display:none}
+ .pc-link dialog input{font-size:16px}
+}

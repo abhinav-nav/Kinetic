@@ -8,6 +8,8 @@
 
 **[Try product](http://127.0.0.1:4173/?station&set=ur5&episode=16&labels)** opens a proposed recovery on a real UR5 wrist frame. Select **Compare the cut** to compare the preceding recording with this segment. Confirm the label after checking the footage, then choose **Prepare split**. Each confirmation is attached to the exact run and instruction. Export review JSON to resume later. [Read the Sarvam pipeline and benchmark](docs/mining.md).
 
+**[Watch both cameras](docs/field.md#pair-camera-views).** Open [UR5 episode 16](http://127.0.0.1:4173/?station&set=ur5&episode=16&labels&pair&frame=155&camera=wrist) and play the grip. Pause on a sample, select a view for a flag, or copy a link to the reference frame. The same controls work with a prepared two-camera folder. Private files stay in the browser and have no frame links.
+
 **[Compare a wrist image to the gripper trace](docs/field.md#grip-timing).** In episode 16, open **Grip timing** above the trace. Inspect the close command at F137, the crop used by Clef at F155 and the measured 90% crossing at F170. Scrub a third view, open a frame for review or verify the timing report for all 78 UR5 intervals.
 
 **[Plan reviews for a split](docs/mining.md#plan-reviews-for-a-split).** In **Prepare split → Plan reviews**, choose a motion forecast or a UR5 grip study. See which independent recordings are missing, open a proposed label at its wrist frame and return to the plan after deciding. Each review updates the counts without moving recordings between partitions.

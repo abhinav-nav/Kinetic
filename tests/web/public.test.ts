@@ -740,3 +740,40 @@ test('guest compares a reindexed project with a reference, then blocks a filtere
  await second.getByText(/Open a recording or start with a reference/).waitFor()
  assert.equal(await second.getByRole('region',{name:'Saved projects'}).count(),0)
 })
+
+test('paired guest review uses both local blobs in scene and wrist order and sends a flag to the original camera index',async t=>{
+ const {page,click,download}=await session(t)
+ const folder=join(dir,'pair-reversed')
+ const fixture=writeFixture(folder,'ur5',[15,16],'local')
+ fixture.attach()
+ await page.setViewportSize({width:390,height:844})
+ await page.goto(base+'/?station=import')
+ const external:string[]=[]
+ page.on('request',r=>{if(r.url().includes('.mp4'))external.push(r.url())})
+ await page.getByLabel('Prepared LeRobot folder').setInputFiles(folder)
+ await click('Episode '+sparseId(16)+' Recovery')
+ await click('Pair cameras')
+ await page.getByText('Aligned at F155').waitFor()
+ assert.equal(await page.getByRole('button',{name:'Frame link',exact:true}).count(),0)
+ assert.deepEqual(await page.locator('.pc-caption b').allInnerTexts(),['Global','Wrist'])
+ assert(await page.locator('.pc-stage').evaluate(el=>{
+  const {top,bottom}=el.getBoundingClientRect()
+  return top>=-1&&bottom<=innerHeight
+ }))
+ assert.deepEqual(await page.locator('.pc-film').evaluateAll(els=>els.map(el=>{
+  const v=el as HTMLVideoElement
+  return v.src.startsWith('blob:')&&!v.seeking&&v.readyState>=2&&Math.floor(v.currentTime*30)===155
+ })),[true,true])
+ await click('Select Global view for evidence')
+ await click('Next sample')
+ await page.getByText('Aligned at F156').waitFor()
+ await click('Flag label')
+ await page.getByText('Episode '+sparseId(16)+' · global · F156').waitFor()
+ await page.getByRole('combobox',{name:'Reason',exact:true}).selectOption('evidence')
+ await click('Save flag')
+ const {evidence}=JSON.parse((await download('Export flags')).toString())
+ const original=fixture.p.episodes[1].cameras[1]
+ assert.deepEqual([evidence.view,evidence.frame,evidence.camera,evidence.sha256,evidence.sourceFrame],
+  ['global',156,1,original.sha256,original.first+156])
+ assert.deepEqual(external,[])
+})
