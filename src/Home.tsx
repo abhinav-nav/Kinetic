@@ -124,7 +124,7 @@ function Top(){
     <a href="/?station=projects">Projects</a>
     {full?<a href="/cloud">Cloud fit <ArrowUpRight/></a>:<a href="/?station&set=ur5">Trajectory audit <ArrowUpRight/></a>}
    </nav>
-   {studio?<a className="login" href="/train">Train a policy <ArrowUpRight/></a>:hosted?<a className="login" href={intake}>Open my data <ArrowUpRight/></a>:document.documentElement.dataset.edition==='review'?<a className="login" href="/?sample">Sample review <ArrowUpRight/></a>:<a className="login" href="/?station=workspace">Log in <ArrowUpRight/></a>}
+   {studio?<a className="login" href={full?"/studio":"/train"}>{full?"Open Studio":"Train a policy"} <ArrowUpRight/></a>:hosted?<a className="login" href={intake}>Open my data <ArrowUpRight/></a>:document.documentElement.dataset.edition==='review'?<a className="login" href="/?sample">Sample review <ArrowUpRight/></a>:<a className="login" href="/?station=workspace">Log in <ArrowUpRight/></a>}
    <button className="home-menu" ref={button} onClick={()=>toggle(!menu)} aria-label={menu?'Close menu':'Open menu'} aria-controls="home-nav" aria-expanded={menu}>{menu?<X/>:<Menu/>}</button>
  </header>
 }
@@ -241,8 +241,8 @@ export default function Home(){
     <h1>{studio?'From robot data to a trained policy':'Quality control for robot data'}</h1>
     <p>{studio?'Review demonstrations, train on recorded actions and compare held-out errors.':'Find recovery attempts, review task labels and export training data.'}</p>
     <div className="hero-links">
-     {studio?<a className="launch try" href="/train">Train a policy <ArrowUpRight/></a>:<a className="launch try" href={example}>Try product <ArrowUpRight/></a>}
-     <a className="web-import-cta" href={full?'/review':studio?example:intake}>{full?'Correct a label':studio?'Review a recording':'Analyze my own data'} <ArrowUpRight/></a>
+     {studio?<a className="launch try" href={full?"/studio":"/train"}>{full?"Open Studio":"Train a policy"} <ArrowUpRight/></a>:<a className="launch try" href={example}>Try product <ArrowUpRight/></a>}
+     <a className="web-import-cta" href={full?'/review?episode=14#voice':studio?example:intake}>{full?'Try voice review':studio?'Review a recording':'Analyze my own data'} <ArrowUpRight/></a>
     </div>
     <RecoveryPreview href={example}/>
    </section>
@@ -256,9 +256,9 @@ export default function Home(){
     <Sarvam/>
     <section className="section-block" id="station">
      <div className="section-id"><span>03</span> Inside the station</div>
-     {full&&<a className="path" href="/review"><h3>Operator review</h3><p>Read an operator brief, correct a label in your language and decide whether the motion belongs in training.</p><ArrowUpRight/></a>}
+     {full&&<a className="path" href="/review"><h3>Correct a label</h3><p>Read an operator brief, correct a label in your language and decide whether the motion belongs in training.</p><ArrowUpRight/></a>}
     {full&&<a className="path" href="/cloud"><h3>Cloud fit</h3><p>Train from a public Hugging Face dataset or a small LeRobot archive. Download both policies and their evaluation.</p><ArrowUpRight/></a>}
-    {studio&&<a className="path" href="/train"><h3>Policy Studio</h3><p>Train two policies, compare predictions on unseen recordings and download both checkpoints.</p><ArrowUpRight/></a>}
+    {studio&&<a className="path" href="/train"><h3>{full?"Offline trainer":"Policy Studio"}</h3><p>Train two policies, compare predictions on unseen recordings and download both checkpoints.</p><ArrowUpRight/></a>}
      {paths.map(([title,desc,path])=><a className="path" key={path} href={path}>
         <h3>{title}</h3><p>{desc}</p><ArrowUpRight/></a>)}
     </section>

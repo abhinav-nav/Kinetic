@@ -1,5 +1,6 @@
 import SpokenReview from './SpokenReview.tsx'
-import {request,encode} from './operatorClient.ts'
+import {useTrial} from './useTrial.ts'
+import {request,encode,shared} from './operatorClient.ts'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowUpRight,Check,ChevronRight,FileText,Languages,SlidersHorizontal,Upload,Download,Undo2,BookOpen,Camera} from 'lucide-react'
 import {Brand} from './Brand.tsx'
@@ -20,12 +21,13 @@ function saveFile(data:object,name:string){
 }
 export default function OperatorReview(){
  const [origin,fromSpeech]=useState('')
- const [selected,select]=useState(20),[camera,setCamera]=useState(1)
+ const initial=new URLSearchParams(location.search).get('episode')==='14'?14:20
+ const [selected,select]=useState(initial),[camera,setCamera]=useState(1)
  const ep=trainEpisodes.find(e=>e.id===selected)!
  const video=useRef<HTMLVideoElement>(null)
- const [frame,setFrame]=useState(153)
- const [brief,edit]=useState(sample.text),[docOrigin,tag]=useState('Saved Document AI result')
- const [language,setLanguage]=useState(example),[text,change]=useState(example.example)
+ const [frame,setFrame]=useState(initial===14?60:153)
+ const [brief,edit]=useState(initial===14?'Place the blue cube in the storage box. Return the red cylinder to the storage box. Leave all other objects outside the box.':sample.text),[docOrigin,tag]=useState(initial===14?'Example recovery procedure':'Saved Document AI result')
+ const [language,setLanguage]=useState(initial===14?languages[0]:example),[text,change]=useState(initial===14?'':example.example)
  const [translated,setTranslation]=useState<string|null>(null)
  const replay=exampleTranslation(language.code,text)
  const english=language.code==='en-IN'?text:(translated??replay??'')
@@ -37,7 +39,10 @@ export default function OperatorReview(){
  const [choices,setChoices]=useState<Decision[]>([])
  const [broken,markBroken]=useState(false)
  const [confirmed,confirm]=useState(false)
- const permitted=allow&&/^[!-~]{8,512}$/.test(key.trim())
+ const trial=useTrial()
+ const personal=allow&&/^[!-~]{8,512}$/.test(key.trim())
+ const access=personal?key:!allow&&!key&&trial?shared:''
+ const permitted=!!access
  const checking=assess(ep,english,brief)
  const current=choices.find(d=>d.id===ep.id)
  const left=trainEpisodes.filter(t=>(choices.find(c=>c.id===t.id)?.action??(t.hold?'hold':'keep'))==='hold')
@@ -95,15 +100,16 @@ export default function OperatorReview(){
  }
  return <div className="op">
   <header><nav><a href="/" aria-label="Kinetic home"><Brand/></a><span>Operator review</span>
-   <div className="row"><a href="/cloud">Cloud fit</a><a href={choices.length?'/train?review=1':'/train'}>Policy Studio <ArrowUpRight/></a></div>
+   <div className="row"><a href="/studio">Studio</a><a href="/cloud">Cloud fit</a><a href={choices.length?'/train?review=1':'/train'}>Policy Studio <ArrowUpRight/></a></div>
   </nav></header>
   <main>
    <div className="row heading"><div><small>UR5 &nbsp; / &nbsp; TRAINING SPLIT &nbsp; / &nbsp; 43 EPISODES</small>
    <h1>Review the pick sequence</h1></div>
-   <button onClick={()=>open(!ready)} aria-expanded={ready}><SlidersHorizontal/> {permitted?'Live requests enabled':'Connect Sarvam'}</button></div>
+   <button onClick={()=>open(!ready)} aria-expanded={ready}><SlidersHorizontal/> {personal?'Personal connection':access===shared?'Shared trial · change':'Connect Sarvam'}</button></div>
+   {access===shared&&<div className="trial-line"><span><strong>Live trial</strong> · No API key required. {trial?.voice} voice sessions and {trial?.actions} other actions left across all visitors.</span><span>Live buttons send the selected input to Sarvam. Use only permitted material.</span></div>}
    {ready&&<section className="connect">
     <h2>Live Sarvam requests</h2>
-    <p>Use your own API key for scans, translations, camera checks, dictation or dubbing. Only the selected input and key pass through Kinetic’s server to Sarvam. Kinetic keeps the key in this tab’s memory. Your provider can retain inputs and charge for use. Use files you have permission to share.</p>
+    <p>Optional personal access. Entering a key switches off the shared trial. Use your own API key for scans, translations, camera checks, dictation or dubbing. Only the selected input and key pass through Kinetic’s server to Sarvam. Kinetic keeps the key in this tab’s memory. Your provider can retain inputs and charge for use. Use files you have permission to share.</p>
     <div className="row"><input type="password" autoComplete="off" placeholder="Sarvam API key" aria-label="Sarvam API key" value={key} disabled={busy} onChange={e=>setKey(e.target.value)}/>
     <button disabled={busy} onClick={()=>{setKey('');consent(false)}}>Disconnect</button></div>
     <label><input type="checkbox" checked={allow} disabled={busy} onChange={e=>consent(e.target.checked)}/> Enable paid calls when I click a live action</label>
@@ -127,8 +133,8 @@ export default function OperatorReview(){
       </div>
      </section>
      <section id="spoken">
-      <h2>Review by voice</h2>
-      <SpokenReview key={selected} episode={selected} reference language={language.code} busy={busy} access={permitted?key:''}
+      <div className="row"><h2>Review by voice</h2><a href={selected===14?'/review?episode=20#voice':'/review?episode=14#voice'}>{selected===14?'Try the disputed pick':'Try a confirmed recovery'} ↗</a></div>
+      <SpokenReview key={selected} episode={selected} reference language={language.code} busy={busy} access={access}
        onDraft={(note,code,source)=>{
         setLanguage(languages.find(l=>l.code===code)!);change(note);fromSpeech(source)
         setTranslation(null);invalidate()
@@ -161,7 +167,7 @@ export default function OperatorReview(){
        {file&&<div className="row"><p>{file.name} · Scan before saving</p><button disabled={busy} onClick={()=>{setFile(null);invalidate()}}>Cancel scan</button></div>}
        {file&&<button disabled={busy} onClick={()=>void run('Reading the procedure',async()=>{
         if(file.size>2800000)throw Error('Select a file under 2.8 MB.')
-        const result=await request<{text:string,pages:number}>(key,{kind:'document',filename:file.name,data:await encode(file)})
+        const result=await request<{text:string,pages:number}>(access,{kind:'document',filename:file.name,data:await encode(file)})
         changeBrief(result.text,'Live Document AI');setFile(null)
        })}>Read with Document AI</button>}
        <p>Check the full text for missed rules. This workflow checks transfer order, return evidence and a box destination. It cannot verify physical safety or final placement.</p>
@@ -178,7 +184,7 @@ export default function OperatorReview(){
        onChange={e=>{fromSpeech('');change(e.target.value);setTranslation(null);invalidate()}}/>
       <div className="row"><small>{origin?origin+' · ':''}{live}</small>
        {language.code!=='en-IN'&&<button disabled={busy||!text.trim()} onClick={()=>void run('Translating with Mayura',async()=>{
-        setTranslation((await request<{text:string}>(key,{kind:'translate',language:language.code,text})).text);setVerdict(null)
+        setTranslation((await request<{text:string}>(access,{kind:'translate',language:language.code,text})).text);setVerdict(null)
        })}>Translate live</button>}</div>
       {english&&language.code!=='en-IN'&&<p className="gloss">{english}</p>}
       <details><summary><BookOpen/> Supported instructions</summary><p>Use “Place the red cylinder in the box.” or “Return the blue cube to the box.” Combine them in the order seen at the wrist. Each language starts with an example for episode 20. Edits in Indian languages require live translation.</p></details>
@@ -194,7 +200,7 @@ export default function OperatorReview(){
       </div>
       <p>Checks use saved wrist observations and a fixed rule for other objects. A live check sends the reference wrist crops and normalized correction to Clef, 105B and Prism.</p>
       <button disabled={!checking.pass||busy||!!file} onClick={()=>void run('Rechecking picks with Sarvam',async()=>{
-       setVerdict(await request<Verdict>(key,{kind:'recheck',episode:selected,instruction:checking.instruction}))
+       setVerdict(await request<Verdict>(access,{kind:'recheck',episode:selected,instruction:checking.instruction}))
       })}>Recheck live</button>
       <label><input type="checkbox" disabled={!isGood||disallowed} checked={confirmed} onChange={e=>confirm(e.target.checked)}/> I checked the footage, procedure and corrected label</label>
       <div className="row"><button disabled={disallowed} onClick={()=>decide('hold')}>Hold episode</button>

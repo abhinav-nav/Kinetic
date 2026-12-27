@@ -1,0 +1,77 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {attach,loadExample,local,normalize} from '../src/projectImport.ts'
+import {fresh,serialize,parseProject,openBundle,validateFit} from '../src/studioProject.ts'
+import manifest from '../studio/reference/decisions.json'
+
+const table=async(ext='csv')=>local([new File([readFileSync('studio/templates/assembly.'+ext)],'table.'+ext)])
+test('Portable custom data, units, digest, decision boundaries and no credential fields',async()=>{
+ for(const ext of ['csv','jsonl']){
+  const t=await table(ext)
+  assert.equal(t.fps,20)
+  const {data,project}=await attach(fresh(),t,t.mapping,t.fps)
+  assert.equal(data.episodes.length,4)
+  assert.deepEqual(data.episodes[0].state[0],[0,1])
+  assert.deepEqual(project.split,{train:[0,1,2],validation:[3]})
+  project.profile.robot='Assembly'
+  validateFit(project)
+  const text=serialize(project)
+  assert.deepEqual(parseProject(text),project)
+  assert.throws(()=>parseProject(JSON.stringify({...project,secret:'123'})))
+  assert.throws(()=>serialize({...project,name:'test-credential'},['test-credential']))
+  const telemetry=JSON.stringify(data)
+  assert.equal((await openBundle(JSON.stringify({project,telemetry}))).data.episodes.length,4)
+  await assert.rejects(openBundle(JSON.stringify({project,telemetry:telemetry+' '})))
+  t.rows[0][t.mapping.find(m=>m.role==='action')!.field]='0.32'
+  await assert.rejects(attach(project,t,t.mapping,t.fps,true),/Different data/)
+  assert.throws(()=>parseProject(JSON.stringify({...project,decisions:[{id:3,reason:'x',evidence:'x',action:'hold',instruction:'test',operator:'test',excerpt:'',language:'en-IN'}]})))
+ }
+})
+test('Frame, unit, group, and timestamp errors block fitting',async()=>{
+ const t=await table(),read=()=>normalize(t,t.mapping,t.fps)
+ t.rows[1].frame='0'
+ assert.throws(read,/duplicate/)
+ t.rows[1].frame='1';t.rows[1].t_ms='95'
+ assert.throws(read,/gap/)
+ t.rows[1].t_ms='50';t.mapping.find(m=>m.role==='state')!.unit='deg'
+ assert.throws(read,/units/)
+ t.mapping.find(m=>m.role==='state')!.unit='rad'
+ for(const r of t.rows){r.group='one';r.split=r.run_id==='bench-4'?'validation':'train'}
+ t.mapping.push({field:'group',role:'group',name:'group',unit:''},{field:'split',role:'split',name:'split',unit:''})
+ assert.throws(read,/same side/)
+})
+test('Both pinned examples train on the intended recordings',async(t)=>{
+ t.mock.method(globalThis,'fetch',async(path:string)=>new Response(readFileSync('public'+path)))
+ for(const type of ['ur5','so101'] as const){
+  const input=await loadExample(type)
+  const {data,project}=await attach(fresh(),input,input.mapping,input.fps)
+  assert.equal(data.episodes.length,type==='ur5'?53:50)
+  if(type==='ur5')assert.deepEqual(project.split.train,manifest.split.train)
+  else assert(project.split.train.includes(0))
+ }
+})
+
+test('Kinetic partition keeps the trimmed frame origin and ignores auxiliary files',async()=>{
+ const {zipSync,strToU8}=await import('fflate')
+ const items=[0,1].map(i=>({episode:i,group:'g'+i,task:'Stack tile',first:2,endExclusive:4,rows:2,split:i?'validation':'train'}))
+ const manifest={version:'kinetic.split.v1',train:1,validation:1,actions:['target'],states:['pose'],fps:10,rows:4,items}
+ const partition=(i:number)=>strToU8('episode_index,frame_index,timestamp,state.0,action.0\n'+i+',2,0.2,1,2\n'+i+',3,0.3,3,4\n')
+ const source=()=>new File([zipSync({'train.csv':partition(0),'validation.csv':partition(1),'manifest.json':strToU8(JSON.stringify(manifest)),
+  'review.json':strToU8('{}'),'training/train.csv':partition(1),'read_training.py':strToU8('ignored')}).slice().buffer],'split.zip')
+ const t=await local([source()])
+ const {project,data}=await attach(fresh(),t,t.mapping,t.fps)
+ assert.deepEqual(project.split,{train:[0],validation:[1]})
+ assert.deepEqual(data.episodes[1].times,[.2,.3])
+ items[0].first=0
+ await assert.rejects(local([source()]),/inconsistent interval/)
+})
+test('A malformed portable dataset cannot enter review even with a self-consistent hash',async()=>{
+ const {sha}=await import('../src/studioProject.ts')
+ const t=await table()
+ const {data,project}=await attach(fresh(),t,t.mapping,t.fps)
+ for(const value of [{...data,other:'unexpected'},{...data,episodes:data.episodes.map(e=>({...e,task:{}}))}]){
+  const telemetry=JSON.stringify(value)
+  await assert.rejects(openBundle(JSON.stringify({project:{...project,snapshot:await sha(telemetry)},telemetry})),/Invalid episodes/)
+ }
+})

@@ -1,0 +1,148 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f7f8f6;color:#14241f;font:15px/1.45 var(--body);-webkit-font-smoothing:antialiased}
+.ks{--green:#095641;--line:#dae2dc;--shade:#ebf1ec;--muted:#52645b;overflow-wrap:anywhere}
+.ks :is(h1,h2,h3,p){margin:0}
+.ks :is(h1,h2,h3){font-family:var(--display);line-height:1.12;font-weight:500;letter-spacing:-.038em;text-wrap:balance}
+.ks h1{font-size:clamp(32px,3.25vw,51px)}
+.ks h2{font-size:25px}
+.ks h3{font-size:22px}
+.ks p{color:var(--muted);max-width:82ch}
+.ks small,.ks code{font:12px/1.5 var(--code);color:var(--muted)}
+.ks a{color:var(--green);text-underline-offset:3px;text-decoration-thickness:1px}
+.ks :is(button,.file){font:500 14px/1.28 var(--body);padding:10px 15px;border:1px solid #cbd7cf;background:#fff;border-radius:9px;color:#163e32;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;max-width:100%;width:fit-content;transition:background .16s,border-color .16s}
+.ks :is(button,.file):hover:not(:disabled){border-color:#94aea1;background:#edf4ee}
+.ks button:disabled{opacity:.45;cursor:default}
+.ks button.primary,.ks button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+.ks button:is(.primary,[aria-pressed=true]):hover:not(:disabled){background:#073b2f}
+.ks button.plain{padding:5px;background:none;border:0}
+.ks :is(input:not([type=checkbox],[type=range],[type=file]),textarea,select){border:1px solid #cdd8d0;background:white;color:#182b24;font:15px/1.35 var(--body);padding:10px 11px;border-radius:8px;min-width:0;max-width:100%;width:100%;font-variant-numeric:tabular-nums}
+.ks textarea{resize:vertical;min-height:74px}
+.ks :is(input,button,textarea,select,summary,a,.file):focus-visible,.ks .file:focus-within{outline:3px solid #4bb48f;outline-offset:2px}
+.ks input[type=range]{accent-color:var(--green);flex:1;min-width:64px}
+.ks label{display:grid;gap:6px;font-size:14px;min-width:0}
+.ks label.check{display:flex;align-items:flex-start;gap:9px}
+.ks input[type=checkbox]{accent-color:var(--green);flex:none;width:17px;height:17px;margin:2px 0}
+.ks :is(audio,video){display:block;width:100%;min-width:0}
+.ks .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-width:0}
+.ks .row>select{width:auto;max-width:100%}
+.ks .spread{justify-content:space-between}
+.ks .ksHeader{background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;min-height:74px;padding:14px clamp(22px,3.4vw,70px)}
+.ks .brand{text-decoration:none;color:#111;display:flex}
+.ks .brand .kinetic-brand{font-size:31px}
+.ks .divide{width:1px;height:23px;background:#d5ded6;margin-left:6px}
+.ks .ksHeader .plain{font:22px var(--display);letter-spacing:-.04em;color:#263f34}
+.ks .ksHeader .right{margin-left:auto;flex-wrap:nowrap;flex:none}
+.ks .ksHeader .titleInput{width:min(320px,34vw);border-color:transparent;overflow:hidden;text-overflow:ellipsis;background:transparent}
+.ks .ksHeader .titleInput:hover{border-color:var(--line)}
+.ks .docs{font-size:14px;text-decoration:none;margin-right:10px}
+.ks main{min-width:0}
+.ks .lobby{padding:0 5vw;margin:auto;max-width:1480px}
+.ks .welcome{margin:clamp(40px,6vw,98px) 0 52px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:22px}
+.ks .welcome h1{font-size:clamp(40px,4.6vw,75px);letter-spacing:-.055em;margin:11px 0}
+.ks .welcome button{font-size:16px;padding:14px 20px}
+.ks .eyebrow{letter-spacing:.13em;color:var(--green)}
+.ks .intro{font-size:17px;line-height:1.55}
+.ks .exampleGrid,.ks .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.ks .exampleGrid{margin:20px 0 12px}
+.ks .recording{display:block;border-radius:16px;border:1px solid var(--line);padding:0;overflow:hidden;text-align:left;width:100%;color:inherit}
+.ks .film{position:relative;background:#e7eae7;aspect-ratio:1.69;overflow:hidden}
+.ks .film video{width:100%;height:100%;object-fit:cover;transition:transform .35s}
+.ks .recording:hover video{transform:scale(1.035)}
+.ks .film span{position:absolute;top:15px;left:15px;background:#14201cd9;color:white;padding:6px 10px;border-radius:6px;font:12px var(--code)}
+.ks .recordText{padding:20px}
+.ks .recordText h3{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.ks .recordText p{line-height:1.45}
+.ks .trialInfo{color:var(--green);font-size:14px;margin:20px 0 48px}
+.ks .empty{margin-top:18px;border:1px dashed #c6d0ca;padding:30px;display:flex;align-items:center;gap:18px;border-radius:14px;color:var(--muted)}
+.ks .endLinks{margin:32px 0 60px;gap:22px;font-size:14px}
+.ks .projectItem{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;border-bottom:1px solid var(--line);padding:22px 0}
+.ks .resume{border-radius:10px;background:#e2eee6;margin-bottom:28px;padding:15px 20px}
+.ks .workspace{display:grid;grid-template-columns:222px minmax(0,1fr);min-height:calc(100vh - 74px)}
+.ks .sidebar{border-right:1px solid var(--line);background:#fff;padding:32px 15px}
+.ks .sidebar nav{display:grid;gap:5px;position:sticky;top:24px}
+.ks .sidebar nav small{padding:0 12px}
+.ks .sidebar button{background:transparent;border:0;border-radius:8px;justify-content:flex-start;width:100%;color:#465a50;gap:12px;padding:13px 12px}
+.ks .sidebar button[aria-current]{background:#dbefe4;color:var(--green);font-weight:600}
+.ks .sidebar button:nth-last-of-type(1){margin-top:10px;border:1px solid var(--line)}
+.ks .footnote{font-size:13px;color:var(--muted);padding:42px 12px;line-height:1.55}
+.ks .workspace main{max-width:1090px;width:100%;margin:0 auto;padding:28px clamp(22px,4vw,75px) 80px}
+.ks .workspace main:has(.reviewColumns){max-width:1550px}
+.ks .workspace main>.intro{margin:11px 0 24px}
+.ks .topline{margin-bottom:22px}
+.ks .topline .mode{font:13px var(--body);padding:8px 13px;border-radius:21px;border:1px solid #cadbd1}
+.ks .panel,.ks .stack,.ks .grid,.ks .reviewColumns{min-width:0}
+.ks .panel{border:1px solid var(--line);border-radius:14px;background:white;padding:clamp(16px,2.2vw,29px)}
+.ks .workspace main>.panel{margin:18px 0}
+.ks .stack{display:grid;gap:15px;align-content:start;grid-template-columns:minmax(0,1fr)}
+.ks .stack>*{min-width:0}
+.ks .grid:not(.three),.ks .reviewColumns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.ks .reviewColumns{align-items:start}
+.ks .sticky{position:sticky;top:20px}
+.ks .toolbar{margin:20px 0}
+.ks .chip{display:inline-flex;align-items:center;color:var(--green);background:#e5f1ea;border-radius:20px;padding:5px 12px;font:12px var(--code)}
+.ks .camera{aspect-ratio:16/10;object-fit:contain;border-radius:9px;background:#17221e}
+.ks .chart{display:block;width:100%;height:132px;cursor:crosshair}
+.ks .sticky .chart{height:82px}
+.ks .drop{display:grid;gap:12px;place-items:center;border:1.5px dashed #afc6b5;border-radius:12px;background:#f7faf7;text-align:center;padding:38px 16px}
+.ks .file{border:1px solid #bacdc0;position:relative;overflow:hidden;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.ks .file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.ks .scroll,.ks .lines,.ks .groups{overflow:auto;max-height:440px}
+.ks .lines,.ks .groups{display:grid;gap:8px;max-height:200px}
+.ks .lines button{text-align:left}
+.ks table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+.ks td,.ks th{text-align:left;padding:9px;border-bottom:1px solid #e3eae4;max-width:300px}
+.ks td input:not([type=checkbox]){min-width:88px}
+.ks td:nth-child(3) input{min-width:125px}
+.ks td select{min-width:120px}
+.ks th{position:sticky;top:0;background:#f1f5f1;font-weight:500}
+.ks .attachment{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.ks .attachment small{flex:1 1 135px}
+.ks .attachment label{flex:1 1 108px}
+.ks .step{padding:10px 0;border-top:1px solid var(--line)}
+.ks .numbers>div{background:#eef4ee;border-radius:10px;padding:16px;font-size:14px}
+.ks .numbers strong{display:block;font:clamp(25px,2.5vw,40px)/1.5 var(--display);letter-spacing:-.04em}
+.ks summary{font-size:16px;color:var(--green);cursor:pointer}
+.ks details[open]>summary{margin-bottom:14px}
+.ks .warn,.ks .success{padding:12px 17px;border-radius:10px;background:#fff1df;color:#8b361c;font-size:14px;margin:10px 0}
+.ks .success{color:var(--green);background:#e6f3e8}
+.ks .busy{position:fixed;z-index:15;inset:0;background:#112e253d;display:grid;place-items:center}
+.ks .busy>div{display:flex;align-items:center;gap:13px;padding:25px 32px;border-radius:14px;background:white}
+.ks .spin{border-radius:50%;width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--green);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:1150px){
+ .ks .workspace{display:block}
+ .ks .sidebar{padding:8px 16px;overflow:auto;border-bottom:1px solid var(--line)}
+ .ks .sidebar nav{display:flex;white-space:nowrap}
+ .ks .sidebar nav button{width:fit-content;flex:none}
+ .ks .sidebar button:nth-last-of-type(1){margin:0}
+ .ks .sidebar small,.ks .footnote{display:none}
+}
+@media(max-width:850px){
+ .ks .exampleGrid,.ks .reviewColumns{grid-template-columns:minmax(0,1fr)}
+ .ks .exampleGrid{gap:22px}
+ .ks .sticky{position:static}
+ .ks .docs,.ks .crumb{display:none}
+ .ks .workspace main{padding:20px 5vw 60px}
+ .ks .ksHeader{gap:8px;padding:12px 5vw;flex-wrap:wrap}
+ .ks .ksHeader .titleInput{order:4;width:100%;padding:6px 0}
+ .ks .welcome{margin-bottom:38px}
+ .ks .projectItem{grid-template-columns:auto minmax(0,1fr)}
+ .ks .projectItem .row{grid-column:2}
+}
+@media(max-width:620px){
+ .ks .grid:not(.three),.ks .three{grid-template-columns:minmax(0,1fr)}
+ .ks .ksHeader .plain{font-size:18px}
+ .ks .brand .kinetic-brand{font-size:25px}
+ .ks .welcome button,.ks .ksHeader button.primary{font-size:14px;padding:11px 13px}
+ .ks .divide{margin-left:1px}
+ .ks .ksHeader{gap:6px}
+ .ks .ksHeader .right{gap:0}
+ .ks .intro{font-size:16px}
+ .ks .attachment small{flex-basis:100%}
+}
+
+.ks .audit{margin-bottom:16px}
+.ks .audit>summary{font-size:14px}
+.ks .audit p{margin-bottom:12px}
+.ks .sidebar button[aria-current=page]{background:#dbefe4}
+.ks .sidebar nav{position:static}

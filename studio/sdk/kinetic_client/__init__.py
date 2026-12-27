@@ -97,6 +97,22 @@ class Client:
         with path.open("rb") as f:
             return send(file=f)
 
+    def capabilities(self):
+        return self._request("/capabilities")
+
+    def submit_project(self, filename):
+        """Reproduce the Studio settings without sending camera files or provider keys."""
+        path = Path(filename)
+        if path.suffix != ".kproject" or path.stat().st_size > 64 << 20:
+            raise ValueError("Use the portable .kproject export up to 64 MiB.")
+        bundle = json.loads(path.read_text(encoding="utf8"))
+        project = bundle["project"]
+        if project["version"] != "kinetic.project.v1" or project["version"] not in self.capabilities()["formats"]:
+            raise ValueError("Incompatible project version or worker.")
+        if hashlib.sha256(bundle["telemetry"].encode()).hexdigest() != project["snapshot"]:
+            raise ValueError("Project data changed.")
+        return self.submit(path, epochs=project["fit"]["epochs"], name="Portable project")
+
     def train(self, source, *, timeout=1500, **kwargs):
         return self.submit(source,**kwargs).wait(timeout)
 

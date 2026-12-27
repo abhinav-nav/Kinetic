@@ -3,7 +3,8 @@ import {cameraReference} from './cloudEvidence.ts'
 import CloudRecording from './CloudRecording.tsx'
 import {useState} from 'react'
 import {languages} from './operatorLanguages.ts'
-import {encode,request} from './operatorClient.ts'
+import {useTrial} from './useTrial.ts'
+import {encode,request,shared,type Access} from './operatorClient.ts'
 
 type Edit={id:number,action:'keep'|'hold',instruction:string,language:string,operator:string,excerpt:string}
 export type Review={snapshot:string,decisions:Edit[]}
@@ -20,7 +21,10 @@ export default function CloudReview({index,busy,onFit,zip,file}:Props){
  const [agree,verify]=useState(false)
  const selected=index.training.find(r=>r.id===id)!
  const disabled=busy||pending
- const allow=/^[!-~]{8,512}$/.test(key.trim())
+ const trial=useTrial()
+ const [opt,chooseTrial]=useState(false)
+ const access:Access=opt?trial?shared:'':key
+ const allow=access===shared||!!access&&/^[!-~]{8,512}$/.test(key.trim())
  const changed=JSON.stringify(edits)!==JSON.stringify(index.decisions)
  const holds=edits.filter(d=>d.action==='hold')
  const disabledFit=disabled||!changed||holds.length>=index.training.length||zip&&!file
@@ -39,6 +43,7 @@ export default function CloudReview({index,busy,onFit,zip,file}:Props){
  return <details className="cf-review">
    <summary>Review training episodes and refit</summary>
    <p>Correct a task in your language or hold a demonstration from the next curated fit. Check the footage before confirming. Only the telemetry and listed edits go to the training worker.</p>
+   {trial&&!key&&<label><input type="checkbox" disabled={disabled} checked={opt} onChange={e=>chooseTrial(e.target.checked)}/> Use shared Sarvam for selected audio, corrections or documents. I have permission to send them · {trial.voice} voice and {trial.actions} other actions left.</label>}
    <div className="review-inputs">
     <div>
      <label>Training episode<select disabled={disabled} value={id} onChange={e=>{pick(+e.target.value);type('');set('');cite('');reset()}}>
@@ -51,24 +56,24 @@ export default function CloudReview({index,busy,onFit,zip,file}:Props){
      </select></label>
      <label>Correction or reason to hold<textarea rows={3} lang={lang} maxLength={240} value={text} disabled={disabled} onChange={e=>{type(e.target.value);set('');reset()}}/></label>
      {lang!=='en-IN'&&<><button disabled={!allow||!clean(text)||disabled} onClick={()=>void call(async()=>{
-      set((await request<{text:string}>(key,{kind:'translate',language:lang,text:clean(text)})).text)
+      set((await request<{text:string}>(access,{kind:'translate',language:lang,text:clean(text)})).text)
      })}>Translate with Mayura</button><p>{translation||'You can save the original language or translate it with your own Sarvam key.'}</p></>}
     </div>
     <div>
      <details><summary>Review by voice or dub a note</summary>
-      <SpokenReview key={id} episode={id} reference={!!cameraReference(index.snapshot,id,selected.frames)} language={lang} access={allow?key:''} busy={disabled}
+      <SpokenReview key={id} episode={id} reference={!!cameraReference(index.snapshot,id,selected.frames)} language={lang} access={allow?access:''} busy={disabled}
        onDraft={(note,code)=>{setLang(code);type(note);set('');reset()}}/>
      </details>
      <label>Procedure excerpt · optional<textarea rows={3} value={excerpt} maxLength={360} disabled={disabled} onChange={e=>{cite(e.target.value);reset()}}/></label>
      <details><summary>Connect Sarvam or read a procedure</summary>
       <p>Live buttons send the chosen file, audio or correction and your key through Kinetic to Sarvam, which may retain inputs and bill you. Use only authorized documents. Disconnect to clear your key.</p>
-      <input aria-label="Sarvam key" type="password" autoComplete="off" disabled={disabled} value={key} placeholder="Sarvam API key" onChange={e=>auth(e.target.value)}/>
+      <input aria-label="Sarvam key" type="password" autoComplete="off" disabled={disabled||opt} value={key} placeholder="Sarvam API key" onChange={e=>auth(e.target.value)}/>
       {key&&<button disabled={disabled} onClick={()=>auth('')}>Disconnect</button>}
       <p>English PDF up to 4 pages, PNG or JPEG · 2.8 MB</p>
       <input aria-label="Procedure file" type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={disabled} onChange={e=>{choose(e.target.files?.[0]??null);show('');cite('');reset()}}/>
       <button disabled={disabled||!allow||!doc} onClick={()=>void call(async()=>{
        if(!doc||doc.size>2800000)throw Error('Choose a file under 2.8 MB.')
-       const result=await request<{text:string}>(key,{kind:'document',filename:doc.name,data:await encode(doc)})
+       const result=await request<{text:string}>(access,{kind:'document',filename:doc.name,data:await encode(doc)})
        show(result.text)
       })}>Read with Document AI</button>
       {ocr&&<><p>Choose a line to cite, then check it against the original document.</p>

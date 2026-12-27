@@ -2,9 +2,15 @@
 
 **Which demonstrations should a robot learn from?** A robot picks up a red cylinder. Did it pick it up for the first time, or did it recover a displaced object? The answer can depend on what happened in the previous recording. Kinetic connects the cameras and action logs, checks each proposed instruction against the evidence and measures the effect of excluding a demonstration.
 
-**[Train in your browser](https://kinetic-policy-studio.vercel.app/train)** · [Watch the 60-second live Sarvam run](https://drive.google.com/file/d/1UQ4Q87GlfszfkUh2olfrhBmThhJAG0Ep/view) · [Review episode 14](https://kinetic-policy-studio.vercel.app/?station&set=ur5&episode=14&labels) · [Python client](studio/sdk/README.md)
+**[Open Kinetic Studio](https://kinetic-policy-studio.vercel.app/studio)** · [Try the UR5 voice review](https://kinetic-policy-studio.vercel.app/studio?example=14) · [Project guide](studio/PROJECTS.md) · [Studio release results](docs/studio-release.md)
+
+[Train in your browser](https://kinetic-policy-studio.vercel.app/train) · [Watch the 60-second live Sarvam run](https://drive.google.com/file/d/1UQ4Q87GlfszfkUh2olfrhBmThhJAG0Ep/view) · [Review episode 14](https://kinetic-policy-studio.vercel.app/?station&set=ur5&episode=14&labels) · [Python client](studio/sdk/README.md)
 
 ## Use the hosted product
+
+[Studio](https://kinetic-policy-studio.vercel.app/studio) connects your robot profile, telemetry, camera clips, procedure evidence, human decisions and policy runs in one browser workspace. Start with real UR5 or SO-101 recordings or import a new dataset. A limited shared Sarvam trial runs through December 31, 2026 IST while slots remain. Use personal credentials in Connections for additional requests. Local training works without a login or provider key.
+
+[Export a project and rerun it in Python](studio/PROJECTS.md) · [SDK example](studio/replay_project.py) · [Custom CSV](studio/templates/assembly.csv)
 
 [Try a spoken correction](https://kinetic-policy-studio.vercel.app/review#spoken) with Dictate, challenge the word “return” with Voice Agents and [watch the Hindi review](https://kinetic-policy-studio.vercel.app/review#studio) from Content Studio. [Compare two policy refits with Cowork](https://kinetic-policy-studio.vercel.app/cloud#cowork). Excluding one training episode helped the UR5 fit and hurt the SO-101 fit. [See the evidence and live setup](docs/review-tools.md).
 

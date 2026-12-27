@@ -22,3 +22,7 @@
 .cf .analyst-samples{margin-top:18px}
 .cf .analyst-samples>summary{font:22px var(--display);letter-spacing:-.03em;color:#095d46}
 .cf .review-tools pre{max-height:210px;background:#f5f7f5;white-space:pre-wrap;overflow:auto;padding:8px}
+.trial-line{display:grid;gap:5px;font-size:14px;background:#e3f5e9;border-radius:10px;padding:14px 18px;margin-bottom:16px;color:#134939}
+.voice-call{display:grid;gap:10px;padding:15px;background:#eaf6ef;border:1px solid #c0dfd1;border-radius:12px}
+:is(.op,.cf) .review-tools button.call-live{background:#095641;color:#fff;border:1px solid #095641;font-weight:550}
+#spoken{scroll-margin-top:22px}

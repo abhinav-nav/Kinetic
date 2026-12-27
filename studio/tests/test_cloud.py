@@ -60,6 +60,18 @@ class CloudTests(unittest.TestCase):
         finally:
             con.close()
 
+    def test_project_inspection(self):
+        for version in ('v2.1','v3.0'):
+            sample = upload(raw(version))
+            code, headers, body = self.request(dict(sample, operation='inspect'))
+            self.assertEqual(code, 200, body[:150])
+            with zipfile.ZipFile(io.BytesIO(body)) as z:
+                info = json.loads(z.read("info.json"))
+                self.assertEqual({e["split"] for e in info["episodes"]},{"train","validation"})
+                self.assertIn(b"episode_index,frame_index,state.0",z.read("table.csv"))
+            self.assertEqual(headers['X-Checksum-SHA256'],hashlib.sha256(body).hexdigest())
+            self.assertEqual(self.request(dict(sample,operation='upload'))[0],400)
+
     def test_info_and_routes(self):
         code, _, body = self.request(method='GET', headers={})
         self.assertEqual(code, 200)

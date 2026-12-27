@@ -1,5 +1,9 @@
 # Kinetic Policy Studio
 
+[Browser projects and private replay](PROJECTS.md) · [Open Studio](https://kinetic-policy-studio.vercel.app/studio)
+
+This guide covers the private service. Use the project guide for the hosted workspace and portable .kproject runs.
+
 The full application combines the Kinetic reviewer, training service, saved runs, Python client and offline trainer. Keep the separate guest reviewer for installations where no uploads or server training are wanted.
 
 ## Start with a recording
@@ -42,7 +46,7 @@ Use local camera ZIPs or folders with supported 30 Hz UR5 two-object tabletop so
 
 ## Python and HTTP
 
-Download the Python wheel in **API & Python**. Use Python 3.10+ and `python -m pip install kinetic_policy_client-1.0.0-py3-none-any.whl`. For an existing workspace set KINETIC_KEY privately. KINETIC_URL defaults to the local server. The wheel itself has no third-party dependencies.
+Download the Python wheel in **API & Python**. Use Python 3.10+ and `python -m pip install kinetic_policy_client-1.1.0-py3-none-any.whl`. For an existing workspace set KINETIC_KEY privately. KINETIC_URL defaults to the local server. The wheel itself has no third-party dependencies.
 
 ```python
 from kinetic_client import Client

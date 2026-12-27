@@ -57,6 +57,22 @@ class Service(unittest.TestCase):
         self.client=Client(self.url,key="")
         self.sample=ROOT/".runtime/studio-web/ur5-example.csv"
 
+    def test_private_project_sdk(self):
+        from studio.tests.test_portable import fixture
+        from studio.verify_export import verify
+        path=self.root/"portable.kproject"
+        path.write_text(json.dumps(fixture()))
+        self.assertEqual(self.client.capabilities()["projectRows"],30000)
+        run=self.client.submit_project(path).wait(timeout=60)
+        self.assertEqual(run.metrics()["counts"]["heldEpisodes"],1)
+        self.assertEqual(len(run.predict([[0.1],[0.2]])),2)
+        verify(run.download(self.root/"portable.zip"))
+        with self.assertRaisesRegex(KineticError,"404"):
+            Client(self.url,key="").run(run.id).metrics()
+        run.delete()
+        with self.assertRaisesRegex(KineticError,"404"):
+            run.status()
+
     def test_own_csv_replay_inputs_deleted_and_cross_device_isolation(self):
         run=self.client.train(self.sample,epochs=3)
         self.assertEqual(run.status()["input_hash"],hashlib.sha256(self.sample.read_bytes()).hexdigest())

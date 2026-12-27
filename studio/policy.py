@@ -104,12 +104,14 @@ def _stack(episodes: list[dict]) -> tuple[np.ndarray, np.ndarray]:
     return x, y
 
 
-def _curate(training: list[dict], fps: float):
+def _curate(training: list[dict], fps: float, trim_seconds=_IDLE_SECONDS):
     # Apply only to training labels. Features keep their original frame clock,
     # including preceding states during long commands. Never join across gaps.
     masks, removed = [], []
     held_frames = idle_frames = held_episodes = 0
-    limit = max(1, math.ceil(_IDLE_SECONDS * fps))
+    if type(trim_seconds) not in (float, int) or not 0 <= trim_seconds <= 60:
+        raise ValueError("Trimming must be between zero (off) and sixty seconds.")
+    limit = max(1, math.ceil(trim_seconds * fps))
     for ep in training:
         a = ep["action"]
         if ep["hold"]:
@@ -121,9 +123,9 @@ def _curate(training: list[dict], fps: float):
             starts = np.r_[True, np.any(a[1:] != a[:-1], axis=1)]
             index = np.arange(len(a))
             age = index - np.maximum.accumulate(np.where(starts, index, 0))
-            keep = age < min(limit, len(a))
+            keep = age < (min(limit, len(a)) if trim_seconds else len(a))
             idle_frames += int((~keep).sum())
-            reason = "Repeated action beyond 0.5 s"
+            reason = f"Repeated action beyond {trim_seconds:g} s"
         if not keep.all():
             removed.append({"id": ep["id"], "frames": int((~keep).sum()), "reason": reason})
         masks.append(keep)
@@ -135,8 +137,8 @@ def _curate(training: list[dict], fps: float):
               "heldEpisodes": held_episodes, "curatedEpisodes": len(training) - held_episodes}
     rules = [
         "Exclude training episodes carrying a hold.",
-        f"Keep the first {limit} rows of each unchanged action vector run, about 0.5 s. "
-        "Keep the original state history for subsequent rows.",
+        (f"Keep the first {limit} rows of each unchanged action vector run, about {trim_seconds:g} s. "
+        "Keep the original state history for subsequent rows." if trim_seconds else "Retain repeated commands."),
         "Apply neither rule to validation. Both policies are scored on every held-out frame.",
     ]
     return selected, counts, {"removed": removed, "rules": rules}
@@ -287,7 +289,7 @@ def _card(r: dict) -> str:
     return "\n".join(lines)
 
 
-def train(data: dict, out: Path, progress: Callable[[str], None], *, epochs: int = 20, seed: int = 42) -> dict:
+def train(data: dict, out: Path, progress: Callable[[str], None], *, epochs: int = 20, seed: int = 42, trim_seconds: float = _IDLE_SECONDS) -> dict:
     """Fit final-epoch checkpoints for both variants and score one immutable validation split."""
     if type(epochs) is not int or not 1 <= epochs <= 500 or type(seed) is not int or not 0 <= seed < 2**32:
         raise ValueError("Use 1–500 epochs and a nonnegative 32-bit seed.")
@@ -300,7 +302,7 @@ def train(data: dict, out: Path, progress: Callable[[str], None], *, epochs: int
     states, actions = _channels(data.get("states")), _channels(data.get("actions"))
     progress("Separating training and validation source groups")
     training, val, split = _split(data.get("episodes"), len(states), len(actions), seed)
-    selected, counts, curation = _curate(training, fps)
+    selected, counts, curation = _curate(training, fps, trim_seconds)
     train_data, validation = _stack(training), _stack(val)
     train_rows = np.arange(len(train_data[0]))
     val_rows = np.arange(len(validation[0]))

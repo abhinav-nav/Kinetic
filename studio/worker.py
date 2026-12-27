@@ -30,17 +30,24 @@ def main(run):
         report(text)
         return report
     checking=stage(6,26,"Checking state and action channels")
-    data=mapped_csv(source,row["mapping"]) if row["mapping"] else ingest(source,work,checking,prepare=bool(row["live"]))
-    # Check the full motion split before an optional billed step.
-    if row["live"]:
-        from .policy import _split
-        _split(data["episodes"],len(data["states"]),len(data["actions"]),42)
-    audit=enrich(data,work,stage(28,40,"Checking labels and recording quality"),live=bool(row["live"]))
-    report=train(data,out,stage(43,93,"Fitting policies on the same split"),epochs=row["epochs"])
-    report["semantic"]=audit
-    report["input"]={"sha256":row["input_hash"],"source":row["source"],"provenance":data.get("provenance","")}
-    if "originalIds" in data:
-        report["input"]["originalIds"]=data["originalIds"]
+    if row["suffix"] == "kproject":
+        from .portable import load_project,run_project
+        bundle=load_project(source)
+        if bundle["project"]["fit"]["epochs"] != row["epochs"]:
+            raise ValueError("Set the epoch count in the project and submit the same count.")
+        report=run_project(bundle,out,stage(43,93,"Replaying the project with its locked split"))
+    else:
+        data=mapped_csv(source,row["mapping"]) if row["mapping"] else ingest(source,work,checking,prepare=bool(row["live"]))
+        # Check the full motion split before an optional billed step.
+        if row["live"]:
+            from .policy import _split
+            _split(data["episodes"],len(data["states"]),len(data["actions"]),42)
+        audit=enrich(data,work,stage(28,40,"Checking labels and recording quality"),live=bool(row["live"]))
+        report=train(data,out,stage(43,93,"Fitting policies on the same split"),epochs=row["epochs"])
+        report["semantic"]=audit
+        report["input"]={"sha256":row["input_hash"],"source":row["source"],"provenance":data.get("provenance","")}
+        if "originalIds" in data:
+            report["input"]["originalIds"]=data["originalIds"]
     stage(95,97,"Verifying the exported checkpoint")
     from .predict import load, predict
     import numpy as np
@@ -50,6 +57,8 @@ def main(run):
             raise ValueError("Saved policy could not reproduce the evaluation. No artifact was released.")
     (out/"metrics.json").write_text(json.dumps(report,allow_nan=False,indent=2)+"\n")
     names=["policy.npz","unfiltered.npz","metrics.json","model-card.md","predict.py"]
+    if row["suffix"] == "kproject":
+        names.extend(["project.json","review.json","instructions.json"])
     (out/"SHA256SUMS").write_text("".join(checksum(out/f)+"  "+f+"\n" for f in names))
     with zipfile.ZipFile(folder/"result.zip","w",compression=zipfile.ZIP_DEFLATED) as archive:
         for name in names+["SHA256SUMS"]:

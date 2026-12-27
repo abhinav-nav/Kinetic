@@ -158,6 +158,14 @@ def get(run:str,request:Request):
     row=row_for(run,authorize(request))
     return view(row)
 
+@app.get("/v1/capabilities")
+def capabilities(request: Request):
+    authorize(request)
+    return dict(formats=["csv","jsonl","parquet","zip","hf","kinetic.project.v1"], maxBytes=q.MAX_UPLOAD,
+                projectBytes=64<<20, projectRows=30000, projectAxes=32, projectEpisodes=500,
+                maxRows=500000,maxAxes=128,epochs=[2,60],operations=["run","status","cancel","predict","download","delete"])
+
+
 @app.post("/v1/runs",status_code=202)
 async def submit(request:Request,source:str="upload",format:str="",name:str="",epochs:int=20,live:bool=False,
                  consent:bool=False,save:bool=False,columns:str="",reuse:str=""):
@@ -182,8 +190,10 @@ async def submit(request:Request,source:str="upload",format:str="",name:str="",e
         size,format,columns=original["size"],original["suffix"],original["mapping"]
         name=name or original["name"][:68]+" · Refit"
     if source=="upload":
-        if format not in ("csv","jsonl","parquet","zip"):
-            raise HTTPException(400,"Use CSV, JSONL, Parquet or ZIP.")
+        if format not in ("csv","jsonl","parquet","zip","kproject"):
+            raise HTTPException(400,"Use CSV, JSONL, Parquet, ZIP or a Kinetic project.")
+        if format=="kproject" and (size>64<<20 or live or save or reuse):
+            raise HTTPException(422,"Submit a project up to 64 MiB as a standalone run.")
         if not 0<size<=q.MAX_UPLOAD:
             raise HTTPException(413,"Select a nonempty file up to 1 GiB with a known size.")
     elif size!=0 or format:

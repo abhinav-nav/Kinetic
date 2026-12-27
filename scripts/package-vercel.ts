@@ -1,7 +1,7 @@
 // Only ship built public assets, the reference camera inputs and stateless handlers.
 import {build} from 'esbuild'
 import {createHash} from 'node:crypto'
-import {mkdirSync,existsSync,writeFileSync,readFileSync,cpSync,copyFileSync,rmSync,readdirSync,statSync} from 'node:fs'
+import {mkdirSync,existsSync,writeFileSync,readFileSync,cpSync,copyFileSync,renameSync,rmSync,readdirSync,statSync} from 'node:fs'
 import {picture} from './semantic/evidence.ts'
 import manifest from '../studio/reference/decisions.json'
 import {execFileSync} from 'node:child_process'
@@ -10,12 +10,20 @@ if(existsSync('.env')) process.loadEnvFile('.env')
 const credential=process.env.SARVAM_API_KEY
 const source='.runtime/kinetic-policy-studio'
 if(existsSync(source))rmSync(source,{recursive:true})
+execFileSync('python3',['studio/offline/make.py','.runtime/studio-wasm','.runtime/Kinetic-Train.html','.runtime/studio-worker.js'])
 execFileSync('python3',['studio/static.py'],{stdio:'inherit'})
 for(const path of [out,root+'/api',root+'/studio']){
  rmSync(path,{recursive:true,force:true})
  mkdirSync(path,{recursive:true})
 }
 cpSync(source+'/assets',out+'/assets',{recursive:true})
+const worker='/assets/fit-worker-'+createHash('sha256').update(readFileSync('.runtime/studio-worker.js')).digest('hex').slice(0,16)+'.js'
+renameSync('.runtime/studio-worker.js',out+worker)
+cpSync('studio/templates',out+'/templates',{recursive:true})
+execFileSync('uv',['build','--python','3.12','--wheel','studio/sdk','-o','.runtime/studio-web'],{env:{...process.env,SOURCE_DATE_EPOCH:'1704067200'}})
+const wheel='kinetic_policy_client-1.1.0-py3-none-any.whl'
+copyFileSync('.runtime/studio-web/'+wheel,out+'/templates/'+wheel)
+copyFileSync('studio/replay_project.py',out+'/templates/replay_project.py')
 copyFileSync(source+'/favicon.svg',out+'/favicon.svg')
 cpSync('operator/samples',out+'/operator',{recursive:true})
 copyFileSync('operator/reviewer.txt',out+'/operator/reviewer.txt')
@@ -27,10 +35,10 @@ config.outputDirectory='public'
 config.functions={'api/operator.mjs':{maxDuration:60},'api/fit.py':{maxDuration:60,includeFiles:'studio/**',excludeFiles:'public/**'}}
 for(const rule of config.headers)rule.headers=rule.headers.filter((h:{key:string})=>h.key!=='Permissions-Policy')
 config.headers.push({source:'/(.*)',headers:[{key:'Permissions-Policy',value:'microphone=(self), camera=(), geolocation=()'}]})
-config.headers.push({source:'/(review|cloud)',headers:[{key:'Content-Security-Policy',value:"default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob: data:"}]})
+config.headers.push({source:'/(review|cloud|studio)',headers:[{key:'Content-Security-Policy',value:"default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:"}]})
 writeFileSync(root+'/vercel.json',JSON.stringify(config,null,2))
-for(const [route,name,title] of [['cloud','CloudFit','Cloud fit'],['review','OperatorReview','Operator review']]){
- const result=await build({stdin:{contents:"import {createRoot} from 'react-dom/client'; import App from './src/"+name+".tsx'; createRoot(document.getElementById('root')).render(<App/>)",resolveDir:process.cwd(),loader:'tsx'},bundle:true,platform:'browser',format:'esm',target:'es2022',minify:true,jsx:'automatic',loader:{'.woff2':'file'},metafile:true,outdir:out+'/assets',entryNames:route+'-[hash]'})
+for(const [route,name,title] of [['studio','ProjectStudio','Studio'],['cloud','CloudFit','Cloud fit'],['review','OperatorReview','Operator review']]){
+ const result=await build({stdin:{contents:"import {createRoot} from 'react-dom/client'; import App from './src/"+name+".tsx'; createRoot(document.getElementById('root')).render(<App/>)",resolveDir:process.cwd(),loader:'tsx'},bundle:true,platform:'browser',define:{KINETIC_WORKER:JSON.stringify(worker)},format:'esm',target:'es2022',minify:true,jsx:'automatic',loader:{'.woff2':'file'},metafile:true,outdir:out+'/assets',entryNames:route+'-[hash]'})
  const files=Object.keys(result.metafile.outputs).map(p=>p.slice(out.length))
  writeFileSync(out+'/'+route+'.html',`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kinetic · ${title}</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="${files.find(x=>x.endsWith('.css'))}"></head><body><div id="root"></div><script type="module" src="${files.find(x=>x.endsWith('.js'))}"></script></body></html>`)
 }

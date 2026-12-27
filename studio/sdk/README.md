@@ -1,6 +1,8 @@
 # Kinetic Python client
 
-Use Python 3.10 or newer. Install the wheel from the **API & Python** panel with `python -m pip install kinetic_policy_client-1.0.0-py3-none-any.whl`. There are no third-party dependencies.
+Version 1.1.0 adds client.capabilities() and client.submit_project("experiment.kproject") for the [portable project workflow](https://github.com/abhinav-nav/Kinetic/blob/main/studio/PROJECTS.md).
+
+Use Python 3.10 or newer. Install the wheel from the **API & Python** panel with `python -m pip install kinetic_policy_client-1.1.0-py3-none-any.whl`. There are no third-party dependencies.
 
 ```python
 from kinetic_client import Client

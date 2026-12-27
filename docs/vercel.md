@@ -1,11 +1,24 @@
 # Kinetic hosted edition
 
-The production site combines a public recording station, in-browser policy training, a Python fit service and a Node service for live Sarvam calls. No shared Sarvam key is installed. The public API does not serve the single-host workspace database.
+The production site combines a public recording station, in-browser policy training, a Python fit service and a Node service for live Sarvam calls. The optional shared trial uses sensitive production variables and a private usage ledger. The public API does not serve the single-host workspace database.
+
+## Studio and trial controls
+
+[Project guide](../studio/PROJECTS.md) · [Live Studio](https://kinetic-policy-studio.vercel.app/studio). The shared trial is limited to the production alias. The server checks the request origin and an explicit trial header, selects only the configured agents, and reserves through conditional writes on a private Blob object before calling Sarvam. Usage includes tests and attempts that fail downstream. The ledger stores counts, a salted visitor identifier for cooldowns, and short-lived dubbing job mappings. It contains no recordings, transcripts, labels or provider keys. An absent or unreadable ledger disables shared access. It must never be automatically initialized or reset. The end is 2027-01-01 00:00 IST, exclusive. Remove server secrets after the event.
+
+Use the maintenance command from a trusted local environment with the private Blob token injected. The pause command keeps the counters intact. Recheck status after a write conflict. Already-started provider actions may finish.
+
+```sh
+node --import tsx scripts/trial-admin.ts status
+node --import tsx scripts/trial-admin.ts pause
+```
+
+For a separate deployment leave the trial unconfigured. Local training and personal connections work without a shared provider account. Do not expose BLOB_READ_WRITE_TOKEN or KINETIC_TRIAL to a browser or commit them.
 
 ## Try a review
 
 1. Open [Operator review](https://kinetic-policy-studio.vercel.app/review). The wrist camera starts on episode 20. Use the two frame buttons and the earlier clip to inspect whether “return” is supported.
-2. Open the [example operator brief](../operator/kinetic-ur5-brief.pdf). The default procedure is its saved Document AI transcription. Try any of ten saved Mayura translations, or type a new English correction. A different text in an Indian language needs your key for live translation here.
+2. Open the [example operator brief](../operator/kinetic-ur5-brief.pdf). The default procedure is its saved Document AI transcription. Try any of ten saved Mayura translations, or type a new English correction. Other text needs shared availability or personal credentials for live translation.
 3. Compare the proposed order with the two wrist observations. Correct the text if needed. Select the confirmation only if the procedure and footage support the corrected label. Save your decision.
 4. Open **Train with my review**. Check how many episodes changed and download both checkpoints. The instructions and reviewer decisions have their own files and checksums. **Undo** restores the original choice in the browser.
 
@@ -19,7 +32,7 @@ For CSV and JSONL, use [browser training](https://kinetic-policy-studio.vercel.a
 
 ## Spoken review and policy comparison
 
-[Try Dictate, Voice Agents, Content Studio and Cowork](review-tools.md). The hosted edition enables same-origin microphone access on request. The training worker never needs a Sarvam credential. The operator endpoint strips SDK console logs during bundling. Deploy the packaged handler, since an unbundled Voice Agents SDK can log signed URLs. The public edition includes no shared API keys.
+[Try Dictate, Voice Agents, Content Studio and Cowork](review-tools.md). The hosted edition enables same-origin microphone access on request. The training worker never needs a Sarvam credential. The operator endpoint strips SDK console logs during bundling. Deploy the packaged handler, since an unbundled Voice Agents SDK can log signed URLs. The browser bundle contains no shared credentials.
 
 ## Live inference and privacy
 
@@ -41,6 +54,7 @@ npm run package:web
 node studio/build.mjs
 sh studio/offline/bootstrap.sh
 npm run package:vercel
+node scripts/test-project.mjs
 node scripts/test-operator.mjs
 node studio/offline/review.test.mjs .runtime/Kinetic-Train.html
 npm test

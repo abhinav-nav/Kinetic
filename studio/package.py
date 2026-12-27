@@ -24,14 +24,16 @@ def include(rel,src=None,expected=None):
     files[rel]=content
 
 for name in ('__init__.py','service.py','jobs.py','launch.py','worker.py','ingest.py','policy.py',
-             'predict.py','semantic.py','labeler.mjs','requirements.txt'):
+             'portable.py','predict.py','verify_export.py','replay_project.py','PROJECTS.md','semantic.py','labeler.mjs','requirements.txt'):
     include('studio/'+name)
 for name in ('Dockerfile','compose.yaml','README.md'):
     include(name,'studio/'+name)
 include('studio/field.py','scripts/robotics/field.py')
 include('src/mined.json')
+for filename in ('assembly.csv','assembly.jsonl'):
+    include('studio/templates/'+filename)
 include('.runtime/Kinetic-Train.html')
-for name in ('studio.js','studio.css','index.html','folder.js','ur5-example.csv','kinetic_policy_client-1.0.0-py3-none-any.whl'):
+for name in ('studio.js','studio.css','index.html','folder.js','ur5-example.csv','kinetic_policy_client-1.1.0-py3-none-any.whl'):
     include('.runtime/studio-web/'+name)
 for path in web.glob('questrial-*.woff2'):
     include('.runtime/studio-web/'+path.name)

@@ -1,0 +1,253 @@
+import {useMemo,useState} from 'react'
+import {ArrowDown,ArrowRight,ArrowUp,Check,FolderOpen,Upload,X} from 'lucide-react'
+import {zipSync,strToU8} from 'fflate'
+import {digest} from './fileDigest.ts'
+import {languages} from './operatorLanguages.ts'
+import {preset,roles,steps,saveAs,sha,splitOf,parseProject,serialize,type Project,type Dataset,type Asset,type Profile} from './studioProject.ts'
+import {attach,normalize,inspect,splitFiles,kindOf,guess,leRobotZip,local,type Table} from './projectImport.ts'
+import type {FileMap} from './StudioReview.tsx'
+import {num} from './StudioFit.tsx'
+export type Active={p:Project,d?:Dataset,t?:Table,files:FileMap,originals:File[]}
+const size=(bytes:number)=>bytes<1e6?(bytes/1e3).toFixed(1)+' KB':(bytes/1e6).toFixed(2)+' MB'
+const labels={skip:'Ignore',state:'State',action:'Action',fps:'FPS',episode:'Episode',frame:'Frame',group:'Recording group',time:'Time',task:'Task label',split:'Split'}
+function MappingPanel({t,p,apply,close}:{t:Table,p:Project,apply:(a:{data:Dataset,project:Project})=>void,close:()=>void}){
+ const [mapping,map]=useState(t.mapping),[fps,rate]=useState(t.fps),[held,choose]=useState<string[]>()
+ const [error,warn]=useState(''),[busy,wait]=useState(false)
+ const check=useMemo(()=>{
+  try{return {d:normalize(t,mapping,fps,held)}}catch(e){return {error:(e as Error).message}}
+ },[t,mapping,fps,held])
+ const groups=[...new Set(check.d?.episodes.map(e=>e.group))]
+ const validation=new Set(check.d?.episodes.filter(e=>e.split==='validation').map(e=>e.group))
+ const fixed=!!t.meta||mapping.some(m=>m.role==='split')
+ function edit(i:number,m:Partial<Project['mapping'][number]>){
+  map(mapping.map((c,j)=>i===j?{...c,...m}:c));choose(undefined);warn('')
+ }
+ return <section className="panel stack">
+  <div className="row spread"><h2>Map channels</h2><button onClick={close}>Cancel</button></div>
+  <small>{t.source.label} · {num(t.rows.length)} rows · SHA-256 {t.source.digest.slice(0,12)}</small>
+  <p>Use a shared recording group for episodes cut from the same session. Without a group column each episode ID is treated as independent. Units describe the values as recorded. “native” keeps the logged scale.</p>
+  <label>Sample rate (Hz)<input type="number" min={.1} max={2000} step="any" value={fps} disabled={!!t.meta} onChange={e=>rate(+e.target.value)}/></label>
+  <div className="scroll"><table><thead><tr><th>Source</th><th>Role</th><th>Axis name</th><th>Units</th><th>First two rows</th></tr></thead><tbody>
+   {mapping.map((m,i)=><tr key={m.field}>
+    <td>{m.field}</td><td><select aria-label={m.field+' role'} disabled={!!t.meta} value={m.role} onChange={e=>{
+     const role=e.target.value as typeof m.role
+     edit(i,{role,unit:role==='time'?'s':role==='action'||role==='state'?m.unit||'native':''})
+    }}>{roles.map(k=><option key={k} value={k}>{labels[k]}</option>)}</select></td>
+    <td>{['state','action'].includes(m.role)&&<input aria-label={m.field+' name'} maxLength={128} value={m.name} onChange={e=>edit(i,{name:e.target.value})}/>}</td>
+    <td>{['state','action','time'].includes(m.role)&&<input aria-label={m.field+' units'} maxLength={40} value={m.unit} onChange={e=>edit(i,{unit:e.target.value})}/>}</td>
+    <td>{t.rows.slice(0,2).map(r=>r[m.field].slice(0,25)).join(' · ')}</td>
+   </tr>)}
+  </tbody></table></div>
+  {check.d&&<><p>{check.d.episodes.length} episodes · {groups.length} source groups · {check.d.states.length} state channels · {check.d.actions.length} actions</p>
+   {groups.length<2?<p className="warn">Review only. Training requires two independent source groups.</p>:<details>
+    <summary>{fixed?'Provided split':'Select validation groups'} · {validation.size} of {groups.length} held out</summary>
+    <div className="groups">{groups.map(g=><label className="check" key={g}><input type="checkbox" disabled={fixed} checked={validation.has(g)} onChange={()=>{
+     if(validation.has(g))validation.delete(g);else validation.add(g)
+     choose([...validation])
+    }}/>{g}</label>)}</div>
+   </details>}</>}
+  {(error||check.error)&&<p className="warn" role="alert">{error||check.error}</p>}
+  <button className="primary" disabled={busy||!check.d||groups.length>1&&(!validation.size||validation.size===groups.length)} onClick={async()=>{
+   wait(true)
+   try{apply(await attach(p,t,mapping,fps,false,held))}catch(e){warn((e as Error).message)}finally{wait(false)}
+  }}>{p.snapshot?'Create version and clear decisions':'Lock mapping & split'} <Check size={15}/></button>
+ </section>
+}
+async function fileAssets(d:Dataset,input:File[],current:Asset[],map:FileMap,mediaOnly=false){
+ const assets=current.slice(),files=new Map(map)
+ for(const [i,file] of input.entries()){
+  if(file.size>256*1024*1024||!file.size)throw Error('Use a nonempty attachment up to 256 MiB per file.')
+  const hash=await digest(await file.arrayBuffer())
+  if(!assets.some(a=>a.digest===hash)){
+   const kind=kindOf(file)
+   const id=mediaOnly?i:guess(file.name,d.episodes)
+   assets.push({kind,id,file:file.name,name:file.name.slice(0,72),offset:0,digest:hash})
+  }
+  files.set(hash,file)
+ }
+ if(assets.length>512)throw Error('Attach up to 512 files.')
+ return {assets,files}
+}
+export async function mediaProject(p:Project,input:File[]){
+ const episodes=input.map((f,id)=>({id,task:'',label:f.name,group:String(id),state:[],action:[],times:[],split:'train' as const}))
+ const d:Dataset={source:'',units:[],fps:p.profile.fps,states:[],actions:[],episodes}
+ const {assets,files}=await fileAssets(d,input,[],new Map(),true)
+ d.source=await sha(JSON.stringify(assets.map(a=>a.digest)))
+ const snapshot=await sha(JSON.stringify(d))
+ const media:Project={...p,split:splitOf(d),source:{kind:'media',label:'Media review',digest:d.source},snapshot,mapping:[],assets,decisions:[]}
+ return {p:media,d,files,originals:[]}
+}
+const accept='.mp4,.webm,.mov,.wav,.mp3,.m4a,.ogg,.pdf,.txt,.png,.jpg,.jpeg'
+export function StudioData({active,setActive,version,review,robot,guard,importProject,example,config}:{
+ active:Active,setActive:(a:Active)=>void,version:(a:Active)=>void,review:(id?:number)=>void,robot:()=>void,guard:(message:string,f:()=>Promise<void>)=>void,
+ importProject:(f:File)=>void,example:()=>void,config:()=>string
+}){
+ const {p,d,files,t}=active
+ const [pending,select]=useState<File[]>([]),[hf,repo]=useState(p.source.kind==='hf'?p.source.label:'')
+ const [route,mode]=useState<'Files'|'Hugging Face'|'LeRobot'|'Project'>('Files')
+ const [table,prepare]=useState<Table>(),[newVersion,start]=useState(false),[restore,restoreMode]=useState(false)
+ const {media,tables,robot:folder}=splitFiles(pending)
+ const cloud=route==='Hugging Face'||route==='LeRobot'||folder
+ const reconnect=!!p.snapshot&&!newVersion
+ const sourceLabel=route==='Hugging Face'?'Public dataset ID only → Kinetic on Vercel → Hugging Face':cloud?'Telemetry ZIP and metadata only → Kinetic on Vercel · 2,800,000 bytes max':'On this device · no upload'
+ const choose=(list:File[])=>{select(list);prepare(undefined);if(list[0]?.name.endsWith('.kproject')||list[0]?.name.endsWith('.json')&&list.length===1)mode('Project')}
+ const assetEdit=(idx:number,next?:Asset)=>{
+  const old=p.assets[idx],ids=[next?.id,old.id]
+  const assets=next?p.assets.map((a,j)=>j===idx?next:a):p.assets.filter((_,j)=>j!==idx)
+  const updated=new Map(files)
+  if(!next)updated.delete(old.digest)
+  setActive({...active,files:updated,p:{...p,assets,decisions:p.decisions.filter(v=>!ids.includes(v.id))}})
+ }
+ async function connect(){
+  if(route==='Project'){importProject(pending[0]);return}
+  if(!cloud&&!tables.length&&media.length){
+   const m=await mediaProject(p,media)
+   if(reconnect&&p.snapshot!==m.p.snapshot)throw Error('Reconnect the original media in the same order or start a new version.')
+   if(reconnect)setActive({...m,p});else version(m)
+   select([]);return
+  }
+  const batch=cloud?await inspect(route==='Hugging Face'?hf:folder?await leRobotZip(tables):tables[0]):await local(tables)
+  if(!reconnect){prepare(batch);return}
+  await reconnectTable(batch)
+ }
+ async function reconnectTable(batch:Table){
+  const groups=normalize(batch,p.mapping,p.profile.fps).episodes.filter(e=>p.split.validation.includes(e.id)).map(e=>e.group)
+  const {data}=await attach(p,batch,p.mapping,p.profile.fps,true,groups)
+  const newAssets=await fileAssets(data,media,p.assets,files)
+  if(newAssets.assets.length!==p.assets.length)throw Error('Evidence differs. Reconnect only matching files, then attach new evidence.')
+  setActive({p,d:data,t:batch,originals:tables,files:newAssets.files});select([])
+ }
+ const archive=async()=>{
+  const raw=[...active.originals,...files.values()]
+  if(!raw.length||raw.reduce((n,f)=>n+f.size,0)>64*1024*1024)throw Error('Select original files totaling at most 64 MiB for this optional archive.')
+  const entries:Record<string,Uint8Array>=Object.create(null)
+  entries['project.json']=strToU8(config())
+  for(const [i,f] of raw.entries())entries['original/'+i+'/'+(f.webkitRelativePath||f.name).replaceAll('..','_').replaceAll('\\','_')]=new Uint8Array(await f.arrayBuffer())
+  saveAs('kinetic-originals.zip',new Blob([zipSync(entries,{level:0}).slice().buffer],{type:'application/zip'}))
+ }
+ return <>
+  <h1>Data & evidence</h1><p className="intro">Import telemetry for training, or start with recordings for review. Attachments stay local until you choose a live action.</p>
+  {p.snapshot&&<section className="panel stack">
+   <div className="row spread"><h2>{d?'Connected':'Reconnect data'}</h2><span className="chip">{p.source.kind}</span></div>
+   <small>{p.source.label}</small><small>Snapshot · {p.snapshot}</small>
+   <div className="row"><b>{p.split.train.length} train</b><b>{p.split.validation.length} validation</b><b>{p.decisions.length} reviewed</b></div>
+   <div className="row">
+    {d?<><button className="primary" onClick={()=>review()}>Review episodes <ArrowRight size={15}/></button>
+    <button onClick={robot}>Robot & task</button></>:['ur5','so101'].includes(p.source.kind)?<button onClick={example}>Reconnect example</button>:<p>Reselect the original inputs below. Decisions are unlocked only after a fingerprint match.</p>}
+    {t&&<button onClick={()=>{select(active.originals);prepare({...t,mapping:p.mapping,fps:p.profile.fps});start(true)}}>Remap as new version</button>}
+    <button aria-pressed={newVersion} onClick={()=>{start(!newVersion);prepare(undefined)}}>{newVersion?'Cancel new version':'New dataset version'}</button>
+   </div>
+  </section>}
+  {!table&&<section className="panel stack">
+   <div className="row">{(['Files','Hugging Face','LeRobot','Project'] as const).map(r=><button key={r} aria-pressed={route===r} onClick={()=>{select([]);mode(r)}}>{r}</button>)}</div>
+   {route==='Hugging Face'?<label>Public LeRobot dataset ID<input value={hf} onChange={e=>repo(e.target.value)} placeholder="owner/dataset or owner/dataset@revision"/></label>:<>
+    <div className="drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();choose([...e.dataTransfer.files])}}>
+     <Upload/><h3>{route==='Project'?'Open a configuration or portable project':route==='LeRobot'?'LeRobot v2.1 or v3.0':'Drop files here'}</h3>
+     <p>{route==='Project'?'project.json or .kproject':route==='LeRobot'?'Choose a telemetry ZIP or folder with meta and data.':'CSV, JSONL, Parquet, Kinetic split ZIP, media or a folder.'}</p>
+     <div className="row">
+      <label className="file">Choose files<input type="file" aria-label="Import files" multiple accept={route==='Project'?'.json,.kproject':'.csv,.jsonl,.parquet,.zip,.json,.kproject,'+accept} onChange={e=>{choose([...e.currentTarget.files??[]]);e.target.value=''}}/></label>
+      {route!=='Project'&&<label className="file"><FolderOpen size={16}/> Folder<input aria-label="Import folder" type="file" {...{webkitdirectory:''}} multiple onChange={e=>{choose([...e.currentTarget.files??[]]);e.target.value=''}}/></label>}
+     </div>
+    </div>
+    {pending.length>0&&<div className="lines">{pending.map((f,i)=><small key={i}>{f.webkitRelativePath||f.name} · {size(f.size)} · {f.name.split('.').at(-1)?.toUpperCase()}</small>)}</div>}
+   </>}
+   <p>{sourceLabel} · {cloud?'30,000 rows, 500 episodes, 32 axes per vector. Converted data returns here for training.':'32 MiB of telemetry · 30,000 rows · 500 episodes · 32 axes per vector.'}</p>
+   {newVersion&&<p className="warn">The new version starts without previous decisions or attachments. Save to retain project history.</p>}
+   <div className="row">
+    <button disabled={route==='Hugging Face'?!hf.trim():!pending.length||cloud&&!tables.length} className="primary" onClick={()=>guard('Checking data',connect)}>
+     {route==='Project'?'Open project':cloud?'Send for conversion':reconnect?'Reconnect by fingerprint':'Inspect files'} <ArrowRight size={15}/></button>
+    <a href="/templates/assembly.csv" download>CSV template</a><a href="/templates/assembly.jsonl" download>JSONL template</a>
+   </div>
+   <small>Templates contain generated fixture alignment data. For large jobs, use the <a target="_blank" rel="noreferrer" href="https://github.com/abhinav-nav/Kinetic/blob/main/studio/PROJECTS.md">private worker</a>. <a href="/cloud">Cloud fit</a> uses six epochs on Vercel.</small>
+  </section>}
+  {table&&<MappingPanel t={table} p={p} close={()=>prepare(undefined)} apply={({project,data})=>guard('Linking sources',async()=>{
+   const next=await fileAssets(data,media,[],new Map())
+   version({d:data,t:table,p:{...project,assets:next.assets},files:next.files,originals:tables})
+   prepare(undefined);select([]);start(false)
+  })}/>}
+  {d&&!table&&<>
+   <section className="panel stack">
+    <h2>Evidence library</h2><p>Match by episode and check ambiguous names manually. Offset is the video time at the first telemetry sample, in seconds. Changing an attachment clears affected decisions. Reconnect original files after reopening.</p>
+    <div className="row"><label className="file"><Upload size={15}/> Attach evidence<input type="file" accept={accept} multiple aria-label="Attach evidence" onChange={e=>{
+     const input=[...e.currentTarget.files??[]];e.target.value=''
+     guard('Fingerprinting attachments',async()=>{
+      const next=await fileAssets(d,input,p.assets,files)
+      const ids=next.assets.slice(p.assets.length).map(x=>x.id)
+      setActive({...active,files:next.files,p:{...p,assets:next.assets,decisions:p.decisions.filter(v=>!ids.includes(v.id))}})
+     })
+    }}/></label>
+    <button onClick={()=>restoreMode(!restore)}>Import decisions</button>
+    {(files.size>0||active.originals.length>0)&&<button onClick={()=>guard('Packing original files',archive)}>Export with original files</button>}</div>
+    <small>Multiple camera views, audio, PDF or photo procedures, text instructions. Up to 256 MiB per local attachment. Original-file ZIP includes connected files only.</small>
+    {restore&&<label>Replace decisions from matching project.json<input type="file" accept=".json" onChange={e=>{
+     const file=e.currentTarget.files?.[0]
+     if(file)guard('Validating decisions',async()=>{
+      const other=parseProject(await file.text())
+      if(other.snapshot!==p.snapshot||JSON.stringify(p.split)!==JSON.stringify(other.split)||JSON.stringify(p.assets)!==JSON.stringify(other.assets)||JSON.stringify(other.profile)!==JSON.stringify(p.profile))throw Error('Source, split, evidence or robot profile differs.')
+      setActive({...active,p:{...p,decisions:other.decisions}});restoreMode(false)
+     })
+    }}/></label>}
+    {p.assets.map((a,i)=><div className="attachment" key={a.digest}>
+     <small>{a.kind} · {a.file} · {files.has(a.digest)?'linked':'reconnect'}</small>
+     <label>Episode<select aria-label={a.file+' episode'} value={a.id??''} onChange={e=>assetEdit(i,{...a,id:e.target.value===''?null:+e.target.value})}><option value="">Assign…</option>
+      {d.episodes.map(ep=><option key={ep.id} value={ep.id}>{ep.label}</option>)}</select></label>
+     <label>Name<input maxLength={72} value={a.name} onChange={e=>assetEdit(i,{...a,name:e.target.value})}/></label>
+     {a.kind==='camera'&&<label>Offset (s)<input type="number" step=".01" value={a.offset} onChange={e=>assetEdit(i,{...a,offset:+e.target.value})}/></label>}
+     <button aria-label={'Remove '+a.file} onClick={()=>assetEdit(i)}><X size={15}/></button>
+    </div>)}
+   </section>
+   <section className="panel stack"><h2>Episodes · {d.episodes.length}</h2>
+    <div className="scroll"><table><thead><tr><th>Episode</th><th>Group</th><th>Frames</th><th>Split</th><th>Review</th></tr></thead><tbody>
+     {d.episodes.map(ep=><tr key={ep.id}><td><button onClick={()=>review(ep.id)}>{ep.label} <ArrowRight size={14}/></button></td><td>{ep.group}</td><td>{num(ep.times.length)}</td><td>{ep.split}</td><td>{p.decisions.find(r=>r.id===ep.id)?.action??'—'}</td></tr>)}
+    </tbody></table></div>
+   </section>
+  </>}
+ </>
+}
+
+const previews:Record<typeof steps[number],string>={
+ 'Recovery review':'Local camera history and motion evidence',
+ Speech:'Selected note or question and episode number → Sarvam',
+ Translation:'Selected correction → Sarvam',
+ Procedure:'Selected document → Sarvam or local text only',
+ 'Evidence check':'Local checks · optional UR5 reference crops and label → Sarvam'
+}
+export function RobotSetup({p,update,next}:{p:Project,update:(p:Project)=>void,next:()=>void}){
+ const [profile,set]=useState(p.profile)
+ const edit=(fields:Partial<Profile>)=>set({...profile,...fields})
+ const active=profile.steps
+ function move(i:number,dir:number){
+  const list=active.slice();list.splice(i+dir,0,...list.splice(i,1));edit({steps:list})
+ }
+ const changed=JSON.stringify(profile)!==JSON.stringify(p.profile)
+ return <>
+  <h1>Robot & task</h1><p className="intro">Describe this robot and choose the order of review. A preset supplies editable task fields. Verified visual rules require the original reference data.</p>
+  <section className="panel stack">
+   <div className="row"><h2>Profile</h2>{(['Custom','ur5','so101'] as const).map(k=><button key={k} onClick={()=>set({...preset(k==='Custom'?undefined:k),fps:p.profile.fps})}>{k==='ur5'?'UR5':k==='so101'?'SO-101':k}</button>)}</div>
+   <div className="grid">
+    <label>Robot name<input maxLength={120} value={profile.robot} onChange={e=>edit({robot:e.target.value})}/></label>
+    <label>Channel space<select value={profile.space} onChange={e=>edit({space:e.target.value as Profile['space']})}>{['Joint','Cartesian','Mixed','Custom'].map(s=><option key={s}>{s}</option>)}</select></label>
+    <label>Gripper convention<input value={profile.gripper} maxLength={240} onChange={e=>edit({gripper:e.target.value})}/></label>
+    <label>Operator language<select value={profile.language} onChange={e=>edit({language:e.target.value as Profile['language']})}>{languages.map(l=><option key={l.code} value={l.code}>{l.name} · {l.native}</option>)}</select></label>
+   </div>
+   <label>Task instruction<textarea value={profile.task} maxLength={1200} onChange={e=>edit({task:e.target.value})}/></label>
+   <div className="grid">
+    {([['objects','Object vocabulary'],['destinations','Destinations'],['verbs','Action names'],['reasons','Hold reasons · comma separated']] as const).map(([k,name])=><label key={k}>{name}<input maxLength={240} value={profile[k]} onChange={e=>edit({[k]:e.target.value})}/></label>)}
+   </div>
+   <label>Evidence requirements<textarea value={profile.evidence} maxLength={1200} onChange={e=>edit({evidence:e.target.value})}/></label>
+   <small>{p.mapping.length?p.profile.fps+' Hz · edit sample rate, units and axis names by remapping a new dataset version in Data.':'Set the sample rate when importing telemetry.'}</small>
+   {!!p.mapping.length&&<details><summary>Mapped channels</summary><p>{p.mapping.filter(m=>['action','state'].includes(m.role)).map(m=>m.role+' · '+m.name+' ('+m.unit+')').join(', ')}</p></details>}
+  </section>
+  <section className="panel stack"><h2>Review sequence</h2><p>Import checks come first. Human approval always precedes applying an edit. Reordering changes the workspace layout. Every live action requires a click.</p>
+   {[...active,...steps.filter(k=>!active.includes(k))].map((s,i)=><div className="row spread step" key={s}>
+    <div><label className="check"><input type="checkbox" checked={active.includes(s)} onChange={()=>edit({steps:active.includes(s)?active.filter(a=>a!==s):[...active,s]})}/>{s}</label>
+     <small>{previews[s]}</small></div>
+    {i<active.length&&<div className="row"><button disabled={!i} aria-label={'Move '+s+' up'} onClick={()=>move(i,-1)}><ArrowUp size={15}/></button><button disabled={i===active.length-1} aria-label={'Move '+s+' down'} onClick={()=>move(i,1)}><ArrowDown size={15}/></button></div>}
+   </div>)}
+  </section>
+  <section className="panel stack">
+   {changed&&p.decisions.length>0&&<p className="warn">Changing the profile will clear {p.decisions.length} decisions. Saved runs retain their original settings.</p>}
+   <button className="primary" disabled={!profile.robot.trim()} onClick={()=>{if(changed)update({...p,profile,decisions:[]});next()}}>Apply profile & continue <ArrowRight size={15}/></button>
+  </section>
+ </>
+}

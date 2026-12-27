@@ -12,7 +12,7 @@ A placed object and a returned object can look identical in one frame. Kinetic r
 
 ## Live operations
 
-Kinetic loads saved examples without spending credits. Each live operation goes through the same-origin hosted service. Enter your own credential in the relevant panel. Keys pass through the server for the request, stay out of exported files and are cleared when the page closes. Only share authorized material. Sarvam can retain the submitted content and bill for use.
+Kinetic loads saved examples without spending credits. Each live operation goes through the same-origin hosted service. Use the limited shared trial where offered, or enter personal credentials in the relevant panel. [Studio connections](../studio/PROJECTS.md) keep account selection explicit. Keys pass through the server for the request, stay out of exported files and are cleared when the page closes. Only share authorized material. Sarvam can retain the submitted content and bill for use.
 
 | Tool | What the operator sends | What gets used |
 | --- | --- | --- |

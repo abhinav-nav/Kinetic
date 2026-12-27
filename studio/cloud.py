@@ -1,6 +1,7 @@
 """Stateless, same-origin LeRobot fit service for a Python function runtime."""
 from __future__ import annotations
 
+import csv
 import base64
 import binascii
 import hashlib
@@ -33,7 +34,7 @@ MAX_ROWS = 30_000
 MAX_EPISODES = 500
 MAX_AXES = 32
 EPOCHS = 6
-INFO = dict(kinds=['hf', 'zip'], maxZipBytes=MAX_ZIP, maxResultBytes=MAX_OUTPUT,
+INFO = dict(operations=['fit','inspect'], kinds=['hf', 'zip'], maxZipBytes=MAX_ZIP, maxResultBytes=MAX_OUTPUT,
             maxTelemetryBytes=MAX_BYTES, maxFiles=MAX_FILES, maxRows=MAX_ROWS,
             maxEpisodes=MAX_EPISODES, maxAxes=MAX_AXES, epochs=EPOCHS)
 _ARTIFACTS = ('policy.npz', 'unfiltered.npz', 'metrics.json', 'model-card.md', 'predict.py')
@@ -188,6 +189,9 @@ def _fit(body: bytes) -> bytes:
     if not isinstance(req, dict):
         raise RequestError(400, 'Expected a JSON object.')
     review = req.pop('review',None)
+    operation = req.pop('operation', 'fit')
+    if operation not in ('inspect', 'fit') or (operation == 'inspect' and review is not None):
+        raise RequestError(400, 'Choose inspect or fit.')
     kind = req.get('kind')
     if kind == 'hf' and set(req) == {'kind', 'source'} and isinstance(req['source'], str):
         source = 'hf:' + req['source']
@@ -225,6 +229,28 @@ def _fit(body: bytes) -> bytes:
         if len({ep['group'].strip() for ep in data['episodes']}) < 2:
             raise RequestError(422, 'Use at least two independent recording groups for validation.')
         identity = provenance.get('sha256') or provenance['provenance']
+        if operation == 'inspect':
+            # Compact numeric transfer. Use the same group boundaries as a server fit.
+            _, _, split = _split(data['episodes'],len(data['states']),len(data['actions']),42)
+            meta = dict(source=identity, states=data['states'], actions=data['actions'], fps=data['fps'], episodes=[])
+            buf = io.StringIO()
+            writer = csv.writer(buf)
+            writer.writerow(['episode_index','frame_index']+
+                            ['state.'+str(i) for i in range(len(data['states']))]+
+                            ['action.'+str(i) for i in range(len(data['actions']))])
+            for e in data['episodes']:
+                meta['episodes'].append(dict(id=e['id'],group=e['group'],task=e['task'][:480],
+                    split='train' if e['id'] in split['train'] else 'validation'))
+                for j,(x,y) in enumerate(zip(e['state'],e['action'])):
+                    writer.writerow([e['id'],j,*x,*y])
+                progress('')
+            stream=io.BytesIO()
+            with zipfile.ZipFile(stream,'w',compression=zipfile.ZIP_DEFLATED) as z:
+                z.writestr('table.csv',buf.getvalue())
+                z.writestr('info.json',json.dumps(meta,allow_nan=False,sort_keys=True))
+            if stream.tell()>MAX_OUTPUT:
+                raise RequestError(413,'Use Cloud fit or a private worker for this volume of telemetry.')
+            return stream.getvalue()
         if review is not None:
             _apply_review(review, data, identity)
         report = train(data, out, progress, epochs=EPOCHS)

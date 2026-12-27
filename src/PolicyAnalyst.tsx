@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react'
 import {ArrowUpRight,Download} from 'lucide-react'
-import {request} from './operatorClient.ts'
+import {request,shared,type Access} from './operatorClient.ts'
+import {useTrial} from './useTrial.ts'
 import {comparison,decision,type FitReport} from './reviewMetrics.ts'
 import ur5 from '../operator/cowork-ur5.json'
 import so101 from '../operator/cowork-so101.json'
@@ -25,10 +26,14 @@ export function AnalystExamples(){
  </details>
 }
 
-type Props={report:FitReport,previous:FitReport|null,axes:string[],inspect:(axis:number)=>void}
-export function PolicyAnalyst({report,previous,axes,inspect}:Props){
+type Props={connection?:{access:Access,agent:string},report:FitReport,previous:FitReport|null,axes:string[],inspect:(axis:number)=>void}
+export function PolicyAnalyst({connection,report,previous,axes,inspect}:Props){
  const [key,auth]=useState(''),[agent,select]=useState('')
  const [busy,wait]=useState(''),[error,warn]=useState(''),[answer,show]=useState('')
+ const trial=useTrial(!connection)
+ const [opt,choose]=useState(false)
+ const access=connection?connection.access:opt?trial?shared:'':key
+ const id=connection?connection.agent:agent
  const metrics=comparison(report,previous)
  const result=decision(metrics)
  async function invoke(create:boolean){
@@ -36,10 +41,10 @@ export function PolicyAnalyst({report,previous,axes,inspect}:Props){
   wait(create?'Creating the analyst':'Analyzing the fit');warn('');show('')
   try{
    if(create)select((await request<{agent:string}>(key,{kind:'provisionAnalyst'})).agent)
-   else show((await request<{text:string}>(key,{kind:'cowork',agent,metrics})).text)
+   else show((await request<{text:string}>(access,{kind:'cowork',...(access===shared?{}:{agent:id}),metrics})).text)
   }catch(e){warn(e instanceof Error?e.message:'Request failed.')}finally{wait('')}
  }
- const blocked=!!busy||key.trim().length<8
+ const blocked=!!busy||metrics.holds>20||access!==shared&&access.trim().length<8
  const exportData={metrics,result,agentComment:answer||null}
  return <details className="cf-review analyst">
   <summary>Cowork · Investigate the fit</summary>
@@ -51,13 +56,15 @@ export function PolicyAnalyst({report,previous,axes,inspect}:Props){
    <details><summary>Review the numbers sent to Sarvam</summary>
     <pre>{JSON.stringify(exportData.metrics,null,2)}</pre>
    </details>
-   <p>Creating an analyst saves a private version in your Sarvam Managed Agents workspace. Copy the ID to reuse it. Analysis starts a separate, potentially billable session with aggregate metrics only. Keys stay in memory and pass through Kinetic to Sarvam.</p>
+   {metrics.holds>20&&<p>Live analysis supports up to 20 holds. Compare the local metrics above.</p>}
+   {!connection&&trial&&!key&&<label><input type="checkbox" disabled={!!busy} checked={opt} onChange={e=>{choose(e.target.checked);show('')}}/> Send aggregate scores to the shared Sarvam analyst · {trial.actions} actions left</label>}
+   {!connection&&!opt&&<><p>Creating an analyst saves a private version in your Sarvam Managed Agents workspace. Copy the ID to reuse it. Analysis starts a separate, potentially billable session with aggregate metrics only. Keys stay in memory and pass through Kinetic to Sarvam.</p>
    <div className="tools-row">
     <label className="tool-field">Sarvam API key<input autoComplete="off" type="password" maxLength={512} disabled={!!busy} value={key} onChange={e=>auth(e.target.value)}/></label>
     <label className="tool-field">Kinetic analyst ID<input type="text" placeholder="Create or paste an ID" autoComplete="off" maxLength={120} disabled={!!busy} value={agent} onChange={e=>{select(e.target.value.trim());show('')}}/></label>
-   </div>
+   </div></>}
    <div className="tools-row">
-    {!agent?<button disabled={blocked} onClick={()=>void invoke(true)}>Create private analyst</button>:<button disabled={blocked} onClick={()=>void invoke(false)}>Analyze with Cowork</button>}
+    {connection&&!access?<span>Enable live access in Connections to send scores to Sarvam.</span>:connection&&access!==shared&&!id?<span>Add a Cowork analyst in Connections.</span>:!id&&access!==shared?<button disabled={blocked} onClick={()=>void invoke(true)}>Create private analyst</button>:<button disabled={blocked} onClick={()=>void invoke(false)}>Analyze with Cowork</button>}
     {key&&<button disabled={!!busy} onClick={()=>auth('')}>Clear key</button>}
     <a href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(exportData,null,2))} download="kinetic-comparison.json"><Download size={15}/> Save comparison</a>
    </div>

@@ -34,7 +34,7 @@ MAX_VALUES=2000000
 """ + part("def _json(","def _manifest(")+part("def _number(","def _parquet(")+part("def _bounded_lines(","def _spec(")
 reader=reader.replace("500,000","50,000").replace("20 million","2 million")
 files={"studio/__init__.py":"","studio/ingest.py":reader}
-for name in ("predict.py","policy.py"):
+for name in ("predict.py","policy.py","portable.py"):
     files["studio/"+name]=(base.parent/name).read_text()
 reference=base.parent/'reference'
 decisions=json.loads((reference/'decisions.json').read_text())
@@ -70,5 +70,7 @@ for eid in (14,20):
     field=json.loads((repo/'public/assets/field-ur5.json').read_text())
     assert hashlib.sha256(cam).hexdigest()==field['episodes'][eid]['cameras'][1]['sha256']
     text=text.replace(f'@EP{eid}@',b64(cam))
+if len(sys.argv)>3:
+    Path(sys.argv[3]).write_text(worker+"\n/*\n"+"\n".join(legal).replace("*/","* /")+"\n*/")
 out.write_text(text)
 print(out.name,out.stat().st_size,hashlib.sha256(out.read_bytes()).hexdigest())

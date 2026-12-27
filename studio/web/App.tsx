@@ -176,7 +176,7 @@ function Access({session,close,reset}:{session:Session,close:()=>void,reset:()=>
  </Modal>
 }
 function Docs({close,run}:{close:()=>void,run?:Run}){
- const wheel='kinetic_policy_client-1.0.0-py3-none-any.whl'
+ const wheel='kinetic_policy_client-1.1.0-py3-none-any.whl'
  const snippet='from kinetic_client import Client\n\nclient = Client('+JSON.stringify(location.origin)+')\n'+(run?.status==='ready'?'run = client.run("'+run.id+'")':'run = client.train("example:ur5")')+'\nmetrics = run.metrics()\nrun.download("policy.zip")\nactions = run.predict(metrics["preview"]["states"][:5])'
  return <Modal title="API & Python" close={close}>
   <p>Download the Python 3.10+ client. To open existing runs, set the environment variable <code>KINETIC_KEY</code> to your private workspace key. Without it you get a new workspace.</p>

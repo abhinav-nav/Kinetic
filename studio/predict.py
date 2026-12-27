@@ -100,8 +100,11 @@ def _forward(model: dict, x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _inference(model: dict, features: np.ndarray) -> np.ndarray:
-    _, normalized = _forward(model, _standardize(model, features))
-    return normalized * model["y_scale"] + model["y_mean"]
+    # Native BLAS and WebAssembly sum float32 products in different orders.
+    # Accumulate with guard precision before rounding once to the checkpoint dtype.
+    x = _standardize(model, features).astype(np.float64)
+    _, normalized = _forward(model, x)
+    return (normalized * model["y_scale"] + model["y_mean"]).astype(np.float32)
 
 
 def predict(model: dict, states) -> np.ndarray:
