@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {Download,Split,X} from 'lucide-react'
+import {ArrowRight,Download,Split,X} from 'lucide-react'
 import type {Dataset} from './desk.ts'
 import {fieldStats} from './field.ts'
 import {plan,exportSplit,exportWithCameras,cameraLimitMiB,taskCoverage} from './training.ts'
@@ -10,6 +10,7 @@ import {ProjectOverlap} from './ProjectOverlap.tsx'
 import {CameraCoverage} from './CameraCoverage.tsx'
 import {CheckSplit} from './CheckSplit.tsx'
 import type {SplitProof} from './checkSplit.ts'
+import {GripMatch,initialChoice} from './GripMatch.tsx'
 import {SplitForecast} from './SplitForecast.tsx'
 import {forecastCase} from './Forecast.tsx'
 import type {ForecastView} from './WristStudy.tsx'
@@ -18,7 +19,7 @@ import {SplitReviews,WindowSettings,type Visit} from './SplitReviews.tsx'
 import forecast from '../scripts/semantic/forecast.py?raw'
 import reader from '../scripts/semantic/read_training.py?raw'
 
-function GripCoverage({data,result,horizon,compare}:{data:Dataset,result:ReturnType<typeof plan>,horizon?:number,compare?:boolean}){
+function GripCoverage({data,result,horizon,compare,match}:{match:()=>void,data:Dataset,result:ReturnType<typeof plan>,horizon?:number,compare?:boolean}){
  const grips=gripTargets(data,result),all=gripCounts(grips,horizon??1)
  const train=gripCounts(grips.filter(g=>g.split==='train'),horizon??1)
  const returns=new Set(result.items.filter((item,i)=>item.rows&&data.field!.annotations!.labels[i].proposed.kind==='recovery').map(x=>x.episode))
@@ -33,6 +34,7 @@ function GripCoverage({data,result,horizon,compare}:{data:Dataset,result:ReturnT
    <div className="split-bars" aria-hidden="true">{legend.map(([key,count])=><i key={key} style={{width:count/rows*100+'%'}}/>)}</div>
    <div className="split-legend">{legend.map(([key,count])=><span key={key}><i/>{key} {n(count)}</span>)}</div>
   </>}
+  {result.validation>0&&<button className="gm-open" onClick={match}>Compare grip paths <ArrowRight/></button>}
   <p>Each entry in <b>training/grips.jsonl</b> pairs a verb and object with its wrist frame. {data.field!.pack.robot==='ur5'?'Intervals run from the close command up to the opening command.':'Intervals are estimated from the gripper trace.'} Contact is unverified.</p>
   {horizon&&<>
    <p><strong>{n(all.complete)} complete {horizon}-step chunks</strong> stay inside one grip · {n(train.complete)} train and {n(all.complete-train.complete)} validation.{rows>0?' Of these, '+n(all.returnComplete)+' are returns.':''} Mask targets after the grip ends.</p>
@@ -50,7 +52,10 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
  const field=data.field!,p=field.pack
  const dialog=useRef<HTMLDialogElement>(null)
  const [shown,show]=useState(false)
- const [tab,screen]=useState<'export'|'plan'|'forecast'|'check'|'overlap'>('export')
+ const [tab,screen]=useState<'export'|'plan'|'forecast'|'check'|'overlap'|'match'>('export')
+ const [origin,from]=useState<'forecast'|'export'>('export')
+ const [choice,pick]=useState(initialChoice)
+ const match=()=>{from(tab==='forecast'?'forecast':'export');pick(initialChoice);screen('match')}
  const [other,compare]=useState(''),[draft,preview]=useState(false)
  const [proof,checked]=useState<SplitProof>()
  const reopenCameras=useRef(false)
@@ -73,7 +78,7 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
     }
    }
    dialog.current.scrollTop=0
-   dialog.current.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({preventScroll:true})
+   dialog.current.querySelector<HTMLElement>(tab==='match'?'.gm-back':'[aria-pressed="true"]')?.focus({preventScroll:true})
   }
  },[shown,tab])
  const [trim,setTrim]=useState(false),[pending,setPending]=useState(false),[error,fail]=useState('')
@@ -124,18 +129,21 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
  }
  return <>
   <button onClick={()=>{review(undefined);setPending(false);includeCameras(false);setSemantic(labels);display('export')}}><Split/>Prepare split</button>
-  <dialog className="split-dialog" data-plan={planning} onClose={()=>{if(dialog.current?.open)return;controller.current?.abort();controller.current=null;update('');show(false);visible(false)}} onChange={()=>fail('')} ref={dialog} aria-label="Prepare split">
-   <div className="dk-line"><h2>Prepare split</h2><button onClick={()=>dialog.current?.close()} aria-label="Close split"><X/></button></div>
+  <dialog className="split-dialog" data-plan={planning} data-match={tab==='match'} onClose={()=>{if(dialog.current?.open)return;controller.current?.abort();controller.current=null;update('');show(false);visible(false)}} onChange={()=>fail('')} ref={dialog} aria-label="Prepare split">
+   <div className="dk-line"><h2>{tab==='match'?'Compare grip paths':'Prepare split'}</h2><button onClick={()=>dialog.current?.close()} aria-label="Close split"><X/></button></div>
    <p>{p.name} · {p.frames.toLocaleString('en-US')} rows · {p.episodes.length} episodes</p>
-   <div className="sr-nav" data-tools={field.annotations?4:2} role="group" aria-label="Split tools">
+   {tab!=='match'&&<div className="sr-nav" data-tools={field.annotations?4:2} role="group" aria-label="Split tools">
     <button disabled={!!progress} aria-pressed={tab==='export'||tab==='overlap'} onClick={()=>screen('export')}>Export ZIP</button>
     {field.annotations&&<>
      <button disabled={!!progress} aria-pressed={planning} onClick={()=>screen('plan')}>Plan reviews</button>
      <button disabled={!!progress} aria-pressed={tab==='forecast'} onClick={()=>screen('forecast')}>Forecast</button>
     </>}
     <button disabled={!!progress} aria-pressed={tab==='check'} onClick={()=>screen('check')}>Check ZIP</button>
-   </div>
-   {shown&&(tab==='overlap'?<ProjectOverlap data={data} scope={{semantic,trim}} choice={other} choose={compare}
+   </div>}
+   {shown&&(tab==='match'?<GripMatch {...{data,options,identity,withMedia,choice,choose:pick}} back={()=>screen(origin)} open={visit=>{
+    dialog.current?.close()
+    review({...visit,back:()=>display('match')})
+   }}/>:tab==='overlap'?<ProjectOverlap data={data} scope={{semantic,trim}} choice={other} choose={compare}
     draft={draft} preview={preview} back={()=>screen('export')} open={visit=>{
      dialog.current?.close()
      review({...visit,back:()=>display('overlap')})
@@ -147,7 +155,7 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
     if(o.windows)change(o.windows)
     screen('export')
    }}/>:tab==='forecast'?<SplitForecast key={[semantic,arrays,pending,trim,history,horizon,cameras].join('-')}
-    {...{data,options,withMedia,result,oversize,save,progress,error}} view={current} show={value=>store({...value,identity})}
+    {...{data,options,withMedia,result,oversize,save,progress,error,match}} view={current} show={value=>store({...value,identity})}
     usable={!!usable?.forecast} setDraft={setPending} enable={()=>{setSemantic(true);setPending(false);setArrays(true)}}
     planView={()=>screen('plan')} exportView={()=>screen('export')}
     controls={study} setControls={setStudy} wrist={({episode:subject,weakest:{episode,frame,score}})=>{
@@ -198,7 +206,7 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
       <div>{g.instruction}</div>
      </div>)}</>:<p>{result.validation?'All validation instructions also occur in training.':'No validation episodes selected.'}</p>}
    </details>}
-   {semantic&&result.rows>0&&<GripCoverage data={data} result={result} horizon={options.windows?.horizon} compare={usable?.study}/>}
+   {semantic&&result.rows>0&&<GripCoverage match={match} data={data} result={result} horizon={options.windows?.horizon} compare={usable?.study}/>}
    {semantic&&<details className="split-windows">
     <summary>{arrays?'NumPy · '+history+' state '+(history===1?'frame':'frames')+' · '+horizon+' action '+(horizon===1?'step':'steps'):'NumPy arrays off'}</summary>
     <label><input type="checkbox" checked={arrays} onChange={e=>setArrays(e.target.checked)}/>Include NumPy arrays and padding masks</label>

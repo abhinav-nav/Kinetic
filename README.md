@@ -24,6 +24,8 @@
 
 **[Check a past export](docs/mining.md#check-a-previous-split).** After [combining two reviews](docs/field.md#compare-two-reviews), open **Prepare split → Check ZIP**. Reproduce the old file locally and see which rows are affected by a changed decision. Trace a held recovery back to the disputed camera frame.
 
+**[Compare grip paths](docs/mining.md#compare-grip-paths).** Which training example resembles a held-out return? In the UR5 draft, 8 of 13 closest paths have a different task. For episode 16, the closest path places a red cylinder. The closest blue return comes from a second grip in that same training recording. Compare the actual wrist images, scrub the measured paths together and find pending examples for uncovered tasks.
+
 **[Test a stricter wrist score](docs/mining.md#test-a-stricter-wrist-score).** In **Prepare split → Forecast**, see which training episodes would disappear if you required stronger Sarvam Clef colour evidence. Jump to the weakest frame, including an earlier grip supporting a return. Refit on your recordings, keep validation fixed and verify both models with NumPy. In the recorded UR5 draft, a 0.95 minimum removes 2,106 training rows and increases mean error at +8 frames by 0.624%.
 
 **[Inspect an unsupported return](http://127.0.0.1:4173/?station&set=ur5&episode=43&labels&queue=returns)**. In episode 43 Prism accepted red as the current target. The earlier wrist frame shows a blue cube. Kinetic retained the evidence and blocked the proposed return. **[Test the training export](http://127.0.0.1:4173/#forecast)** to trace a held-out prediction error back to the exact robot frames.

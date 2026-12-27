@@ -377,6 +377,43 @@ class TrainingInterop(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'at least two train recordings'):
             study_step(train, test, 15, episodes)
 
+    def test_grip_matches_reproduce_trimmed_paths_on_both_robot_profiles(self):
+        from grip_match import verify
+        for key in ('ur5', 'so101'):
+            with self.subTest(key=key):
+                path = self.folder / (key + '-match')
+                with ZipFile(self.folder / (key + '-scored.zip')) as archive:
+                    archive.extractall(path)
+                result = verify(path, self.folder / (key + '-grip-match.json'))
+                self.assertFalse(result['draft'])
+                self.assertTrue(result['matches'])
+                self.assertTrue(result['matches'][0]['support'])
+
+    def test_grip_matches_bind_source_frames_roles_and_measured_motion(self):
+        from grip_match import verify, equivalent
+        path = self.folder / 'ur5'
+        check = self.folder / 'ur5-grip-draft.json'
+        with self.assertRaises(ValueError):
+            verify(path, check)
+        result = verify(path, check, True)
+        self.assertEqual((result['disagreements'], result['validation']), (8, 13))
+        case = next(i for i, m in enumerate(result['matches']) if m['query']['episode'] == 16)
+        self.assertEqual(result['matches'][case]['same']['segment']['frame'], 267)
+        for field in ('distance', 'frame', 'support', 'color', 'hash'):
+            report = json.loads(check.read_bytes())
+            pair = report['matches'][case]
+            if field == 'distance':
+                pair['closest']['distance'] += .0001
+            if field == 'frame':
+                pair['same']['segment']['frame'] = 80
+            if field == 'support':
+                pair['support'] = True
+            if field == 'color':
+                pair['query']['color'] = 'red'
+            if field == 'hash':
+                report['manifestSha256'] = 'a' * 64
+            self.assertFalse(equivalent(result, report), field)
+
     def test_wrist_comparison_rebuilds_evidence_and_all_paired_macro_errors(self):
         from wrist_study import verify, matches as same
         path, check = self.folder / 'ur5', self.folder / 'wrist.json'

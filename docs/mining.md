@@ -235,6 +235,36 @@ python3 forecast.py . --allow-draft --check kinetic-forecast.json
 
 The browser reads the same numeric rows and episode boundaries as the export. It rounds state and action channels to the float32 precision of the training arrays, then uses float64 for fitting. The worker uses a Cholesky solve with the same regularization, no lagged observation from a sibling and no access to future observations as input. The Python check reconstructs examples from the downloaded NumPy arrays. The manifest hash links a report to a split configuration and its recorded provenance. This diagnostic does not establish recording authenticity or robot success.
 
+## Compare grip paths
+
+Two grips in one episode can teach different tasks. In the recorded UR5 draft, the closest training path to episode 16’s blue return belongs to a red placement in episode 18. Looking only at the episode instruction would group that placement with the blue return later in episode 18.
+
+1. Open a labelled dataset. Choose **Prepare split → Forecast**. Use confirmed labels, or explicitly choose **Include unreviewed episodes as a draft** for the recorded example. Select **Compare grip paths**. This works without running the forecast. You can also open **Grip targets** under **Export ZIP** to compare grips with NumPy arrays disabled.
+2. Choose a validation grip with the dropdown or arrow buttons. The initial order prioritizes tasks with the fewest training sources, then returns and disagreements. When available, select the different-task or missing-support count to filter the list. **Show all grips** clears the filter.
+3. Switch between **Closest path** and **Same task**. The first uses measured motion only. The second restricts the search to the same verb, colour and object from the exported grip targets. Kinetic derives these targets from the Sarvam wrist and scene observations and the sustained-grip rules. One training recording can supply several examples. The displayed support count gives that recording one vote per task.
+4. **Clef frames** opens the two wrist samples used for labelling. These samples may occur at different fractions of the movement. **Align paths** starts at the halfway point. Drag the slider to compare equal fractions of each grip or choose another measured channel. The plot interpolates measurements. Each camera shows the nearest retained source frame. **Show scene** uses the external camera when available. Each **Inspect** action opens the selected frame, view and recording in the review station.
+5. If a task has no matching training example, Kinetic can point to an eligible, unreviewed training grip. Inspect its complete proposal before deciding. **Back to grip comparison** rebuilds the list. A flag on earlier wrist evidence can remove an entire dependent return. Nothing is approved or moved between partitions by this diagnostic.
+
+On the full untrimmed UR5 draft, 8 of 13 validation grips have a different task from the closest of 51 training grips. For episode 16 the validation wrist frame is 155. The nearest path comes from episode 18, grip 1 at wrist frame 80, with a root mean square separation of 0.030836 in logged XYZ units. The only same-task training recording also contains grip 2 at wrist frame 267, with a separation of 0.062701. The two SO-101 collections have a single task each. All 10 validation grips in each collection agree with their closest path by construction.
+
+### Distance and scope
+
+Each interval uses retained frames from the first included sample through the last, excluding the opening boundary. At 33 evenly spaced fractions, linearly interpolate the original measured states from the CSV. UR5 uses the square root of the mean squared Euclidean separation in the three measured tool coordinates. SO-101 uses the square root of the mean squared difference across all fractions and five measured arm joints. Gripper, commanded action and orientation channels do not enter the distance. The SO-101 intervals are estimates. Exact ties follow grip order in the export.
+
+Distances use the source units. Keep comparisons within one dataset and camera setup. This diagnostic ignores duration and scene geometry. It cannot establish physical grasp success, trajectory quality or label accuracy. Missing source IDs limit grouping to the supplied episode IDs. Nearby paths may still come from related recordings. The study uses the current export selection, independent of any temporary wrist cutoff experiment.
+
+### Reproduce a grip comparison
+
+Download **Grip match JSON** and the matching semantic ZIP. The report covers every validation grip, including results hidden by a filter. It includes IDs for the run, manifest and wrist evidence, frame ranges, support counts and both closest matches. It omits footage, paths and review notes.
+
+Extract the split. **Verify with Python** provides `grip_match.py`. Place it and `kinetic-grip-match.json` beside the trusted `read_training.py` and run the following with Python 3.10 or later. Add `--allow-draft` only for an unreviewed split.
+
+```sh
+python3 grip_match.py . --check kinetic-grip-match.json
+```
+
+The checker validates the CSVs and label evidence through the matching reader and recomputes all neighbours and task support. Distances allow relative or absolute differences up to 1e-10. The result establishes agreement with the supplied files. For local imports, check the underlying recording separately with the source verification command.
+
 ## Test a stricter wrist score
 
 A high Sarvam Clef score indicates a strong preference for a colour in one wrist crop. Treat it as a reason to inspect the frame. It cannot establish contact, task success or the value of a recording for training.

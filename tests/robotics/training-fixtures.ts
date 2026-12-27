@@ -8,6 +8,7 @@ import {makeFlag} from '../../src/labelFlags.ts'
 import {cameraReport} from '../../src/cameraHistory.ts'
 import {exportSplit,plan} from '../../src/training.ts'
 import {forecastJSON,forecastReport,prepareForecast} from '../../src/forecastReport.ts'
+import {compareGrips} from '../../src/gripMatch.ts'
 import {wristEvidence,wristImpact,wristReport} from '../../src/wristStudy.ts'
 import {evaluate,fitForecast} from '../../src/commandForecast.ts'
 
@@ -30,9 +31,11 @@ for(const [key,episode] of [['so101',27],['ur5',16]] as const){
  const report=forecastReport(prepared,evaluate(prepared.input))
  writeFileSync(join(process.argv[2],key+'-scored.zip'),exportSplit(tested,options))
  writeFileSync(join(process.argv[2],key+'-scored.json'),forecastJSON(report))
+ writeFileSync(join(process.argv[2],key+'-grip-match.json'),JSON.stringify((await compareGrips(tested,options,false)).report))
  if(key==='ur5'){
   const project=fromField(d)
   const draft={semantic:true,trim:false,pending:true,windows:{history:2,horizon:16}}
+  writeFileSync(join(process.argv[2],'ur5-grip-draft.json'),JSON.stringify((await compareGrips(project,draft,false)).report))
   const impact=wristImpact(wristEvidence(project,plan(project,draft)),.95)
   const tables=await prepareForecast(project,draft,false)
   const {baseline,comparison}=fitForecast(tables.input,impact.exclude)

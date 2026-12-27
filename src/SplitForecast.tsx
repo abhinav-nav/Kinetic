@@ -13,7 +13,7 @@ const count=(n:number)=>n.toLocaleString('en-US')
 const amount=(n:number)=>n!==0&&n<.00005?n.toExponential(2):n.toFixed(4)
 type Props={
  data:Dataset,options:Options,withMedia:boolean,result:ReturnType<typeof plan>,usable:boolean,oversize:boolean,
- enable:()=>void,setDraft:(v:boolean)=>void,planView:()=>void,exportView:()=>void,
+ match:()=>void,enable:()=>void,setDraft:(v:boolean)=>void,planView:()=>void,exportView:()=>void,
  controls:StudyControls,setControls:(v:StudyControls)=>void,wrist:(item:WristEvidence)=>void,
  view?:ForecastView,show:(next:ForecastView)=>void,inspect:(row:OffsetResult)=>void,
  save:()=>void,progress:string,error:string
@@ -132,9 +132,9 @@ export function SplitForecast(props:Props){
  const shape=options.windows
  const ready=options.semantic&&!!shape
  const noGroups=data.field!.pack.episodes.some(c=>!c.source)
- const study=ready&&shape&&result.rows>0?<WristStudy evidence={wristEvidence(data,result)} view={view}
+ const study=ready&&shape&&result.rows>0?<>{result.validation>0&&<button className="gm-open" disabled={!!busy} onClick={props.match}>Compare grip paths <ArrowRight/></button>}<WristStudy evidence={wristEvidence(data,result)} view={view}
   ready={!oversize&&shape.horizon>=2&&usable} controls={props.controls} setControls={v=>{studyFail('');props.setControls(v)}}
-  busy={!!busy} fitting={busy==='compare'} error={studyError} run={fit} cancel={cancel} inspect={props.wrist}/>:null
+  busy={!!busy} fitting={busy==='compare'} error={studyError} run={fit} cancel={cancel} inspect={props.wrist}/></>:null
  return <section className="sf-panel" aria-label="Motion forecast">
   <fieldset disabled={!!props.progress}>
    <div className="sf-head"><b>Motion forecast</b>{ready&&<span data-draft={!!result.pending}>{result.pending?'Draft · '+result.pending+' pending':'Confirmed only'}</span>}</div>
@@ -143,7 +143,7 @@ export function SplitForecast(props:Props){
    </div>}
    {noGroups&&<p className="sf-warning">Some source IDs are missing. Check for shared runs between episodes before interpreting this result.</p>}
    {view?<Results {...props} view={view} study={study} fitting={!!busy}/>:<>
-    <p>Fit a ridge model to predict commands on held-out recordings. Compare it with repeating the last command or test whether a higher Sarvam wrist score improves the forecast.</p>
+    <p>Compare grip paths across the split or predict commands on held-out recordings. Test whether stricter Sarvam wrist scores help that prediction.</p>
     {!ready?<button className="sf-primary" onClick={enable}>Use training labels and arrays <ArrowRight/></button>:<>
      <label><input type="checkbox" checked={options.pending} onChange={e=>setDraft(e.target.checked)} disabled={!!busy}/>
       <span>Include unreviewed episodes as a draft<small>Flagged, blocked, excluded and unsupported labels stay out.</small></span></label>
