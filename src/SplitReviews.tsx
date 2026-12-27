@@ -7,7 +7,7 @@ import type {WindowShape} from './actionWindows.ts'
 import './splitReviews.css'
 
 export type Visit={target:Pick<Suggestion,'n'|'episode'|'camera'|'frame'>&{split:Suggestion['split']|'omit'},back:()=>void,
- check?:{subject:number,semantic:boolean},overlap?:{episode:number,split:'train'|'validation',semantic:boolean},
+ start?:{semantic:boolean},check?:{subject:number,semantic:boolean},overlap?:{episode:number,split:'train'|'validation',semantic:boolean},
  grip?:{label:string,pending:boolean},wrist?:{subject:number,score:number},forecast?:ForecastCase,checks?:Dataset['checks'],cameraRun?:{view:string,first:number}}
 const num=(n:number)=>n.toLocaleString('en-US')
 const roles={return:'returns',place:'placements',motion:'motion'}

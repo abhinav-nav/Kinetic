@@ -1,5 +1,6 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
-import {ArrowRight,Download,Split,X} from 'lucide-react'
+import {SplitStart} from './SplitStart.tsx'
+import {Download,Split,X} from 'lucide-react'
 import type {Dataset} from './desk.ts'
 import {fieldStats} from './field.ts'
 import {plan,exportSplit,exportWithCameras,cameraLimitMiB,taskCoverage} from './training.ts'
@@ -19,7 +20,7 @@ import {SplitReviews,WindowSettings,type Visit} from './SplitReviews.tsx'
 import forecast from '../scripts/semantic/forecast.py?raw'
 import reader from '../scripts/semantic/read_training.py?raw'
 
-function GripCoverage({data,result,horizon,compare,match}:{match:()=>void,data:Dataset,result:ReturnType<typeof plan>,horizon?:number,compare?:boolean}){
+function GripCoverage({data,result,horizon,compare}:{data:Dataset,result:ReturnType<typeof plan>,horizon?:number,compare?:boolean}){
  const grips=gripTargets(data,result),all=gripCounts(grips,horizon??1)
  const train=gripCounts(grips.filter(g=>g.split==='train'),horizon??1)
  const returns=new Set(result.items.filter((item,i)=>item.rows&&data.field!.annotations!.labels[i].proposed.kind==='recovery').map(x=>x.episode))
@@ -28,13 +29,12 @@ function GripCoverage({data,result,horizon,compare,match}:{match:()=>void,data:D
  const legend=[['Return',scoped.returnFrames],['Place',scoped.frames-scoped.returnFrames],['Outside grips',rows-scoped.frames]] as const
  const n=(v:number)=>v.toLocaleString('en-US')
  return <details className="split-windows split-grips">
-  <summary>Grip targets · {n(all.grips)} intervals · {n(all.frames)} rows</summary>
+  <summary>Grip targets · {n(all.grips)} {all.grips===1?'interval':'intervals'} · {n(all.frames)} rows</summary>
   {rows>0&&<>
    <p><strong>{n(scoped.returnFrames)} of {n(rows)} rows</strong> in recovery episodes fall inside a return grip. Keep the full motion for the episode task.</p>
    <div className="split-bars" aria-hidden="true">{legend.map(([key,count])=><i key={key} style={{width:count/rows*100+'%'}}/>)}</div>
    <div className="split-legend">{legend.map(([key,count])=><span key={key}><i/>{key} {n(count)}</span>)}</div>
   </>}
-  {result.validation>0&&<button className="gm-open" onClick={match}>Compare grip paths <ArrowRight/></button>}
   <p>Each entry in <b>training/grips.jsonl</b> pairs a verb and object with its wrist frame. {data.field!.pack.robot==='ur5'?'Intervals run from the close command up to the opening command.':'Intervals are estimated from the gripper trace.'} Contact is unverified.</p>
   {horizon&&<>
    <p><strong>{n(all.complete)} complete {horizon}-step chunks</strong> stay inside one grip · {n(train.complete)} train and {n(all.complete-train.complete)} validation.{rows>0?' Of these, '+n(all.returnComplete)+' are returns.':''} Mask targets after the grip ends.</p>
@@ -102,7 +102,6 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
  const protectedCount=a.crossings+b.crossings
  const flagged=result.items.filter(i=>i.decision==='flag').length
  const holds=result.items.filter(item=>item.blockedBy)
- const omitted=p.episodes.length-result.train-result.validation
  const withMedia=!!options.windows&&cameras
  const clipCount=(result.train+result.validation)*p.cameras.length
  // The clip being inspected may change without changing the split.
@@ -177,18 +176,25 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
     dialog.current?.close()
     review({target,back:()=>display('plan')})
    }} exportView={()=>{setSemantic(true);setPending(false);setArrays(true);screen('export')}}/>:<>
-   {p.local&&<p><strong>Local source · {p.revision.slice(0,12)}</strong><br/>Check exported rows and clips against the prepared folder after extraction.<code className="ko-command">python3 read_training.py . --verify-source ../prepared</code></p>}
-   {filtered&&<p><strong>Entire dataset</strong> · The episode filter only affects the review queue. This split includes eligible decisions from all episodes.</p>}
-   {stats.groups?<><h3>{stats.groups} original recordings</h3>
-    <p>Splitting every fifth episode into validation would put {result.overlap} source recordings in both sets. Grouping by recording keeps all {stats.pairs} related groups together.</p></>:
-    <p>Partitioned by episode ID. The source supplies no recording groups, so shared runs cannot be ruled out.</p>}
-   {!!stats.measured&&<p>{stats.measured} measured and {stats.commanded} target rotation wraps. Small changes in tool orientation are preserved.</p>}
-   {!!stats.repeats&&<p>{stats.repeats} repeated camera frames. The logged state changed in {stats.whileChanged} pairs. All are retained unless covered by a selected trim or exclusion.</p>}
    <fieldset disabled={!!progress}>
+   <SplitStart {...{data,result,options,match}} draft={()=>setPending(true)} open={(target,semantic)=>{
+    dialog.current?.close()
+    review({target,start:{semantic},back:()=>display('export')})
+   }}/>
+   {filtered&&<p><strong>Entire dataset</strong> · Filters only affect the review queue.</p>}
    {!!stats.trim&&<label><input type="checkbox" checked={trim} onChange={e=>setTrim(e.target.checked)}/><span>Trim stationary edges <small>{stats.edge} episodes have unchanged actions and states for at least 0.5 s. Keep six samples of context. Dwell may be intentional.</small></span></label>}
-   {field.annotations&&<label><input type="checkbox" checked={semantic} onChange={e=>setSemantic(e.target.checked)}/><span>Use semantic training labels<small>Includes confirmed labels and their frame evidence. Drafts can include supported pending proposals. Flagged labels always stay out.</small></span></label>}
-   <label><input type="checkbox" checked={pending} onChange={e=>setPending(e.target.checked)}/><span>Include unreviewed episodes as a draft <small>Held and excluded episodes always stay out.</small></span></label>
-   <div className="split-counts">{[[result.train,'Train'],[result.validation,'Validation'],[omitted,'Omitted'],[result.rows.toLocaleString('en-US'),'Rows']].map(([n,s])=><div key={s}><b>{n}</b>{s}</div>)}</div>
+   {field.annotations&&<label><input type="checkbox" checked={semantic} onChange={e=>setSemantic(e.target.checked)}/><span>Use semantic training labels<small>Add task instructions and frame evidence. Starts with confirmed labels only.</small></span></label>}
+   <label><input type="checkbox" checked={pending} onChange={e=>setPending(e.target.checked)}/><span>Include unreviewed episodes as a draft <small>Flags, holds and exclusions stay out.</small></span></label>
+   </fieldset>
+   {!!result.rows&&<div className="sp-bundle">
+    <p>CSV · Review notes{semantic&&' · Tasks and evidence'}{options.windows&&' · NumPy ('+history+' '+(history===1?'state':'states')+', '+horizon+(horizon===1?' action':' actions')+')'}{withMedia?' · '+clipCount+' full clips':' · Video separate'}{result.removed>0&&' · '+result.removed.toLocaleString('en-US')+' rows trimmed'}</p>
+    {(!result.train||!result.validation)&&<p>Only one partition has eligible episodes.</p>}
+   </div>}
+   {oversize&&<p role="alert">This array selection exceeds 64 MiB. Reduce action steps or turn off NumPy arrays.</p>}
+   {error&&<p role="alert">{error}</p>}
+   {progress&&<p role="status">{progress} · Close this dialog to cancel.</p>}
+   <button className="sp-export" disabled={!result.rows||oversize||!!progress} onClick={save}><Download/>Download {result.pending?'draft':'split'} ZIP</button>
+   <fieldset disabled={!!progress}>
    <button className="po-open" aria-label="Check project overlap" disabled={!!progress} onClick={()=>{preview(pending);screen('overlap')}}>Check project overlap <span>Compare →</span></button>
    {usable?.forecast&&!oversize&&<button className="sf-open" onClick={()=>screen('forecast')}>Test motion and wrist scores <span>Forecast →</span></button>}
    {flagged>0&&<p><strong>{flagged} flagged · omitted</strong> from both partitions. The review file in this ZIP retains flags and comments.</p>}
@@ -206,7 +212,7 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
       <div>{g.instruction}</div>
      </div>)}</>:<p>{result.validation?'All validation instructions also occur in training.':'No validation episodes selected.'}</p>}
    </details>}
-   {semantic&&result.rows>0&&<GripCoverage match={match} data={data} result={result} horizon={options.windows?.horizon} compare={usable?.study}/>}
+   {semantic&&result.rows>0&&<GripCoverage data={data} result={result} horizon={options.windows?.horizon} compare={usable?.study}/>}
    {semantic&&<details className="split-windows">
     <summary>{arrays?'NumPy · '+history+' state '+(history===1?'frame':'frames')+' · '+horizon+' action '+(horizon===1?'step':'steps'):'NumPy arrays off'}</summary>
     <label><input type="checkbox" checked={arrays} onChange={e=>setArrays(e.target.checked)}/>Include NumPy arrays and padding masks</label>
@@ -239,13 +245,16 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
     {!withMedia&&<p>{field.files?'Replace ../prepared with your prepared folder.':'Use the matching reviewer ZIP or the path to the prepared clips.'}</p>}
    </details>}
    {options.windows&&result.rows>0&&<label><input type="checkbox" checked={cameras} onChange={e=>includeCameras(e.target.checked)}/><span>Include {clipCount} camera {clipCount===1?'clip':'clips'} in the ZIP<small>Full viewing copies for selected episodes, including any trimmed edges. Limit {cameraLimitMiB} MiB. Keep this off to use your local clips separately.</small></span></label>}
+   {semantic&&!!result.rows&&<p>Root CSVs retain source tasks. Training CSVs use the selected labels. Linked grips may reference omitted episodes.</p>}
+   {stats.groups?<p>{stats.groups} original {stats.groups===1?'recording':'recordings'} · {result.overlap?'Splitting every fifth episode into validation would put '+result.overlap+' source '+(result.overlap===1?'recording':'recordings')+' in both sets. ':''}Each recording stays in one partition.</p>:
+    <p>Partitioned by episode ID. The source supplies no recording groups, so shared runs cannot be ruled out.</p>}
+   {(p.local||!!stats.measured||!!stats.repeats)&&<details className="sp-info">
+    <summary>Source checks{p.local?' · '+p.revision.slice(0,12):''}</summary>
+    {p.local&&<p>Check exported rows and clips against the prepared folder after extraction.<code className="ko-command">python3 read_training.py . --verify-source ../prepared</code></p>}
+    {!!stats.measured&&<p>{stats.measured} measured and {stats.commanded} target rotation wraps. Small changes in tool orientation are preserved.</p>}
+    {!!stats.repeats&&<p>{stats.repeats} repeated camera frames. The logged state changed in {stats.whileChanged} pairs. All are retained unless covered by a selected trim or exclusion.</p>}
+   </details>}
    </fieldset>
-   {oversize&&<p role="alert">This array selection exceeds 64 MiB. Reduce action steps or turn off NumPy arrays.</p>}
-   <p>{result.removed.toLocaleString('en-US')} rows trimmed · {result.pending} pending. {semantic?'Includes both CSV versions, tasks, evidence and review notes. Linked grips may reference omitted episodes.':'Includes two CSV files and review notes.'} The manifest links to the source cameras. {withMedia?'The cameras folder includes '+clipCount+' full clips.':'Video stays separate.'}</p>
-   {!result.rows?<p>{semantic?'Confirm a label or enable draft proposals.':'Keep an episode or include unreviewed data to export.'}</p>:(!result.train||!result.validation)&&<p>Only one partition has eligible episodes.</p>}
-   {error&&<p role="alert">{error}</p>}
-   {progress&&<p role="status">{progress} · Close this dialog to cancel.</p>}
-   <button disabled={!result.rows||oversize||!!progress} onClick={save}><Download/>Download {result.pending?'draft':'split'} ZIP</button>
    </>)}
   </dialog>
  </>

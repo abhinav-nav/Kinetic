@@ -1,15 +1,14 @@
 import {strToU8,zipSync,type Zippable} from 'fflate'
 import {digest} from './fileDigest.ts'
 import {reviewFile,type Dataset} from './desk.ts'
-import {boundaries,sourceURL} from './field.ts'
+import {boundaries,sourceURL,type Pack} from './field.ts'
 
 import {canUse} from './semantic.ts'
 import {gripSchema,gripTargets} from './grips.ts'
 import {linkedHold} from './labelFlags.ts'
 import {buildWindows,type WindowShape} from './actionWindows.ts'
 export type Options={pending:boolean,trim:boolean,semantic?:boolean,windows?:WindowShape}
-export function plan(data:Dataset,{pending,trim,semantic}:Options){
- const p=data.field!.pack
+export function recordingSplit(p:Pack){
  // Assign entire recording groups before filtering, so reviewing or
  // excluding an episode can never move its sibling across partitions.
  const keys=p.episodes.map(c=>c.source?'source:'+c.source:'episode:'+c.id)
@@ -18,6 +17,12 @@ export function plan(data:Dataset,{pending,trim,semantic}:Options){
  if(groups.length>1&&!holdout.size)holdout.add(groups.at(-1)!)
  const naive=new Set(keys.filter((_,i)=>i%5===4))
  const overlap=new Set(keys.filter((k,i)=>i%5!==4&&naive.has(k))).size
+ const partition=(i:number):'train'|'validation'=>holdout.has(keys[i])?'validation':'train'
+ return {keys,groups,partition,overlap}
+}
+export function plan(data:Dataset,{pending,trim,semantic}:Options){
+ const p=data.field!.pack
+ const {keys,groups,partition,overlap}=recordingSplit(p)
  const items=data.report.episodes.map((e,i)=>{
   const clip=p.episodes[i],decision=data.checks[clip.id]?.decision??'pending'
   const label=data.field?.annotations?.labels[i]
@@ -26,7 +31,7 @@ export function plan(data:Dataset,{pending,trim,semantic}:Options){
   const accepted=!prior&&decision==='keep'&&!!label&&data.checks[clip.id]?.accepted===label.proposed.instruction
   const allowed=!prior&&decision!=='flag'&&!data.checks[clip.id]?.flag&&(!semantic||canUse(label)&&(accepted||pending&&decision==='pending'))
   const split:'omit'|'train'|'validation'=!allowed||e.status==='hold'||decision==='exclude'||(!pending&&decision==='pending')?'omit':
-   holdout.has(keys[i])?'validation':'train'
+   partition(i)
   const {a,b}=trim&&split!=='omit'?boundaries(e):{a:0,b:e.frameCount}
   return {episode:clip.id,accepted:semantic?accepted:undefined,blockedBy,group:keys[i],part:clip.part,decision,status:e.status,split,task:clip.task,
    first:a,endExclusive:b,rows:split==='omit'?0:b-a,removed:e.frameCount-b+a,cameras:clip.cameras}

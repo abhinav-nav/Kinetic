@@ -511,7 +511,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   const result=decide(data,d,accept,filter,labels,flag)
   // A directed review stays on the evidence so the reviewer can undo,
   // add notes or return to the plan without landing on an unrelated clip.
-  const changed=visit?.target.n===episode&&filter==='all'&&(labels||visit.check||visit.overlap)?{...result,episode}:result
+  const changed=visit?.target.n===episode&&filter==='all'&&(labels||visit.start||visit.check||visit.overlap)?{...result,episode}:result
   update(changed)
   const remaining=queue(changed,filter,labels)
   if(!remaining.some(({n})=>n===changed.episode))choose('all')
@@ -657,7 +657,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
      track(next)
      if(!next)return
      const {n,frame,camera}=next.target
-     say('');setView(next.overlap?.semantic??next.check?.semantic??true);choose('all');resetStudy(undefined);arrive({frame,camera,axis:next.forecast?.axis});change(n);restart(i=>i+1)
+     say('');setView(next.start?.semantic??next.overlap?.semantic??next.check?.semantic??true);choose('all');resetStudy(undefined);arrive({frame,camera,axis:next.forecast?.axis});change(n);restart(i=>i+1)
     }}/>}
    </div>
   </div>
@@ -701,8 +701,9 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
    <div><b>Episode {visit.target.episode} · {visit.grip?.pending?(visit.checks===checks?'Pending training grip':'Training review'):visit.wrist?(visit.target.episode===visit.wrist.subject?'Wrist evidence':'Supports episode '+visit.wrist.subject):visit.check?(visit.target.episode===visit.check.subject?'ZIP check':'Linked to episode '+visit.check.subject):visit.target.split}</b>
     <span role="status">{visit.grip?(visit.checks!==checks?'Review changed · recheck matches':visit.target.episode===idx?visit.grip.label+' · F'+visit.target.frame:'Review in progress'):visit.wrist?(visit.checks!==checks?'Review changed · rerun the forecast':visit.target.episode===idx?'Clef · F'+visit.target.frame+' · '+visit.wrist.score.toFixed(5):'Review in progress'):visit.cameraRun?(visit.target.episode===idx?visit.cameraRun.view+' · Same image F'+visit.cameraRun.first+'–'+visit.target.frame:'Review in progress'):visit.overlap?'Other split · Ep '+visit.overlap.episode+' · '+visit.overlap.split:visit.forecast?(visit.checks===checks?'Forecast · +'+visit.forecast.step+(visit.forecast.step===1?' frame':' frames'):'Review changed · rerun the forecast'):visit.check?(visit.target.episode===idx?'Inspect review evidence':'Review in progress'):linkedHold(data,visit.target.n)?'Recovery on hold':checks[visit.target.episode]?.accepted?'Label confirmed':
      checks[visit.target.episode]?.decision==='exclude'?'Excluded':checks[visit.target.episode]?.flag?'Flagged':
-      idx===visit.target.episode?'Check the wrist evidence':'Review in progress'}</span></div>
-   <button ref={back} onClick={()=>{visit.back();track(undefined)}}>{visit.grip?'Back to grip comparison':visit.cameraRun?'Back to camera history':visit.overlap?'Back to overlap':visit.check?'Back to check':visit.forecast||visit.wrist?'Back to forecast':'Back to plan'} <ChevronRight/></button>
+      visit.start&&!visit.start.semantic&&checks[visit.target.episode]?.decision==='keep'?'Motion kept':
+      idx===visit.target.episode?visit.start?'Review the recording':'Check the wrist evidence':'Review in progress'}</span></div>
+   <button ref={back} onClick={()=>{visit.back();track(undefined)}}>{visit.start?'Back to split':visit.grip?'Back to grip comparison':visit.cameraRun?'Back to camera history':visit.overlap?'Back to overlap':visit.check?'Back to check':visit.forecast||visit.wrist?'Back to forecast':'Back to plan'} <ChevronRight/></button>
   </section>}
   <div className="dk-layout" ref={layout} data-recorded={!!field&&visible.length>0} data-focus={focusOn} inert={!!replace||busy}>
    <div className="dk-episodes">
