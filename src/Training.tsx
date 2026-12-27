@@ -6,6 +6,7 @@ import {plan,exportSplit,exportWithCameras,cameraLimitMiB,taskCoverage} from './
 import {gripCounts,gripTargets} from './grips.ts'
 import {bytesPerAnchor,countWindows,defaultWindows,maxArrayBytes} from './actionWindows.ts'
 import {forecastCoverage,type Goal} from './splitPlanner.ts'
+import {ProjectOverlap} from './ProjectOverlap.tsx'
 import {CheckSplit} from './CheckSplit.tsx'
 import type {SplitProof} from './checkSplit.ts'
 import {SplitForecast} from './SplitForecast.tsx'
@@ -47,7 +48,8 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
  const field=data.field!,p=field.pack
  const dialog=useRef<HTMLDialogElement>(null)
  const [shown,show]=useState(false)
- const [tab,screen]=useState<'export'|'plan'|'forecast'|'check'>('export')
+ const [tab,screen]=useState<'export'|'plan'|'forecast'|'check'|'overlap'>('export')
+ const [other,compare]=useState(''),[draft,preview]=useState(false)
  const [proof,checked]=useState<SplitProof>()
  const planning=tab==='plan'
  const [goal,select]=useState<Goal>(p.robot==='ur5'&&field.annotations?.labels.some(l=>l.proposed.kind==='recovery')?'study':'forecast')
@@ -112,14 +114,18 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
    <div className="dk-line"><h2>Prepare split</h2><button onClick={()=>dialog.current?.close()} aria-label="Close split"><X/></button></div>
    <p>{p.name} · {p.frames.toLocaleString('en-US')} rows · {p.episodes.length} episodes</p>
    <div className="sr-nav" data-tools={field.annotations?4:2} role="group" aria-label="Split tools">
-    <button disabled={!!progress} aria-pressed={tab==='export'} onClick={()=>screen('export')}>Export ZIP</button>
+    <button disabled={!!progress} aria-pressed={tab==='export'||tab==='overlap'} onClick={()=>screen('export')}>Export ZIP</button>
     {field.annotations&&<>
      <button disabled={!!progress} aria-pressed={planning} onClick={()=>screen('plan')}>Plan reviews</button>
      <button disabled={!!progress} aria-pressed={tab==='forecast'} onClick={()=>screen('forecast')}>Forecast</button>
     </>}
     <button disabled={!!progress} aria-pressed={tab==='check'} onClick={()=>screen('check')}>Check ZIP</button>
    </div>
-   {shown&&(tab==='check'?<CheckSplit data={data} proof={proof} store={checked} open={visit=>{
+   {shown&&(tab==='overlap'?<ProjectOverlap data={data} scope={{semantic,trim}} choice={other} choose={compare}
+    draft={draft} preview={preview} back={()=>screen('export')} open={visit=>{
+     dialog.current?.close()
+     review({...visit,back:()=>display('overlap')})
+    }}/>:tab==='check'?<CheckSplit data={data} proof={proof} store={checked} open={visit=>{
     dialog.current?.close()
     review({...visit,back:()=>display('check')})
    }} prepare={({options:o,clips})=>{
@@ -154,6 +160,7 @@ export function Training({data,labels=false,filtered=false,review,visible}:{
    {field.annotations&&<label><input type="checkbox" checked={semantic} onChange={e=>setSemantic(e.target.checked)}/><span>Use semantic training labels<small>Includes confirmed labels and their frame evidence. Drafts can include supported pending proposals. Flagged labels always stay out.</small></span></label>}
    <label><input type="checkbox" checked={pending} onChange={e=>setPending(e.target.checked)}/><span>Include unreviewed episodes as a draft <small>Held and excluded episodes always stay out.</small></span></label>
    <div className="split-counts">{[[result.train,'Train'],[result.validation,'Validation'],[omitted,'Omitted'],[result.rows.toLocaleString('en-US'),'Rows']].map(([n,s])=><div key={s}><b>{n}</b>{s}</div>)}</div>
+   <button className="po-open" aria-label="Check project overlap" disabled={!!progress} onClick={()=>{preview(pending);screen('overlap')}}>Check project overlap <span>Compare →</span></button>
    {usable?.forecast&&!oversize&&<button className="sf-open" onClick={()=>screen('forecast')}>Test this split in the browser <span>Forecast →</span></button>}
    {flagged>0&&<p><strong>{flagged} flagged · omitted</strong> from both partitions. The review file in this ZIP retains flags and comments.</p>}
    {!!holds.length&&<details className="split-windows ml-held-list">

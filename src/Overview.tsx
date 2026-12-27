@@ -420,7 +420,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   const result=decide(data,d,accept,filter,labels,flag)
   // A directed review stays on the evidence so the reviewer can undo,
   // add notes or return to the plan without landing on an unrelated clip.
-  const changed=visit?.target.n===episode&&filter==='all'&&(labels||visit.check)?{...result,episode}:result
+  const changed=visit?.target.n===episode&&filter==='all'&&(labels||visit.check||visit.overlap)?{...result,episode}:result
   remember({index:episode,scope:isWorkFilter(filter)?filter:undefined,prior:review?.decision,accepted:review?.accepted,flag:review?.flag})
   update(changed)
   const remaining=queue(changed,filter,labels)
@@ -555,7 +555,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
      track(next)
      if(!next)return
      const {n,frame,camera}=next.target
-     say('');setView(next.check?.semantic??true);choose('all');resetStudy(undefined);arrive({frame,camera,axis:next.forecast?.axis});change(n);restart(i=>i+1)
+     say('');setView(next.overlap?.semantic??next.check?.semantic??true);choose('all');resetStudy(undefined);arrive({frame,camera,axis:next.forecast?.axis});change(n);restart(i=>i+1)
     }}/>}
    </div>
   </div>
@@ -590,10 +590,10 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   </div>}
   {visit&&<section className="sr-visit" aria-label="Split review" inert={!!replace||busy}>
    <div><b>Episode {visit.target.episode} · {visit.check?(visit.target.episode===visit.check.subject?'ZIP check':'Linked to episode '+visit.check.subject):visit.target.split}</b>
-    <span role="status">{visit.forecast?(visit.checks===checks?'Forecast · +'+visit.forecast.step+(visit.forecast.step===1?' frame':' frames'):'Review changed · rerun the forecast'):visit.check?(visit.target.episode===idx?'Inspect review evidence':'Review in progress'):linkedHold(data,visit.target.n)?'Recovery on hold':checks[visit.target.episode]?.accepted?'Label confirmed':
+    <span role="status">{visit.overlap?'Other split · Ep '+visit.overlap.episode+' · '+visit.overlap.split:visit.forecast?(visit.checks===checks?'Forecast · +'+visit.forecast.step+(visit.forecast.step===1?' frame':' frames'):'Review changed · rerun the forecast'):visit.check?(visit.target.episode===idx?'Inspect review evidence':'Review in progress'):linkedHold(data,visit.target.n)?'Recovery on hold':checks[visit.target.episode]?.accepted?'Label confirmed':
      checks[visit.target.episode]?.decision==='exclude'?'Excluded':checks[visit.target.episode]?.flag?'Flagged':
       idx===visit.target.episode?'Check the wrist evidence':'Review in progress'}</span></div>
-   <button ref={back} onClick={()=>{visit.back();track(undefined)}}>{visit.check?'Back to check':visit.forecast?'Back to forecast':'Back to plan'} <ChevronRight/></button>
+   <button ref={back} onClick={()=>{visit.back();track(undefined)}}>{visit.overlap?'Back to overlap':visit.check?'Back to check':visit.forecast?'Back to forecast':'Back to plan'} <ChevronRight/></button>
   </section>}
   <div className="dk-layout" inert={!!replace||busy}>
    <div className="dk-episodes">

@@ -131,6 +131,25 @@ A grip index of −1 means no active grip. Filter it out before indexing the lis
 
 Across the three unreviewed drafts there are 163 intervals covering 14,619 rows and 12,174 complete 16-step chunks. Of those, 796 cover possible returns. The mask retains 214,344 target positions and excludes 19,560 positions past a grip boundary in 2,445 partial chunks. Counts describe overlapping windows. They do not measure task accuracy. The command forecast below uses the original windows without grip labels.
 
+## Compare projects before combining splits
+
+A single split keeps each source recording on one side. Two separate projects may have been split independently. Reusing a shorter batch in training could expose a recording already reserved for validation.
+
+1. In **Open my data**, choose **Open a real UR5 pair → Inspect evidence → Use saved Sarvam predictions**. Save it as a project named **Independent cut**.
+2. In the same browser and origin, open the full [UR5 training labels](http://127.0.0.1:4173/?station&set=ur5&episode=16&labels). Choose **Prepare split → Check project overlap**. Select **Independent cut**.
+3. Preview unreviewed episodes in both splits. This leaves approvals and export settings unchanged. The unedited full draft puts episodes 15 and 16 in validation. The smaller draft places the same 429 + 316 rows in training. Select episode 16 to inspect the camera and gripper trace. **Back to overlap** reruns the check after a decision.
+4. To keep the independent cut, use **Set aside matching recordings** in the full project. Saving a separate copy excludes the entire matching source group from export there. It keeps 13,137 train and 2,691 validation rows in the draft. Reopen the copy and repeat step 2 with the same settings to verify zero matches against the cut. Both originals are unchanged. The copy still contains the recording data, notes and flags. Exclusion only changes eligibility for export.
+
+For your own data, save a prepared LeRobot project and compare a second recording project against it. The two selections use the open project's trim, label and review settings. If the other project lacks labels, its original tasks are used. When one side is empty there is no result to interpret. The check is optional and never merges exports or approves a label.
+
+The comparison runs in a browser worker. A common camera proxy SHA-256 from the loaded manifests or an exact whole episode motion fingerprint links the two source groups, even through an omitted cut. A motion fingerprint hashes the sample rate, sorted action and state names, and the frame, time and corresponding numeric values for every sample. A missing value or ambiguous channel suppresses that motion match. Episode IDs, filenames, tasks and source names alone cannot join two projects.
+
+- **At risk** counts each active row of the open project once if its group links to an active group on the opposite side. These rows take priority over same-partition matches.
+- **Exact motion** counts just the union of common retained frame intervals in identical full traces. A shared camera or sibling can raise a warning without adding any exact motion rows.
+- **Download overlap JSON** records the two manifest and review digests, scope, group IDs, intervals, fingerprints, counts and one strongest example per affected episode. The `kinetic.overlap.v1` report omits media, project names, tasks and review text. Treat even the fingerprints as potentially identifying. Check the review versions again after editing in another tab.
+
+A match indicates shared data or a reason to inspect. Replayed signals and identical clips can belong to different physical runs. Partial copies, retimed signals, recompressed video and changed channel names can escape detection. The report cannot establish that a split is independent or that a manipulation succeeded.
+
 ## Check a previous split
 
 1. Open the project or the same recording with the original label run. Choose **Prepare split → Check ZIP** and select one original ZIP from **Prepare split**. This works with reviewed and draft splits, original tasks, semantic labels and optional camera copies. Use a browser with local deflate decompression and workers enabled. The check accepts single archives up to 128 MiB. Repacked files, the combined training kit and ZIPs from a different exporter version can fail.

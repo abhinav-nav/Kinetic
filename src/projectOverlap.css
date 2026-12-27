@@ -1,0 +1,50 @@
+.dk .split-dialog .po-open{width:100%;background:white;justify-content:space-between;border:1px solid #d7e0e9;font-size:13px;margin:5px 0 10px;padding:10px 12px}
+.po-open span{color:#235d9e}
+.po-panel{font:13px/1.45 var(--body);color:#1a2431;overflow-wrap:anywhere}
+.po-panel .po-head,.po-list>button,.po-sub,.po-result dl>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.po-panel .po-head{gap:4px;flex-wrap:wrap}
+.po-panel h3{font-size:16px;line-height:1.32}
+.po-panel b{font-weight:570}
+.dk .po-panel .po-head button{font-size:12px;color:#1b558e;border:0;padding:3px 0;background:transparent;min-height:32px}
+.dk .po-panel label{display:grid;gap:6px;border:0;padding:0;margin:0;font-size:13px}
+.dk .po-panel :is(select,form input){display:block;appearance:auto;width:100%;min-width:0;max-width:100%;min-height:40px;margin:0;padding:8px;border:1px solid #cad4de;border-radius:7px;background:white;color:#192633;font:450 14px var(--body)}
+.dk .po-panel select{text-overflow:ellipsis}
+.dk .po-panel .po-toggle{display:flex;align-items:flex-start;gap:9px;margin:14px 0}
+.dk .po-panel .po-toggle small{margin:2px 0 0;font:400 12px/1.4 var(--body);letter-spacing:normal}
+.po-panel table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.po-panel :is(td,th){padding:6px 9px;text-align:right;border-bottom:1px solid #dfe5eb;font-weight:460}
+.po-panel th:first-child{text-align:left}
+.dk .po-panel th{background:#f4f6f9;color:#424f62;font-weight:540}
+.po-result,.po-panel .po-tip,.po-panel p[role=alert],.po-panel .po-advice{padding:12px;border-radius:8px;background:#eff5fc;color:#244a76}
+.po-result[data-risk=cross],.po-panel p[role=alert]{color:#813705;background:#fff4e8}
+.po-result[data-risk=same]{background:#f5f5f1;color:#484731}
+.po-panel .po-result p{margin:4px 0 0;color:inherit}
+.po-result dl{font-size:13px;padding:7px 0;margin:8px 0;border-block:1px solid #0a203124}
+.po-result dl>div{padding:2px 0;flex-wrap:wrap}
+.po-result dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.po-sub{margin:16px 0 7px}
+.po-sub span,.po-list button span{font-size:12px;color:#536173}
+.po-list{border:1px solid #dce3ea;border-radius:8px;overflow:hidden}
+.dk .po-list button{width:100%;border:0;box-shadow:none;border-radius:0;text-align:left;padding:10px;justify-content:flex-start;white-space:normal;font-size:13px;background:white}
+.dk .po-list button:hover,.dk .po-open:hover:not(:disabled){background:#f6f9fc}
+.dk .po-list button+button{border-top:1px solid #e4e8ec}
+.po-list button span:last-child{display:block}
+.po-list strong{margin-left:auto;font-size:12px;background:#edf2f6;padding:4px 7px;border-radius:5px;color:#41556e}
+.po-list strong[data-cross=true]{background:#fff2e2;color:#91410a}
+.po-list button svg{flex-shrink:0}
+.po-copy,.po-info{margin:14px 0 0;color:#263f5c}
+.po-copy{padding:11px 12px;background:#f2f6fb;border-radius:8px}
+.po-panel summary{color:#1d5187;cursor:pointer;font-weight:540;padding:4px 0}
+.po-panel summary:hover{text-decoration:underline}
+.po-copy a{display:inline-flex;align-items:center;gap:7px;font-weight:540;color:#1b518f}
+.dk .po-panel button.po-report,.dk .po-panel form button{width:100%;min-height:39px;margin-top:10px}
+.dk .po-panel form button{color:white;background:#182635}
+.dk .po-panel form button:disabled{opacity:.55}
+.po-panel .po-advice{margin:10px 0 0}
+@media(max-width:540px){
+ .dk .po-panel :is(select,form input){font-size:16px}
+ .po-list button span{display:block}
+ .po-sub span{display:none}
+ .po-result dl>div{gap:3px}
+ .po-panel :is(td,th){padding:5px 4px;font-size:12px}
+}

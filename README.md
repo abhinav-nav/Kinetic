@@ -14,6 +14,8 @@
 
 **[Fit a forecast on your own split](docs/mining.md#score-your-current-split-in-the-browser).** Select **Prepare split → Forecast** to fit a motion model on this device, compare it with repeating the last command, and inspect the largest miss on the recorded camera and trace. The exported Python reader can refit the model and verify the browser report.
 
+**[Check for overlapping projects](docs/mining.md#compare-projects-before-combining-splits).** Before combining exports, use **Prepare split → Check project overlap**. Spot a training recording reused in validation, inspect its camera and motion evidence, then save a separate project that sets the matching recording groups aside. The recorded UR5 pair reproduces 745 rows that change sides between two independent drafts.
+
 **[Check a past export](docs/mining.md#check-a-previous-split).** After [combining two reviews](docs/field.md#compare-two-reviews), open **Prepare split → Check ZIP**. Reproduce the old file locally and see which rows are affected by a changed decision. Trace a held recovery back to the disputed camera frame.
 
 **[Inspect an unsupported return](http://127.0.0.1:4173/?station&set=ur5&episode=43&labels&queue=returns)**. In episode 43 Prism accepted red as the current target. The earlier wrist frame shows a blue cube. Kinetic retained the evidence and blocked the proposed return. **[Test the training export](http://127.0.0.1:4173/#forecast)** to trace a held-out prediction error back to the exact robot frames.

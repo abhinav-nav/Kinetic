@@ -6,7 +6,7 @@ import {counts,isWorkFilter,reviewWork} from './reviewQueue.ts'
 type Identity={id:string,name:string,version:number}
 export type ProjectHandle=Identity&{saved:Dataset['checks'],episode:number,labels:boolean}
 export type ProjectCard=Identity&{
- source:string,updated:number,episodes:number,frames:number,bytes:number,
+ source:string,updated:number,episodes:number,frames:number,bytes:number,recorded?:boolean,
  pending:number,flagged:number,hold:number,confirmed:number,labels:boolean
  // Optional for v1 cards written before work queues. A fresh save recomputes it.
  work?:ReturnType<typeof counts>
@@ -114,14 +114,16 @@ function snapshot(data:Dataset,labels:boolean,identity:Identity):Snapshot{
 function summarize(data:Dataset,identity:Identity):ProjectCard{
  const labels=!!data.field?.annotations
  const work=counts(reviewWork(data,labels))
- return {...identity,updated:Date.now(),source:data.field?.pack.local?'Local · '+data.field.pack.revision.slice(0,12):data.field?.pack.repo??data.name,bytes:projectBytes(data),
+ return {...identity,recorded:!!data.field,updated:Date.now(),source:data.field?.pack.local?'Local · '+data.field.pack.revision.slice(0,12):data.field?.pack.repo??data.name,bytes:projectBytes(data),
   episodes:data.report.episodeCount,frames:data.report.frameCount,labels,
   pending:queue(data,'pending',labels).length,flagged:queue(data,'flagged',labels).length,
   hold:queue(data,'hold',labels).length,confirmed:labels?work.kept:0,work}
 }
 // A name always creates a fresh project, including explicit conflict resolution.
 // Updates compare the version and source in the same transaction as the write.
-export async function saveProject(data:Dataset,labels:boolean,name?:string):Promise<ProjectHandle>{
+type Guard=Pick<ProjectHandle,'id'|'version'>
+export const recheck='A project changed or was deleted. Reopen the latest projects and run the comparison again.'
+export async function saveProject(data:Dataset,labels:boolean,name?:string,guards:Guard[]=[]):Promise<ProjectHandle>{
  const prior=name===undefined?data.project:undefined
  const title=(name??prior?.name??'').trim()
  if(!title||title.length>80)throw Error('Choose a project name between 1 and 80 characters.')
@@ -130,6 +132,12 @@ export async function saveProject(data:Dataset,labels:boolean,name?:string):Prom
  const source=prior?undefined:await copySource(data)
  await transact<void>(prior?stores.slice(0,2):stores,'readwrite',(tx,done,fail)=>{
   const reviews=tx.objectStore('reviews')
+  // Enforce comparison snapshots in the same transaction that creates the
+  // filtered project, including any edits made while copying large clips.
+  for(const guard of guards){
+   const read=reviews.get(guard.id)
+   read.onsuccess=()=>{if(read.result?.version!==guard.version)fail(Error(recheck))}
+  }
   const request=reviews.get(identity.id)
   request.onsuccess=()=>{
    const old=request.result as Snapshot|undefined
@@ -155,7 +163,7 @@ async function refreshCounts(card:ProjectCard,data:Dataset){
   }
  })
 }
-export async function loadProject(id:string,filter?:string|null,options:{motion?:boolean,resume?:boolean}={}):Promise<Dataset>{
+export async function loadProject(id:string,filter?:string|null,options:{motion?:boolean,resume?:boolean,comparison?:boolean}={}):Promise<Dataset>{
  const missing='Project unavailable in this browser. Check the original site and browser profile, or reopen your data.'
  if(!/^[a-f0-9-]{36}$/.test(id))throw Error(missing)
  const [card,review,input]=await transact<[ProjectCard,Snapshot,Input]>(stores,'readonly',(tx,done)=>{
@@ -163,6 +171,7 @@ export async function loadProject(id:string,filter?:string|null,options:{motion?
   c.onsuccess=()=>done([a.result,b.result,c.result])
  })
  if(!card||!review||!input||card.id!==id||review.id!==id||review.version!==card.version)throw Error(missing)
+ if(options.comparison&&input.kind==='log')throw Error('Choose a LeRobot project with recorded episodes.')
  let fresh:Dataset
  if(input.kind==='reference'){
   if(!Object.hasOwn(collections,input.key))throw Error(missing)
@@ -182,7 +191,7 @@ export async function loadProject(id:string,filter?:string|null,options:{motion?
  const restored=restoreReview(fresh,body)
  const project={id,name:card.name,version:card.version,episode:review.episode,labels:review.labels,saved:restored.checks}
  // Rebuilding derived counts is best effort on read-only or low-storage profiles.
- if(!card.work)await refreshCounts(card,restored).catch(()=>{})
+ if(!options.comparison&&!card.work)await refreshCounts(card,restored).catch(()=>{})
  const candidates=filter&&(isWorkFilter(filter)||['pending','flagged','hold','linked'].includes(filter))?
   queue(restored,filter,!options.motion&&!!restored.field?.annotations):[]
  const target=(options.resume?candidates.find(row=>row.n===review.episode):undefined)??candidates[0]
