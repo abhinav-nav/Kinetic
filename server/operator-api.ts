@@ -8,9 +8,13 @@ import {propose,verify} from '../scripts/semantic/label.ts'
 import {seeImage} from '../scripts/semantic/evidence.ts'
 import type {Model} from '../scripts/semantic/gateway.ts'
 import {z} from 'zod'
+import {audioInputs,dictate,startDub,pollDub,recording} from './review-services.ts'
+import {coworkInputs,provision,analyze} from './cowork.ts'
+import {askReviewer,interview} from './reviewer.ts'
 
 declare const KINETIC_CROPS: Record<string,string>
 const inputs=z.discriminatedUnion('kind',[
+ ...audioInputs,...coworkInputs,interview,
  z.strictObject({kind:z.literal('document'),filename:z.string().max(180),data:z.string().max(3733336)}),
  z.strictObject({kind:z.literal('translate'),text:z.string().min(1).max(240),language:z.string().refine(c=>languages.some(l=>l.code===c))}),
  z.strictObject({kind:z.literal('recheck'),episode:z.number().int(),instruction:z.string().min(1).max(500)})
@@ -56,7 +60,7 @@ export default async function operator(req:IncomingMessage & {body?:unknown},res
   res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})
   res.end(JSON.stringify(data))
  }
- if(req.method==='GET')return send(200,{operations:['document','translate','recheck'],authentication:'visitor key required',languages:languages.map(l=>l.code)})
+ if(req.method==='GET')return send(200,{operations:['document','translate','recheck','dictate','dub','dubStatus','interview','provisionAnalyst','cowork'],authentication:'visitor key required',languages:languages.map(l=>l.code)})
  if(req.method!=='POST')return send(405,{error:'Use POST.'})
  if(req.headers.origin!=='https://'+req.headers.host||req.headers['x-kinetic']!=='1'||req.headers['sec-fetch-site']==='cross-site')return send(403,{error:'Open the review from this site.'})
  const key=req.headers.authorization?.match(/^Bearer ([!-~]{8,512})$/)?.[1]
@@ -72,8 +76,20 @@ export default async function operator(req:IncomingMessage & {body?:unknown},res
   if(Buffer.isBuffer(raw))raw=raw.toString('utf8')
   if(typeof raw==='string'){try{raw=JSON.parse(raw)}catch{return send(400,{error:'Malformed JSON.'})}}
   const parsed=inputs.safeParse(raw)
-  if(!parsed.success)return send(422,{error:'Check the document, language or correction length.'})
+  if(!parsed.success)return send(422,{error:'Check the action, input format, language and length limits.'})
   const q=parsed.data
+  const reply=(result:object)=>{
+   if(JSON.stringify(result).includes(key))throw Error()
+   return send(200,result)
+  }
+  switch(q.kind){
+   case 'dictate':return reply(await dictate(key,q.audio,q.language))
+   case 'dub':return reply(await startDub(key,recording(q.audio),q.target))
+   case 'dubStatus':return reply(await pollDub(key,q.job,q.target))
+   case 'interview':return reply(await askReviewer(key,q))
+   case 'provisionAnalyst':return reply(await provision(key))
+   case 'cowork':return reply(await analyze(key,q.agent,q.metrics))
+  }
   if(q.kind==='document'){
    const {text,pages}=await readDocument(q,key)
    return send(200,{text,pages})

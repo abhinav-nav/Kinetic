@@ -17,6 +17,10 @@ The example validator covers the UR5 red cylinder, blue cube, box destination an
 
 For CSV and JSONL, use [browser training](https://kinetic-policy-studio.vercel.app/train) to keep files on the device. For a larger LeRobot archive with raw video, durable shared workspaces, asynchronous jobs and batch camera mining, run the [single-host service](../studio/README.md). The Vercel worker only processes small telemetry snapshots. [Cloud limits](cloud.md) · [Production results and replay](hosted-results.md)
 
+## Spoken review and policy comparison
+
+[Try Dictate, Voice Agents, Content Studio and Cowork](review-tools.md). The hosted edition enables same-origin microphone access on request. The training worker never needs a Sarvam credential. The operator endpoint strips SDK console logs during bundling. Deploy the packaged handler, since an unbundled Voice Agents SDK can log signed URLs. The public edition includes no shared API keys.
+
 ## Live inference and privacy
 
 Use **Connect Sarvam** in Operator review or the live settings in Cloud fit. API calls are explicit. The browser sends the visitor key to the same-origin endpoint as a bearer credential. The service forwards it to Sarvam for that request only. The key is never embedded in the build, local storage, exported weights or an application database. Disconnect or close the page when finished. Upload only authorized files. Hosting and provider retention policies still apply. Do not put a shared provider credential in a public build.

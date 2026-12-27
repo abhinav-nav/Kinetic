@@ -8,10 +8,10 @@ import assert from 'node:assert/strict'
 const base='.runtime/kinetic-vercel/public'
 const server=createServer((req,res)=>{
  const path=req.url.split('?')[0]
- if(!/^\/(train|review|cloud|assets\/[\w.-]+|favicon.svg)?$/.test(path)){res.writeHead(404);return res.end()}
+ if(!/^\/(train|review|cloud|(?:assets|operator)\/[\w.-]+|favicon.svg)?$/.test(path)){res.writeHead(404);return res.end()}
  const name=path==='/'?'/index.html':path.includes('.')?path:path+'.html'
  const bytes=readFileSync(base+name)
- const type={js:'application/javascript',html:'text/html',css:'text/css',mp4:'video/mp4',woff2:'font/woff2',svg:'image/svg+xml'}[name.split('.').pop()]||'application/octet-stream'
+ const type={js:'application/javascript',html:'text/html',css:'text/css',mp4:'video/mp4',wav:'audio/wav',vtt:'text/vtt',woff2:'font/woff2',svg:'image/svg+xml'}[name.split('.').pop()]||'application/octet-stream'
  res.writeHead(200,{'Content-Type':type,'Content-Length':bytes.length})
  res.end(bytes)
 })
@@ -23,6 +23,16 @@ try{
  const errs=[]
  page.setDefaultTimeout(8500)
  page.on('pageerror',e=>errs.push(e.message))
+ await page.goto(origin+'/cloud#cowork')
+ await page.getByText('UR5 · 53 episodes').click()
+ await page.getByText(/4043 validation frames/).waitFor()
+ await page.getByText('SO-101 · 50 episodes').click()
+ await page.getByText(/4049 validation frames/).waitFor()
+ await page.goto(origin+'/review#studio')
+ await page.waitForFunction(()=>document.querySelector('video[aria-label^="Hindi"]')?.readyState>=1)
+ await page.goto(origin+'/review#voice')
+ await page.getByText(/Should we mark this as hold/).waitFor()
+ assert.equal(await page.getByText('Use reviewer draft').count(),0)
  await page.goto(origin)
  await page.getByText('Correct a label',{exact:true}).click()
  await page.getByText('Review the pick sequence').waitFor()
@@ -37,7 +47,21 @@ try{
  }
  await page.getByLabel('Training episode').selectOption('14')
  assert(await check.isDisabled())
+ await page.getByRole('button',{name:'Voice Agents',exact:true}).click()
+ await page.getByText('Use reviewer draft').click()
+ assert(await check.isDisabled())
+ await page.getByText('Load example procedure for episode 14').click()
+ assert(await check.isEnabled())
  await page.getByLabel('Training episode').selectOption('20')
+ await page.getByText('Load example procedure for episode 20').click()
+ await page.getByLabel('Choose operator audio').setInputFiles('operator/samples/note20.wav')
+ await page.getByLabel('Your operator note').waitFor()
+ assert(await page.getByText('Run Dictate',{exact:true}).isDisabled())
+ await page.getByText('Clear note',{exact:true}).click()
+ await page.getByText('Use Dictate draft').click()
+ assert.match(await page.getByLabel('Operator correction').inputValue(),/red cylinder and then the blue cube/)
+ assert(await check.isEnabled())
+ assert(await save.isDisabled())
  await page.getByLabel('Operator language').selectOption('en-IN')
  await page.getByLabel('Operator correction').fill('Do not place the red cylinder in the box.')
  assert(await check.isDisabled())

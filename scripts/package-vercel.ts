@@ -17,13 +17,17 @@ for(const path of [out,root+'/api',root+'/studio']){
 }
 cpSync(source+'/assets',out+'/assets',{recursive:true})
 copyFileSync(source+'/favicon.svg',out+'/favicon.svg')
+cpSync('operator/samples',out+'/operator',{recursive:true})
+copyFileSync('operator/reviewer.txt',out+'/operator/reviewer.txt')
 copyFileSync('operator/kinetic-ur5-brief.pdf',out+'/kinetic-ur5-brief.pdf')
 writeFileSync(out+'/index.html',readFileSync(source+'/index.html','utf8').replace('data-studio="browser"','data-studio="browser" data-operator="yes"'))
 writeFileSync(out+'/train.html',readFileSync(source+'/train.html','utf8').replace('<a href="/?station&amp;set=ur5&amp;episode=14&amp;labels">Review data</a>','<a href="/cloud">Cloud fit</a>'))
 const config=JSON.parse(readFileSync(source+'/vercel.json','utf8'))
 config.outputDirectory='public'
 config.functions={'api/operator.mjs':{maxDuration:60},'api/fit.py':{maxDuration:60,includeFiles:'studio/**',excludeFiles:'public/**'}}
-config.headers.push({source:'/(review|cloud)',headers:[{key:'Content-Security-Policy',value:"default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:"}]})
+for(const rule of config.headers)rule.headers=rule.headers.filter((h:{key:string})=>h.key!=='Permissions-Policy')
+config.headers.push({source:'/(.*)',headers:[{key:'Permissions-Policy',value:'microphone=(self), camera=(), geolocation=()'}]})
+config.headers.push({source:'/(review|cloud)',headers:[{key:'Content-Security-Policy',value:"default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob: data:"}]})
 writeFileSync(root+'/vercel.json',JSON.stringify(config,null,2))
 for(const [route,name,title] of [['cloud','CloudFit','Cloud fit'],['review','OperatorReview','Operator review']]){
  const result=await build({stdin:{contents:"import {createRoot} from 'react-dom/client'; import App from './src/"+name+".tsx'; createRoot(document.getElementById('root')).render(<App/>)",resolveDir:process.cwd(),loader:'tsx'},bundle:true,platform:'browser',format:'esm',target:'es2022',minify:true,jsx:'automatic',loader:{'.woff2':'file'},metafile:true,outdir:out+'/assets',entryNames:route+'-[hash]'})
@@ -40,6 +44,7 @@ for(const e of manifest.episodes){
  }
 }
 await build({entryPoints:['server/operator-api.ts'],bundle:true,platform:'node',target:'node22',format:'esm',minify:true,
+ external:['react-native'],drop:['console'],banner:{js:"import {createRequire as makeRequire} from 'node:module';const require=makeRequire(import.meta.url);"},
  outfile:root+'/api/operator.mjs',define:{KINETIC_CROPS:JSON.stringify(crops)}})
 for(const name of ['__init__','cloud','ingest','policy','predict'])copyFileSync('studio/'+name+'.py',root+'/studio/'+name+'.py')
 writeFileSync(root+'/api/fit.py','from studio.cloud import serverless as app\n')

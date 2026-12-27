@@ -155,6 +155,12 @@ function Sarvam(){
     {stack.map(([name,role])=><div key={name}><h3>{name}</h3><p>{role}</p></div>)}
    </div>
   </div>
+  {full&&<div className="sv-tools">
+   <a href="/review#spoken"><b>Dictate ↗</b><span>Turn a spoken correction into a label and compare it with the transcript.</span></a>
+   <a href="/review#voice"><b>Voice Agents ↗</b><span>Ask which earlier grip would justify calling a pick a recovery.</span></a>
+   <a href="/review#studio"><b>Content Studio ↗</b><span>Watch a Hindi review of two wrist frames or dub a note for a teammate.</span></a>
+   <a href="/cloud#cowork"><b>Cowork ↗</b><span>Compare policy errors and choose the next action channel to inspect.</span></a>
+  </div>}
   <a className="text-link" href="#grip-study">Compare training selections <ArrowDown/></a>
   {hosted?<p className="limitations sv-speech">The three datasets include saved Sarvam predictions. Bring your own logs for a private motion audit. For compatible recordings, <a href="/?station=import#labeler">generate new labels</a> with your own Sarvam account in the desktop tool. Your files stay in the browser while you review them.</p>:<p className="limitations sv-speech">Recording a new task? <a href="/?station=capture">Capture</a> also supports Saaras v4 for speech, Mayura for translation and Bulbul v4 Flash for spoken feedback. The recorded datasets above were processed without speech.</p>}
  </section>

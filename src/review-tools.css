@@ -1,0 +1,24 @@
+:is(.op,.cf) .review-tools{display:grid;gap:12px;margin-top:12px;min-width:0;overflow-wrap:anywhere}
+:is(.op,.cf) .review-tools :is(p,small,figure,button,input,label,textarea,details,select){margin:0;min-width:0}
+:is(.op,.cf) .review-tools small{font:12px/1.5 var(--code);letter-spacing:0;color:#526a60}
+:is(.op,.cf) .review-tools :is(p,figcaption){font:14px/1.5 var(--body);color:#3d574f}
+:is(.op,.cf) .review-tools :is(audio,video,textarea){width:100%;max-width:100%;display:block}
+:is(.op,.cf) .review-tools video{border-radius:10px;background:#122c24;aspect-ratio:16/9}
+:is(.op,.cf) .review-tools figure{display:grid;gap:8px}
+:is(.op,.cf) .review-tools .tools-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+:is(.op,.cf) .review-tools a{display:inline-flex;align-items:center;gap:5px;text-decoration:underline;text-underline-offset:3px;font-size:14px;color:#0b654d}
+:is(.op,.cf) .tools-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:4px;background:#e7eee9;border-radius:10px}
+:is(.op,.cf) .review-tools .tools-tabs button{display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;flex:1 1 auto;font-size:13px;gap:5px;padding:9px;color:#35574d;border:0;background:transparent;box-shadow:none}
+:is(.op,.cf) .review-tools .tools-tabs button[aria-pressed=true]{background:#10593f;color:white;border-radius:7px}
+:is(.op,.cf) .review-tools .tools-tabs svg{width:15px;height:15px}
+:is(.op,.cf) .review-tools .tool-answer{border-left:3px solid #3b8769;background:#f0f6f1;border-radius:5px;padding:12px 14px;display:grid;gap:8px;justify-items:start}
+:is(.op,.cf) .review-tools .tool-error{color:#a4321c}
+:is(.op,.cf) .review-tools .tool-field{display:grid;gap:5px;flex:1 1 220px;min-width:0;font-size:14px}
+:is(.op,.cf) .review-tools .tool-field input{background:white;min-width:0;width:100%;border-radius:7px;border:1px solid #b8ccc2;padding:10px;font:14px var(--body)}
+:is(.op,.cf) .review-tools .attach-note{position:relative;border:1px solid #b9ccc2;border-radius:8px;padding:9px 12px;display:inline-flex;overflow:hidden;cursor:pointer;font:500 14px var(--body)}
+:is(.op,.cf) .review-tools .attach-note:focus-within{outline:3px solid #3ba789}
+:is(.op,.cf) .review-tools .attach-note input{position:absolute;inset:0;opacity:0;cursor:pointer}
+:is(.op,.cf) .review-tools details[open]{display:grid;gap:10px}
+.cf .analyst-samples{margin-top:18px}
+.cf .analyst-samples>summary{font:22px var(--display);letter-spacing:-.03em;color:#095d46}
+.cf .review-tools pre{max-height:210px;background:#f5f7f5;white-space:pre-wrap;overflow:auto;padding:8px}

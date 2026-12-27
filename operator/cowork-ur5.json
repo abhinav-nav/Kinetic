@@ -1,0 +1,29 @@
+{
+  "metrics": {
+    "all": 0.10378477057599388,
+    "curated": 0.10303461699296054,
+    "previous": 0.10506714752754097,
+    "trainFrames": 16570,
+    "curatedFrames": 15954,
+    "validationFrames": 4043,
+    "validationEpisodes": 10,
+    "holds": 1,
+    "changes": [
+      {
+        "axis": 0,
+        "delta": 0.0014660073096884885
+      },
+      {
+        "axis": 6,
+        "delta": 0.0014240094569429318
+      },
+      {
+        "axis": 1,
+        "delta": 0.001379954384834431
+      }
+    ]
+  },
+  "result": {
+    "text": "Curated wins on the provided baseline: 0.10303 versus 0.10378 for all (delta -0.00075, where positive means worse). The refit helped versus previous, which was 0.10507 (reviewDelta -0.00203). Axis 0 worsened slightly (+0.00147), so next check axis 0 offline by splitting validation frames into repeated-command and hold segments and comparing MAE in each."
+  }
+}

@@ -41,6 +41,7 @@
     "bench:language": "tsx scripts/language.ts"
   },
   "dependencies": {
+    "@sarvam/voice-agents-sdk": "0.0.42",
     "fflate": "0.8.2",
     "lucide-react": "1.96.0",
     "react": "19.3.1",

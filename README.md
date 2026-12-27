@@ -6,6 +6,8 @@
 
 ## Use the hosted product
 
+[Try a spoken correction](https://kinetic-policy-studio.vercel.app/review#spoken) with Dictate, challenge the word “return” with Voice Agents and [watch the Hindi review](https://kinetic-policy-studio.vercel.app/review#studio) from Content Studio. [Compare two policy refits with Cowork](https://kinetic-policy-studio.vercel.app/cloud#cowork). Excluding one training episode helped the UR5 fit and hurt the SO-101 fit. [See the evidence and live setup](docs/review-tools.md).
+
 - [Correct a label](https://kinetic-policy-studio.vercel.app/review) against the procedure and camera evidence. Compare saved translations in ten Indian languages or connect your own Sarvam account for new documents, translations and live wrist checks.
 - [Fit policies on your data](https://kinetic-policy-studio.vercel.app/cloud) with a public Hugging Face dataset or a LeRobot telemetry ZIP. Inspect the training episodes, add corrections, exclude selected takes and refit against the same validation split.
 - [Train on this device](https://kinetic-policy-studio.vercel.app/train) with CSV or JSONL. The browser trainer needs no API key.

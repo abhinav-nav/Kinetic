@@ -1,3 +1,5 @@
+import SpokenReview from './SpokenReview.tsx'
+import {cameraReference} from './cloudEvidence.ts'
 import CloudRecording from './CloudRecording.tsx'
 import {useState} from 'react'
 import {languages} from './operatorLanguages.ts'
@@ -53,9 +55,13 @@ export default function CloudReview({index,busy,onFit,zip,file}:Props){
      })}>Translate with Mayura</button><p>{translation||'You can save the original language or translate it with your own Sarvam key.'}</p></>}
     </div>
     <div>
+     <details><summary>Review by voice or dub a note</summary>
+      <SpokenReview key={id} episode={id} reference={!!cameraReference(index.snapshot,id,selected.frames)} language={lang} access={allow?key:''} busy={disabled}
+       onDraft={(note,code)=>{setLang(code);type(note);set('');reset()}}/>
+     </details>
      <label>Procedure excerpt · optional<textarea rows={3} value={excerpt} maxLength={360} disabled={disabled} onChange={e=>{cite(e.target.value);reset()}}/></label>
-     <details><summary>Read a procedure or connect Mayura</summary>
-      <p>Live buttons send the chosen file or correction and your key through Kinetic to Sarvam, which may retain inputs and bill you. Use only authorized documents. Disconnect to clear your key.</p>
+     <details><summary>Connect Sarvam or read a procedure</summary>
+      <p>Live buttons send the chosen file, audio or correction and your key through Kinetic to Sarvam, which may retain inputs and bill you. Use only authorized documents. Disconnect to clear your key.</p>
       <input aria-label="Sarvam key" type="password" autoComplete="off" disabled={disabled} value={key} placeholder="Sarvam API key" onChange={e=>auth(e.target.value)}/>
       {key&&<button disabled={disabled} onClick={()=>auth('')}>Disconnect</button>}
       <p>English PDF up to 4 pages, PNG or JPEG · 2.8 MB</p>

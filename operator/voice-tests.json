@@ -1,0 +1,10 @@
+{
+ "14": {
+  "question": "Separate case. UR5 episode 14. An earlier grip and later displacement of the red cylinder are both confirmed in this same recording. First the robot picked the blue cube, then the red cylinder. Both go in the storage box. Give the draft.",
+  "answer": "Draft. Place the blue cube in the storage box. Return the red cylinder in the storage box. Please check the footage."
+ },
+ "20": {
+  "question": "UR5 episode 20. Wrist observations show a red cylinder, then a blue cube, for the storage box. The proposed label says return the red cylinder. I have no evidence it was gripped earlier or displaced. Should I keep that verb?",
+  "answer": "Hmm, since there is no evidence of an earlier grip or displacement, we cannot use return. Should we mark this as hold for review, or do you have those facts?"
+ }
+}

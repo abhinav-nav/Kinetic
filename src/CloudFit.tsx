@@ -1,4 +1,5 @@
 import {digestOf,matchesRecording} from './cloudEvidence.ts'
+import {PolicyAnalyst,AnalystExamples} from './PolicyAnalyst.tsx'
 import CloudReview,{type Review,type ReviewIndex} from './CloudReview.tsx'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { unzipSync } from 'fflate'
@@ -128,8 +129,7 @@ async function recent(change?:LocalRun|string):Promise<LocalRun[]>{
   })
 }
 
-function ActionPreview({report}:{report:Report}){
-  const [axis,setAxis]=useState(0)
+function ActionPreview({report,axis,setAxis}:{report:Report,axis:number,setAxis:(n:number)=>void}){
   const {preview,actions}=report
   const lines=[preview.actual,preview.unfiltered,preview.curated].map(rows=>rows.map(row=>row[axis]))
   const low=Math.min(...lines.flat()),high=Math.max(...lines.flat())
@@ -174,7 +174,8 @@ function Plan({limits}:{limits:Limits|null}){
   </aside>
 }
 
-function Output({result,saved,saving,onSave}:{result:Result,saved:boolean,saving:boolean,onSave:()=>void}){
+function Output({result,previous,saved,saving,onSave}:{result:Result,previous:Report|null,saved:boolean,saving:boolean,onSave:()=>void}){
+  const [axis,setAxis]=useState(0)
   const {run,report}=result
   const {counts,models,input}=report
   const [href,setHref]=useState('')
@@ -198,7 +199,7 @@ function Output({result,saved,saving,onSave}:{result:Result,saved:boolean,saving
       <div>Constant baseline<b>{score(models.baseline.nmae)}</b><span>Mean action</span></div>
     </div>
     <p><strong>{summary}</strong> All scores are normalized mean absolute errors across {numeric(counts.validationFrames)} held-out frames from {counts.validationEpisodes} episodes. Lower means closer to recorded actions.</p>
-    <ActionPreview report={report}/>
+    <ActionPreview report={report} axis={axis} setAxis={setAxis}/>
     <p>These are offline predictions. Physical task success and safety are untested.</p>
     <div className="cf-actions">
       {href&&<a className="cf-primary" download="kinetic-policy.zip" href={href}><Download size={17}/>Download both policies</a>}
@@ -207,6 +208,9 @@ function Output({result,saved,saving,onSave}:{result:Result,saved:boolean,saving
       </button>
     </div>
     <p className="cf-fine">Saved ZIPs include a preview of recorded states and actions. This browser keeps up to five saved runs, replacing the oldest.</p>
+    {report.operator&&<PolicyAnalyst report={report} previous={previous} axes={report.actions} inspect={i=>{
+      setAxis(i);document.querySelector('.cf-trace')?.scrollIntoView({block:'center'})
+    }}/>}
   </>
 }
 
@@ -407,7 +411,7 @@ export default function CloudFit(){
         <Plan limits={limits}/>
       </div>
       {result&&<section className="cf-panel cf-result" ref={output} aria-label="Training results">
-        <Output key={result.run.digest} result={result} saved={saved.some(s=>s.digest===result.run.digest)}
+        <Output key={result.run.digest} result={result} previous={previous} saved={saved.some(s=>s.digest===result.run.digest)}
           saving={saving} onSave={()=>void store(result.run)}/>
         {previous&&<div role="status" className="cf-change">
           <strong>Effect of this review</strong>
@@ -428,6 +432,7 @@ export default function CloudFit(){
           </div>
         </div>)}
       </section>}
+      <AnalystExamples/>
       <footer>This cloud run uses numeric state and action data. To apply operator decisions to the saved UR5 example, open <a href="/review">Operator review</a>.</footer>
     </main>
   </div>

@@ -1,3 +1,4 @@
+import SpokenReview from './SpokenReview.tsx'
 import {request,encode} from './operatorClient.ts'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowUpRight,Check,ChevronRight,FileText,Languages,SlidersHorizontal,Upload,Download,Undo2,BookOpen,Camera} from 'lucide-react'
@@ -18,6 +19,7 @@ function saveFile(data:object,name:string){
  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 export default function OperatorReview(){
+ const [origin,fromSpeech]=useState('')
  const [selected,select]=useState(20),[camera,setCamera]=useState(1)
  const ep=trainEpisodes.find(e=>e.id===selected)!
  const video=useRef<HTMLVideoElement>(null)
@@ -46,7 +48,7 @@ export default function OperatorReview(){
  function seek(f:number){if(video.current){video.current.pause();video.current.currentTime=(f+.1)/30;setFrame(f)}}
  function invalidate(){confirm(false);setVerdict(null);tell('');fail('')}
  function switchEpisode(id:number){
-  invalidate();select(id)
+  invalidate();select(id);fromSpeech('')
   const t=trainEpisodes.find(e=>e.id===id)!
   setFrame(t.picks[0]?.frame??0)
  }
@@ -57,6 +59,7 @@ export default function OperatorReview(){
    confirm(false)
   }
   restore()
+  if(['#spoken','#studio','#voice'].includes(location.hash))requestAnimationFrame(()=>document.getElementById('spoken')?.scrollIntoView({block:'start'}))
   const listener=(e:StorageEvent)=>{if(e.key===storageKey)restore()}
   addEventListener('storage',listener)
   return ()=>removeEventListener('storage',listener)
@@ -76,7 +79,7 @@ export default function OperatorReview(){
   const reason=action==='keep'?'Operator verified the procedure, transfer order and destination.':
    (checking.reasons[0]??(verdict?.matched===false?'Live evidence needs review.':'Operator withheld this recording.'))
   const next:Decision={id:selected,action,instruction:action==='keep'?checking.instruction:'',
-   source:[language.code,live,docOrigin,verdict?'live check':'saved picks'].join(' · ').slice(0,80),reason}
+   source:[language.code,origin||live,docOrigin,verdict?'live check':'saved picks'].join(' · ').slice(0,80),reason}
   commit([...choices.filter(d=>d.id!==selected),next].sort((a,b)=>a.id-b.id),
    'Episode '+selected+(action==='keep'?' included in the curated fit.':' withheld from the curated fit.'))
  }
@@ -88,7 +91,7 @@ export default function OperatorReview(){
  function changeBrief(t:string,origin:string){edit(t);tag(origin);invalidate()}
  function resetPhrase(code:string){
   const l=languages.find(o=>o.code===code)!
-  setLanguage(l);change(l.example);setTranslation(null);invalidate()
+  fromSpeech('');setLanguage(l);change(l.example);setTranslation(null);invalidate()
  }
  return <div className="op">
   <header><nav><a href="/" aria-label="Kinetic home"><Brand/></a><span>Operator review</span>
@@ -100,7 +103,7 @@ export default function OperatorReview(){
    <button onClick={()=>open(!ready)} aria-expanded={ready}><SlidersHorizontal/> {permitted?'Live requests enabled':'Connect Sarvam'}</button></div>
    {ready&&<section className="connect">
     <h2>Live Sarvam requests</h2>
-    <p>Use your own API key for new scans, translations or camera checks. Only the selected input and key pass through Kinetic’s server to Sarvam. Kinetic keeps the key in this tab’s memory. Your provider can retain inputs and charge for use. Use files you have permission to share.</p>
+    <p>Use your own API key for scans, translations, camera checks, dictation or dubbing. Only the selected input and key pass through Kinetic’s server to Sarvam. Kinetic keeps the key in this tab’s memory. Your provider can retain inputs and charge for use. Use files you have permission to share.</p>
     <div className="row"><input type="password" autoComplete="off" placeholder="Sarvam API key" aria-label="Sarvam API key" value={key} disabled={busy} onChange={e=>setKey(e.target.value)}/>
     <button disabled={busy} onClick={()=>{setKey('');consent(false)}}>Disconnect</button></div>
     <label><input type="checkbox" checked={allow} disabled={busy} onChange={e=>consent(e.target.checked)}/> Enable paid calls when I click a live action</label>
@@ -123,6 +126,15 @@ export default function OperatorReview(){
        {checking.previous!==undefined&&<a href={'/?station&set=ur5&episode='+checking.previous+'&labels'}>Earlier clip · {checking.previous} <ArrowUpRight/></a>}
       </div>
      </section>
+     <section id="spoken">
+      <h2>Review by voice</h2>
+      <SpokenReview key={selected} episode={selected} reference language={language.code} busy={busy} access={permitted?key:''}
+       onDraft={(note,code,source)=>{
+        setLanguage(languages.find(l=>l.code===code)!);change(note);fromSpeech(source)
+        setTranslation(null);invalidate()
+        document.getElementById('correction')?.scrollIntoView({block:'center'})
+       }}/>
+     </section>
      <section className="decisions">
       <div className="row"><h2>Training selection</h2><b>{43-left.length} / 43</b></div>
       <p>{left.length} on hold · 10 validation episodes locked. The model learns from motion. The corrected text travels with the exported data.</p>
@@ -137,6 +149,10 @@ export default function OperatorReview(){
      <section>
       <div className="row"><h2><FileText/> 1. Check the procedure</h2><a href="/kinetic-ur5-brief.pdf" target="_blank" rel="noreferrer">Example PDF <ArrowUpRight/></a></div>
       <p>{docOrigin} · {checking.sop.steps.length} steps</p>
+      {[14,20].includes(selected)&&!file&&<button disabled={busy} onClick={()=>changeBrief(
+       selected===20?sample.text:'Place the blue cube in the storage box. Return the red cylinder to the storage box. Leave all other objects outside the box.',
+       selected===20?'Saved Document AI result':'Example recovery procedure'
+      )}>Load example procedure for episode {selected}</button>}
       <ol>{checking.sop.quotes.map((q,i)=><li key={i}>{q.replace(/^\d+\s+/,'')}</li>)}</ol>
       {checking.sop.rejected.length>0&&<div className="issue">Unrecognized lines {checking.sop.rejected.slice(0,4).map((q,i)=><div key={i}>{q}</div>)}</div>}
       <details><summary><Upload/> Use another procedure or edit text</summary>
@@ -158,9 +174,9 @@ export default function OperatorReview(){
       <div className="row language"><select aria-label="Operator language" value={language.code} disabled={busy} onChange={e=>resetPhrase(e.target.value)}>
         {languages.map(l=><option value={l.code} key={l.code}>{l.name}{l.code!=='en-IN'?' · '+l.native:''}</option>)}</select>
         <button disabled={busy} onClick={()=>resetPhrase(language.code)}>Load example</button></div>
-      <textarea lang={language.code} aria-label="Operator correction" maxLength={240} disabled={busy} rows={3} value={text}
-       onChange={e=>{change(e.target.value);setTranslation(null);invalidate()}}/>
-      <div className="row"><small>{live}</small>
+      <textarea id="correction" lang={language.code} aria-label="Operator correction" maxLength={240} disabled={busy} rows={3} value={text}
+       onChange={e=>{fromSpeech('');change(e.target.value);setTranslation(null);invalidate()}}/>
+      <div className="row"><small>{origin?origin+' · ':''}{live}</small>
        {language.code!=='en-IN'&&<button disabled={busy||!text.trim()} onClick={()=>void run('Translating with Mayura',async()=>{
         setTranslation((await request<{text:string}>(key,{kind:'translate',language:language.code,text})).text);setVerdict(null)
        })}>Translate live</button>}</div>

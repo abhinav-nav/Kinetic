@@ -1,0 +1,29 @@
+{
+  "metrics": {
+    "all": 0.06808437991150736,
+    "curated": 0.06912213630212029,
+    "previous": 0.06905267937856509,
+    "trainFrames": 15129,
+    "curatedFrames": 13598,
+    "validationFrames": 4049,
+    "validationEpisodes": 10,
+    "holds": 1,
+    "changes": [
+      {
+        "axis": 5,
+        "delta": 0.0055652657808463735
+      },
+      {
+        "axis": 1,
+        "delta": 0.0006932610186261949
+      },
+      {
+        "axis": 3,
+        "delta": 0.0004281070635276524
+      }
+    ]
+  },
+  "result": {
+    "text": "All wins: curated 0.069122 is worse than the all baseline 0.068084 (delta +0.001038), so curation did not improve MAE. The refit did not help either; it rose slightly from previous 0.069053 to 0.069122. Next check axis 5 by scoring repeated-command frames and hold frames separately to see whether its +0.005565 delta concentrates in holds."
+  }
+}
