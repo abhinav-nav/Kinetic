@@ -5,6 +5,8 @@ import {readFileSync} from 'node:fs'
 import {WebSocketServer} from 'ws'
 import operator from '../.runtime/kinetic-vercel/api/operator.mjs'
 
+// The process must terminate naturally after both sessions. Never mask leaked timers.
+setTimeout(()=>{throw new Error('Voice session timed out or left a live handle')},28000).unref()
 const peer=new WebSocketServer({host:'127.0.0.1',port:0})
 await once(peer,'listening')
 const original=globalThis.fetch
@@ -44,12 +46,16 @@ peer.on('connection',socket=>{
   }
  })
 })
-try{
- for(const input of [{mode:'chat',note:'Is there evidence of an earlier grip?'},{mode:'audio',audio:wav.toString('base64')}]){
+async function turn(input){
   let status,result
   await operator({method:'POST',headers:{origin:'https://kinetic.test',host:'kinetic.test','content-type':'application/json','x-kinetic':'1',authorization:'Bearer '+localKey},
    body:{kind:'interview',org_id:'test-org',workspace_id:'test-workspace',app_id:'test-app',version:1,episode:20,input}},
    {writeHead(s){status=s},end(json){result=JSON.parse(json)}})
+  return {status,result}
+}
+try{
+ for(const input of [{mode:'chat',note:'Is there evidence of an earlier grip?'},{mode:'audio',audio:wav.toString('base64')}]){
+  const {status,result}=await turn(input)
   assert.equal(status,200,result?.error)
   assert.equal(result.answer,'Check the earlier grip.')
   assert(!JSON.stringify(result).includes(localKey))
@@ -62,6 +68,11 @@ try{
  }
  assert.equal(sessions.length,2)
  assert.notEqual(sessions[0],sessions[1])
+ globalThis.fetch=async()=>new Response('sensitive '+localKey,{status:401})
+ const denied=await turn({mode:'chat',note:'Is there an earlier grip?'})
+ assert.equal(denied.status,502)
+ assert(!JSON.stringify(denied.result).includes(localKey))
+ console.log('Invalid credentials rejected without echoing key')
 }finally{
  globalThis.fetch=original
  for(const client of peer.clients)client.terminate()

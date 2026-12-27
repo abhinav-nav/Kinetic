@@ -44,6 +44,19 @@ for(const e of manifest.episodes){
  }
 }
 await build({entryPoints:['server/operator-api.ts'],bundle:true,platform:'node',target:'node22',format:'esm',minify:true,
+ // SDK 0.0.42 leaves the queue interval alive after a session and detaches the
+ // socket promise. Scope cleanup to this socket, never to other visitors' sessions.
+ plugins:[{name:'samvaad-node-lifecycle',setup(builder){
+  builder.onLoad({filter:/@sarvam[\\/]voice-agents-sdk[\\/]dist[\\/]modules[\\/]socket-manager\.js$/},({path})=>{
+   const code=readFileSync(path,'utf8')
+   const loop='this.runWebSocketLoop(wsUrl);'
+   const timer='setInterval(() => this.flushSendQueue(), 100);'
+   if(code.split(timer).length!==3||code.split(loop).length!==2)throw Error('Recheck Voice Agents session cleanup for this SDK version')
+   return {loader:'js',contents:code
+    .replace(loop,'this.runWebSocketLoop(wsUrl).catch(()=>{this.shouldStop=true;this.connectedEvent?.resolve();this.ws?.close()});')
+    .replaceAll(timer,'if(ws.readyState===1){const flushTimer='+timer+'ws.addEventListener("close",()=>clearInterval(flushTimer),{once:true})}')}
+  })
+ }}],
  external:['react-native'],drop:['console'],banner:{js:"import {createRequire as makeRequire} from 'node:module';const require=makeRequire(import.meta.url);"},
  outfile:root+'/api/operator.mjs',define:{KINETIC_CROPS:JSON.stringify(crops)}})
 for(const name of ['__init__','cloud','ingest','policy','predict'])copyFileSync('studio/'+name+'.py',root+'/studio/'+name+'.py')
