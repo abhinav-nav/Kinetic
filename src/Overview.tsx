@@ -500,7 +500,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
  function open(next:Dataset,force=false){
   const hasDecisions=Object.values(checks).some(c=>c.decision||c.note?.trim())
   const replacingEdits=data.project?data.project.saved!==checks||next.report===report&&hasDecisions:hasDecisions
-  if(!force&&replacingEdits){ask(next);return}
+  if(!force&&(replacingEdits||data.pendingLabels?.needsFile&&next.report!==report)){ask(next);return}
   if(next.report!==report)pair(false)
   setFocused(false)
   if(next.report!==report&&next.field?.files&&next.field.annotations)setView(true)
@@ -556,6 +556,16 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
    if(ticket===token.current)fail(e instanceof Error?e.message:'Could not load dataset.')
   }finally{if(ticket===token.current)loading(false)}
  }
+ async function downloadLabels(){
+  try{
+   const body=await field!.documents![1].text()
+   const current=cache.current
+   if(!current||current.field!==field)return
+   download('kinetic-labels.json',body)
+   if(current.pendingLabels?.needsFile)update({...current,pendingLabels:{...current.pendingLabels,needsFile:false}})
+  }
+  catch{fail('Reopen your original folder to retrieve the label file.')}
+ }
  async function inspect(files:FileList|null){
   if(!files?.length||busy||replace||incoming||comparison||queueOpen||splitOpen||snapshot||receipt)return
   fail('');say('')
@@ -563,7 +573,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   const file=files[0]
   if(!file.size){fail('That file is empty. Choose a recording or a robot action log.');return}
   if(file.type.startsWith('video/')||/\.(webm|mp4|mov|m4v)$/i.test(file.name)){if(browserOnly)fail('To compare video and motion, choose Open LeRobot folder and select a prepared folder with its manifest.');else go(file,'Capture');return}
-  if(field&&/\.zip$/i.test(file.name)){fail('To check a training ZIP from this recording, open Prepare split → Check ZIP.');return}
+  if(/\.zip$/i.test(file.name)){fail('Open Projects → Restore backup for a project ZIP. For a training ZIP, open the matching recording and choose Prepare split → Check ZIP.');return}
   if(/\.json$/i.test(file.name)){
    if(file.size>trajectoryLimits.maxBytes){fail('Review exceeds 8 MiB.');return}
    const ticket=++token.current
@@ -639,7 +649,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
     <input type="file" hidden ref={input} aria-label="Station input" accept={fileTypes} onChange={e=>{void inspect(e.target.files);e.target.value=''}}/>
     {!report.synthetic&&<ProjectSave key={revision} data={data} labels={labels} disabled={busy||!!replace||!!incoming||!!comparison} complete={project=>{
      const current=cache.current
-     if(current?.report===report)update({...current,project,tabSave:undefined})
+     if(current?.report===report)update({...current,project,tabSave:undefined,pendingLabels:undefined})
     }}/>}
     <button disabled={busy||!!replace} onClick={()=>input.current?.click()}><ArrowUpFromLine/>{busy?'Opening…':'Import'}</button>
     <button onClick={()=>{download('kinetic-'+(report.synthetic?'synthetic-':'')+'decisions.json',JSON.stringify(reviewFile(data),null,2));onReviewSaved?.(data);say('JSON export requested')}}><Download/>Export review</button>
@@ -663,6 +673,12 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
    }}/>
    <FolderCheck key={revision} result={field.inspection}/>
   </>}
+  {data.pendingLabels&&batch&&!data.project&&<div className="km-attached">
+   <span role="status"><strong>Sarvam labels attached</strong> {data.pendingLabels.from?
+    'Save project to keep a separate labelled copy. Your original project stays unchanged.':
+    'Save project to keep the labels with this recording.'}</span>
+   <button onClick={downloadLabels}><Download/> Download labels</button>
+  </div>}
   {batch&&<div className="ml-switch">
    <div><button aria-pressed={!labels} onClick={()=>{track(undefined);setView(false);choose('all')}}>Motion audit</button><button aria-pressed={labels} onClick={()=>{setView(true);choose('all')}}>Training labels</button></div>
    <span>{labels?<>{eligible.length} eligible · {confirmed} confirmed</>:<>{batch.labels.filter(l=>l.proposed.kind==='recovery').length||'No'} recovery candidates</>}</span>
@@ -677,7 +693,7 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   </div>}
   {data.tabSave==='unavailable'&&<div className="dk-warn" role="alert">Tab copy unavailable. Export your review before leaving. Turn on tab saving to replace any old copy.</div>}
   {error&&<div className="dk-warn" role="alert">{error}<button aria-label="Dismiss" onClick={()=>fail('')}><X/></button></div>}
-  {replace&&<div className="dk-warn" role="alert">{replace.report===report?'Replace all decisions and notes with the file? Pending entries will erase current decisions.':'Replace this dataset? Export your current review first to keep its notes and decisions.'}
+  {replace&&<div className="dk-warn" role="alert">{replace.report===report?'Replace all decisions and notes with the file? Pending entries will erase current decisions.':data.pendingLabels?.needsFile?'Replace this dataset? Save a project or download the new labels first to keep them.':'Replace this dataset? Export your current review first to keep its notes and decisions.'}
    <button onClick={()=>ask(undefined)}>Cancel</button>
    <button onClick={()=>open(replace,true)}>{replace.report===report?'Replace review':'Replace dataset'}</button>
   </div>}
@@ -739,14 +755,11 @@ function Desk({cache,go,initial,onReviewSaved}:Props&{initial:Dataset}){
   </div>}
   {pack&&!!visible.length&&<div className="dk-origin"><strong>{clip?.task}</strong> {pack.local?<span>Local recording · SHA-256 {pack.revision.slice(0,12)}… · CSV &amp; resized video</span>:<span>Adapted from <a href={sourceURL(pack)} target="_blank" rel="noreferrer">{pack.repo} ↗</a> · {pack.license==='CC-BY-4.0'?<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>:pack.license} · CSV &amp; resized video</span>}</div>}
   <div className="dk-more">
-    {data.project?<span>Changes save in this browser. Export a review JSON for a portable backup.</span>:field?.key&&batch?<><label className="ml-save"><input type="checkbox" checked={data.tabSave==='on'} onChange={e=>toggleTab(e.target.checked)}/>Save review in this tab</label>
+    {data.project?<span>Changes save in this browser. Choose Back up in Projects for a portable copy.</span>:field?.key&&batch?<><label className="ml-save"><input type="checkbox" checked={data.tabSave==='on'} onChange={e=>toggleTab(e.target.checked)}/>Save review in this tab</label>
       <span>{data.tabSave==='on'?'Decisions and notes survive reloads. Uncheck to erase the tab copy. Export to keep a file.':'Save a project or export a review to keep decisions after closing this tab.'}</span></>:
       <><FileUp/>{pack?'Import a review JSON to resume. Export before replacing data or reloading.':browserOnly?'Reopen the original log and import your review JSON to resume.':'Drop CSV, JSONL or video. Export before replacing data or reloading.'}</>}
     <button disabled={busy||!!replace} title="Inspect a raw snapshot or open a folder prepared with field.py" onClick={()=>folder.current?.click()}>Open LeRobot folder</button>
-    {field?.annotations&&field.documents?.[1]&&<button onClick={async()=>{
-     try{download('kinetic-labels.json',await field.documents![1].text())}
-     catch{fail('Reopen your original folder to retrieve the label file.')}
-    }}>Download labels</button>}
+    {!data.pendingLabels&&field?.annotations&&field.documents?.[1]&&<button onClick={downloadLabels}>Download labels</button>}
     {data.file&&<button onClick={()=>void load(loadField('ur5'))}>Return to UR5</button>}
   </div>
   {drag&&<div className="dk-drop"><FileUp/>{browserOnly?'Drop one robot log':'Drop one robot log or video'}</div>}

@@ -19,7 +19,8 @@ A static host can use just the contents of site/ if it supports HTTPS, byte-rang
 - To inspect the labelling workflow without an account, choose **Open a real UR5 pair → Inspect evidence**. Examine both frames across the cut, then choose **Use saved Sarvam predictions**. The browser checks every action, state, camera and source before attaching saved results. Confirm a proposal only after reviewing the evidence. **Download example folder** and **Download labels** provide reusable inputs.
 - CSV and JSONL accept up to 8 MiB and 25,000 rows. Use the in-product format examples. To resume, reopen the original data and choose **Import** to load your saved review JSON. For CSV and JSONL the original bytes must match, even if the filename changes.
 - **Save project** opts into a local copy. Wait for **Saved**, then reopen **Projects** on the same site and browser profile to resume. Kinetic stores notes and decisions automatically. Imported files need room for a private copy of up to 256 MiB per project. Reference datasets use the installed recordings.
-- Anyone using the same browser profile can open the project. Clearing site data, browser eviction or changing the site address can remove access. Keep the original recordings and export a review JSON for backup. No visitor data is uploaded to this service.
+- Anyone using the same browser profile can open the project. Clearing site data, browser eviction or changing the site address can remove access. Keep the original recordings and use **Projects → Back up** to download a project ZIP. No visitor data is uploaded to this service.
+- In a fresh browser profile, choose **Projects → Restore backup**. Check the preview and save a new copy. Imported clips, notes and labels in the ZIP are private and unencrypted. Reference projects link to the matching installed version. **Export review** requires the same original data and labels on the receiving device.
 
 ## Boundaries
 

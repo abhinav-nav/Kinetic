@@ -1,9 +1,10 @@
 import {useEffect,useRef,useState} from 'react'
-import {ArrowRight,ArrowUpRight,FolderOpen,Search,Trash2} from 'lucide-react'
+import {ArrowRight,ArrowUpRight,Download,FolderOpen,FolderUp,Search,Trash2} from 'lucide-react'
 import {collections,type Key} from './field.ts'
 import {deleteProject,listProjects,projectError,projectLink,type ProjectCard} from './projects.ts'
 import {sizeText} from './ProjectSave.tsx'
 import run from './mined.json'
+import {ProjectTransfer,type Transfer} from './ProjectTransfer.tsx'
 import './projects.css'
 
 const datasets:Key[]=['ur5','so101','d1v1']
@@ -28,7 +29,7 @@ function Reference({dataset}:{dataset:Key}){
  </article>
 }
 
-function ProjectRow({card,remove}:{card:ProjectCard,remove:()=>void}){
+function ProjectRow({card,remove,backup}:{card:ProjectCard,remove:()=>void,backup:()=>void}){
  const href=projectLink(card.id),work=card.work,done=work?.finished??card.episodes-card.pending
  const last=new Date(card.updated)
  return <article className="kp-project">
@@ -56,6 +57,7 @@ function ProjectRow({card,remove}:{card:ProjectCard,remove:()=>void}){
   </div>
   <div className="kp-links">
    <a href={href}>Resume <ArrowRight/></a>
+   <button className="kp-backup" onClick={backup} aria-label={'Back up '+card.name}><Download/> Back up</button>
    <button onClick={remove} aria-label={'Delete '+card.name}><Trash2/></button>
   </div>
  </article>
@@ -64,6 +66,8 @@ export function ProjectLibrary(){
  const [cards,show]=useState<ProjectCard[]>()
  const [error,fail]=useState(''),[filter,search]=useState(''),[removing,ask]=useState<ProjectCard>()
  const confirm=useRef<HTMLDialogElement>(null)
+ const picker=useRef<HTMLInputElement>(null)
+ const [request,transfer]=useState<Transfer>()
  const revision=useRef(0)
  async function refresh(){
   const current=++revision.current
@@ -88,9 +92,18 @@ export function ProjectLibrary(){
  return <section className="kp-library" aria-labelledby="kp-title">
   <div className="kp-head">
    <div><h1 id="kp-title">Projects</h1>
-   <p>{cards?.length?'Saved in this browser. Export reviews to move between devices.':'Open a recording or start with a reference dataset. Choose Save project in the review station to pick up where you left off.'}</p></div>
-   <a href="/?station=import"><FolderOpen/> Open my data</a>
+   <p>{cards?.length?'Saved in this browser. Back up a project to continue on another device.':'Open a recording or start with a reference dataset. Choose Save project in the review station to pick up where you left off.'}</p></div>
+   <div className="kp-menu">
+    <input type="file" hidden ref={picker} aria-label="Project backup ZIP" accept=".zip,application/zip" onChange={e=>{
+     const file=e.target.files?.[0]
+     if(file)transfer({file})
+     e.target.value=''
+    }}/>
+    <button onClick={()=>picker.current?.click()}><FolderUp/> Restore backup</button>
+    <a href="/?station=import"><FolderOpen/> Open my data</a>
+   </div>
   </div>
+  {request&&<ProjectTransfer request={request} close={()=>{transfer(undefined);void refresh()}}/>}
   {!!error&&<p className="kp-error" role="alert">{error} <button onClick={()=>{fail('');void refresh()}}>Refresh</button></p>}
   {!error&&!cards&&<p role="status">Checking this browser…</p>}
   {!!cards?.length&&<section className="kp-list" aria-label="Saved projects">
@@ -98,7 +111,7 @@ export function ProjectLibrary(){
     <label><Search/><input type="search" aria-label="Search projects" placeholder="Find a project" value={filter} onChange={e=>search(e.target.value)}/></label>
    </div>
    {!visible?.length&&<p role="status">No matching projects. <button onClick={()=>search('')}>Clear search</button></p>}
-   {visible?.map(card=><ProjectRow card={card} key={card.id} remove={()=>{ask(card);confirm.current?.showModal()}}/>)}
+   {visible?.map(card=><ProjectRow card={card} key={card.id} backup={()=>transfer({card})} remove={()=>{ask(card);confirm.current?.showModal()}}/>)}
   </section>}
   <section className="kp-examples" aria-label="Reference datasets">
    <h2>Reference datasets</h2>

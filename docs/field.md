@@ -69,7 +69,7 @@ The UR5 pulse in episode 22 lasted one sample. Blue cube episodes 9 and 43 had s
 
 ## Review queue
 
-Select **Review queue** above the episodes. The queue follows the active view. **Motion audit** concerns the recorded motion. **Training labels** concerns the proposed instruction. The numbers in the queue count original rows before trimming. Opening a queue never approves anything.
+Select **Queue** above a recording or **Review queue** above an action log. The queue follows the active view. **Motion audit** concerns the recorded motion. **Training labels** concerns the proposed instruction. The numbers in the queue count original rows before trimming. Opening a queue never approves anything.
 
 - **Ready** shows episodes you can act on now. Training labels puts eligible recoveries first. A motion you already kept may still need a label. Inspect the wrist frame, command and measured state before confirming.
 - **Needs attention** lists flags that block another episode first, followed by other flags, linked recoveries, data holds and withheld labels. A disputed earlier pick pauses its dependent label even if someone confirmed it. Open the earlier flag to investigate. Reopening that flag restores a paused confirmation if no other holds apply.
@@ -78,6 +78,23 @@ Select **Review queue** above the episodes. The queue follows the active view. *
 Search the queue by episode number, note, issue, flag, recording ID or task. A number such as `#14` matches an exact episode. Use the arrow keys to change the highlighted result and Enter in the search field to open it. On a phone tap an episode to preview it, then open it or go back to **Results**. The preview checks the camera file and presentation time for the selected image. The graph displays the logged signals at that sample. For logs without cameras, only the trace is shown.
 
 Opening a result takes you to the full corresponding queue. Decisions advance through that queue. Search text is temporary and never enters the URL or an export. **Pending** in the filter still includes undecided items that have a hold. For work you can confirm now choose **Ready**. The split always considers the entire dataset and applies its own eligibility checks.
+
+## Back up and restore a project
+
+1. After **Inspect evidence** attaches Sarvam proposals, select **Save project**. Saving the labelled copy leaves any earlier motion project intact. A keep from the motion review still requires label confirmation. Wait for **Saved**.
+2. In [Projects](http://127.0.0.1:4173/?station=projects), choose **Back up** beside the saved review. Check the recording, file size and progress. Choose **Download backup**. Keep the unencrypted ZIP private, including any reviewer comments. A concurrent change in another tab stops the download until you reopen the latest version.
+3. On the receiving browser or station, open **Projects → Restore backup** and select the original ZIP without extracting it. Verify the preview, name the copy, then choose **Save and open**. This creates a separate project with its own ID. Cancelling the preview leaves the library unchanged.
+4. Reopen the project and inspect the recorded task, active episode and review. Filters and Focus are temporary. Make the same choices in **Prepare split** to reproduce a training export.
+
+| Project type | Contents alongside the review |
+| --- | --- |
+| Prepared folder | Original field manifest, required camera clips and attached `kinetic-labels.json` if present. Unrelated folder files stay out. |
+| Action log | The original log bytes under `actions.csv` or `actions.jsonl`. |
+| Installed reference | Dataset key, manifest checksum and saved model run. The receiving installation must have this version. |
+
+The backup includes the project name, episode, review mode, decisions, notes, flags and label confirmations. An inventory records each payload's size and SHA-256. Kinetic checks the source, model run and decisions using the normal import rules. It reconstructs the uncompressed archive and checks every byte before offering to save. Import runs locally and makes no requests to Sarvam. A matching checksum cannot establish who made the backup. Only open backups from trusted sources.
+
+Imported recording files are limited to 256 MiB per project, with up to 8 MiB of review JSON and a 2 MiB index. A repacked archive or training split ZIP cannot restore a project. **Export review** is the smaller option for people who already have identical recordings and the matching label file. It contains the run identifier but no camera clips or label file.
 
 ## Export and resume
 

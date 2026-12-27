@@ -19,7 +19,8 @@ export function ProjectSave({data,labels,disabled,complete}:Props){
  const changed=!!project&&(project.saved!==data.checks||project.labels!==labels||project.episode!==data.episode)
  const size=projectBytes(data),large=size>projectLimit
  function open(){
-  edit((project?project.name.slice(0,73)+' (copy)':data.name.slice(0,80)))
+  const from=data.pendingLabels?.from
+  edit(project?project.name.slice(0,73)+' (copy)':from?from.slice(0,71)+' · labels':data.name.slice(0,80))
   show(true);dialog.current?.showModal()
  }
  async function persist(title?:string){
@@ -48,7 +49,7 @@ export function ProjectSave({data,labels,disabled,complete}:Props){
     <h2 id="kp-save-title">{project?'Save a copy':'Save project'}</h2>
     <p>{size?'Kinetic will copy '+sizeText(size)+' of recording data into this browser.':'Kinetic will keep a reference to this dataset in this browser.'} Notes and decisions will save automatically.</p>
     <label>Project name<input value={name} onChange={e=>edit(e.target.value)} maxLength={80} autoFocus required/></label>
-    <p>Anyone using this browser profile can open the project. Clearing site data removes it. Export your review JSON for a backup.</p>
+    <p>Anyone using this browser profile can open the project. Clearing site data removes it. Use Back up in Projects to keep a separate file.</p>
     {large?<p role="alert">This folder exceeds the 256 MiB local copy limit. Export your review and keep the recordings.</p>:error&&<p role="alert">{error}</p>}
     <div className="kp-actions">
      <button type="button" disabled={saving} onClick={()=>dialog.current?.close()}>Cancel</button>

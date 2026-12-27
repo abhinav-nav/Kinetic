@@ -54,3 +54,11 @@
  .dk .km-start>button{padding:7px 9px}
  .km-run input[type=number],.km-dialog .km-controls select{font-size:16px}
 }
+.km-attached{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#edf7f2;color:#284d3f;border:1px solid #cfe5db;border-radius:8px;font-size:13px;line-height:1.45;padding:9px 13px;margin-bottom:6px}
+.km-attached strong{font-weight:570;margin-right:3px}
+.dk .km-attached button{color:#184837;flex-shrink:0;gap:6px;padding:8px;font-size:13px}
+@media(max-width:630px){
+ .km-attached{font-size:12px;padding:9px 12px;display:block}
+ .km-attached strong{display:block;margin-bottom:3px}
+ .dk .km-attached button{padding:7px 0 2px}
+}

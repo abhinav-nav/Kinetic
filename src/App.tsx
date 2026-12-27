@@ -102,7 +102,7 @@ function App(){
  useEffect(()=>{
   function before(e:BeforeUnloadEvent){
    const data=desk.current
-   if(data?.project&&data.checks!==data.project.saved){e.preventDefault();e.returnValue=true}
+   if(data?.pendingLabels?.needsFile||data?.project&&data.checks!==data.project.saved){e.preventDefault();e.returnValue=true}
   }
   window.addEventListener('beforeunload',before)
   return ()=>window.removeEventListener('beforeunload',before)

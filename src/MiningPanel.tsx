@@ -59,11 +59,11 @@ function MiningDialog({data,attach,locate,close}:Options&{close:()=>void}){
   void collect().catch(e=>{if(!stop.signal.aborted)issue(e instanceof Error?e.message:'Preview unavailable.')})
   return ()=>stop.abort()
  },[frames,field,eligible,eligible?0:index])
- async function apply(file:File|Promise<File>){
+ async function apply(file:File|Promise<File>,existingFile=false){
   if(busy)return
   say('');working(true)
   try{
-   const next=await attachFile(data,await file)
+   const next=await attachFile(data,await file,existingFile)
    if(alive.current)attach(next)
   }catch(e){
    if(alive.current)say(e instanceof SyntaxError?'Choose a valid kinetic-labels.json file.':e instanceof Error?e.message:'Could not read this label set.')
@@ -109,7 +109,7 @@ function MiningDialog({data,attach,locate,close}:Options&{close:()=>void}){
     <p>Loading proposals keeps your notes and motion decisions. Each new label needs review.{data.project?' Save the labelled dataset as a separate project.':''}</p>
     <input ref={picker} type="file" accept=".json" hidden aria-label="Label file" onChange={e=>{
      const f=e.target.files?.[0]
-     if(f)void apply(f)
+     if(f)void apply(f,true)
      e.target.value=''
     }}/>
     {reference&&<>

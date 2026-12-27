@@ -86,12 +86,12 @@ export async function labelFile(source:string,models:string[],labels:Label[]){
 
 // Treat labels as a new dataset revision, leaving saved motion-only projects
 // untouched. Keep notes and motion decisions. No keep becomes a confirmation.
-export async function attachFile(data:Dataset,file:File):Promise<Dataset>{
+export async function attachFile(data:Dataset,file:File,existingFile=false):Promise<Dataset>{
  const field=data.field
  if(!field?.manifestHash||!field.files||field.annotations||field.documents?.length!==1)throw Error('Open the original unlabelled folder first.')
  if(file.name!=='kinetic-labels.json')file=new File([file],'kinetic-labels.json',{type:'application/json'})
  const recordings=field.pack.episodes.flatMap(c=>c.cameras.map(a=>field.files!.get(a.file)!))
  const fresh=await importFolder([...field.documents,file,...recordings])
  if(fresh.field.manifestHash!==field.manifestHash||!fresh.field.annotations)throw Error('The source recording has changed. Reopen the folder.')
- return {...fromField(fresh),episode:data.episode,checks:data.checks}
+ return {...fromField(fresh),episode:data.episode,checks:data.checks,pendingLabels:{from:data.project?.name,needsFile:!existingFile}}
 }

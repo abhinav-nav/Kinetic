@@ -48,6 +48,7 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
  function open(files:File[]){
   if(!files.length)return
   void run(async()=>{
+   if(files.length===1&&/\.zip$/i.test(files[0].name))throw Error('For a project ZIP, open Projects and choose Restore backup. Extract prepared recordings before selecting the folder.')
    if(files.length!==1||!/\.(csv|jsonl|ndjson)$/i.test(files[0].name))throw Error('Select one CSV or JSONL action log. For video with motion data, use the prepared folder option below.')
    const f=files[0]
    if(!f.size)throw Error('This log is empty. Choose a file with recorded actions.')
@@ -117,7 +118,7 @@ function Intake({ready}:{ready:(d:Dataset)=>void}){
   </details>
   <details>
    <summary>How do I resume a review?</summary>
-   <p>Choose Save project for automatic saves in this browser. Open Projects to return. To move between devices, use Export review before leaving. Reopen the original log or prepared folder, then choose Import in the review station and select the downloaded JSON. A new file with different data needs its own review.</p>
+   <p>Choose Save project for automatic saves in this browser. Open Projects to return. To move between devices, choose Back up in Projects. Open Projects on the other device and select Restore backup. You can also export a review JSON and import it alongside the same original data and label file.</p>
   </details>
   <details>
    <summary>Prepare a LeRobot folder</summary>
@@ -147,6 +148,7 @@ export default function PublicStation(){
  const saved=useRef<Dataset['checks']|undefined>(undefined)
  function unsaved(){
   const data=cache.current
+  if(data?.pendingLabels?.needsFile)return true
   if(data?.project)return data.checks!==data.project.saved&&data.checks!==saved.current
   return !!data&&data.tabSave!=='on'&&data.checks!==saved.current&&Object.values(data.checks).some(c=>c.decision||c.note?.trim())
  }
@@ -164,7 +166,7 @@ export default function PublicStation(){
  }
  useEffect(()=>{document.title='Kinetic — '+(library?'Projects':view==='import'?'Open my data':view==='audit'?'Trajectory audit':'Review station')},[view])
  function ready(data:Dataset){
-  if(unsaved()&&!window.confirm('Replace the current review? Any decisions you have not exported will be lost.'))return
+  if(unsaved()&&!window.confirm('Replace the current review? You will lose unsaved decisions or labels.'))return
   reviewUrl.current='/?station'
   cache.current=data;file(undefined);bump(n=>n+1);switchTo('desk')
  }

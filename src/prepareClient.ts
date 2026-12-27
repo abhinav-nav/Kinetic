@@ -1,4 +1,4 @@
-import {Zip,ZipPassThrough} from 'fflate'
+import {storeFiles} from './storeFiles.ts'
 import {importFolder} from './field.ts'
 import type {Snapshot,View} from './snapshot.ts'
 import {indexFiles} from './recordingBatches.ts'
@@ -98,24 +98,5 @@ export async function prepare(plan:Choice,source:Snapshot,signal:AbortSignal,ste
 // recompressing or inflating any untrusted archive in the browser.
 export async function preparedZip(files:File[]){
  checkOutput(files.map(({name,size})=>({name,size})))
- const parts:BlobPart[]=[]
- let done=false
- const zip=new Zip((error,chunk,last)=>{
-  if(error)throw error
-  parts.push(new Uint8Array(chunk))
-  done=last
- })
- try{
-  for(const file of files){
-   const entry=new ZipPassThrough(file.name)
-   entry.mtime=new Date(2000,0,1)
-   entry.os=3
-   entry.attrs=0o100600*65536
-   zip.add(entry)
-   entry.push(new Uint8Array(await file.arrayBuffer()),true)
-  }
-  zip.end()
-  if(!done)throw Error('Could not finish the prepared archive.')
-  return new Blob(parts,{type:'application/zip'})
- }finally{if(!done)zip.terminate()}
+ return storeFiles(files)
 }

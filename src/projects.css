@@ -13,8 +13,11 @@
 .kp-head{padding-bottom:clamp(24px,4vh,51px);border-bottom:1px solid var(--rule)}
 .kp-head p{margin-top:13px;max-width:58ch;font-size:18px}
 .kp-head a,.kp-links a,.kp-tasks a{display:inline-flex;align-items:center;gap:9px}
-.kp-head>a{flex:none;background:#101114;color:white;height:48px;gap:12px;padding:0 21px;border-radius:0 10px 0 0;font-size:16px}
-.kp-head>a:hover{background:#32363d}
+.kp-menu{display:flex;flex:none;gap:10px;align-items:center}
+.kp-menu button{height:48px;gap:8px;border:1px solid #ccd3db;border-radius:7px;padding:0 14px}
+.kp-menu button:hover{background:#f2f6fa}
+.kp-menu a{flex:none;background:#101114;color:white;height:48px;gap:12px;padding:0 21px;border-radius:0 10px 0 0;font-size:16px}
+.kp-menu a:hover{background:#32363d}
 .kp-head svg,.kp-links svg,.kp-tasks svg,.kp-list-head svg{width:18px;height:18px}
 .kp-list,.kp-examples{margin-top:clamp(27px,4.4vh,60px)}
 .kp-list-head{border-bottom:1px solid var(--rule);padding-bottom:18px}
@@ -39,7 +42,8 @@
 .kp-links a,.kp-links button{border:1px solid var(--rule);border-radius:6px;height:40px}
 .kp-links a{padding:0 15px}
 .kp-links button{width:40px;color:var(--faint);border-color:transparent}
-.kp-links a:hover{background:#f3f6f9}
+.kp-links button.kp-backup{width:auto;border-color:var(--rule);padding-inline:12px;gap:7px;color:#263443}
+.kp-links a:hover,.kp-links button.kp-backup:hover{background:#f3f6f9;color:#16181a}
 .kp-links button:hover{color:#b22d16;background:#fff5ec}
 .kp-examples>p{margin:6px 0 22px}
 .kp-examples>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.1vw,31px)}
@@ -66,6 +70,19 @@
 .station .kp-dialog>div button:last-child{background:#a52b15}
 .station .kp-dialog [role=alert],.station .kp-error{color:#952f0f;background:#fff5f1;padding:10px 13px;border-radius:6px;max-width:60ch}
 .station .kp-library>.kp-error{margin-top:20px}
+.kp-transfer{width:min(465px,94vw);overflow-wrap:anywhere}
+.kp-inventory{background:#f3f6f8;border-radius:8px;padding:16px;margin-top:20px}
+.kp-inventory h3{font-size:22px}
+.kp-inventory p{margin:3px 0 14px;font-size:14px}
+.kp-inventory dl{border-top:1px solid var(--rule);padding-top:8px;font-size:14px}
+.kp-inventory dl>div{display:flex;justify-content:space-between;gap:8px;padding-top:5px}
+.kp-inventory dt{color:var(--faint)}
+.kp-inventory dd{text-align:right}
+.kp-dialog .kp-ok{color:#126349;display:flex;gap:8px;align-items:center}
+.kp-dialog svg{width:16px;height:16px}
+.kp-transfer .kp-actions{flex-wrap:wrap}
+.kp-transfer .kp-actions button{gap:7px}
+.kp-transfer button:disabled{opacity:.6}
 @media(max-width:960px){
  .kp-project{grid-template-columns:minmax(0,1.5fr) minmax(130px,1fr) auto;gap:15px 5%}
  .kp-links{grid-column:1/-1;justify-content:flex-start}
@@ -73,7 +90,7 @@
 }
 @media(max-width:740px){
  .kp-head,.kp-list-head{align-items:stretch;flex-direction:column}
- .kp-head>a{align-self:flex-start}
+ .kp-menu{align-self:flex-start;flex-wrap:wrap}
  .kp-list-head input{max-width:none;min-width:0;flex:1}
  .kp-project{grid-template-columns:minmax(0,1.3fr) auto;gap:18px 24px}
  .kp-project>div:first-child{grid-column:1/-1}
@@ -84,9 +101,24 @@
  .web-rail a.kp-nav{font-size:14px}
 }
 @media(max-width:400px){
+ .kp-menu button,.kp-menu a{height:42px;font-size:14px;padding-inline:9px;gap:5px}
+ .kp-links{gap:6px}
+ .kp-links a,.kp-links button.kp-backup{font-size:14px;padding-inline:9px}
+ .kp-transfer .kp-actions{gap:6px}
+ .kp-transfer .kp-actions button{padding-inline:9px}
  .station.web-station .web-rail{gap:6px}
  .web-rail .kinetic-brand{font-size:25px}
  .web-rail button:last-child{padding:6px 8px;gap:5px}
  .web-rail button:last-child svg{display:none}
  .dk .kp-title{max-width:26vw}
+}
+@media(max-height:680px){
+ .kp-dialog.kp-transfer{padding:16px 18px}
+ .kp-transfer h2{font-size:26px}
+ .kp-inventory{padding:12px;margin-top:12px}
+ .kp-transfer .kp-inventory p{margin:3px 0 9px}
+ .kp-inventory dl{padding-top:4px}
+ .kp-transfer label{margin-block:12px}
+ .kp-transfer p{margin-block:9px;font-size:14px}
+ .kp-transfer .kp-actions{margin-top:14px}
 }

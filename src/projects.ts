@@ -77,7 +77,7 @@ function stamp(data:Dataset){
  if(data.file&&data.logSha256)return 'log/'+data.logSha256
  throw Error('Open an original recording before saving a project.')
 }
-function selected(data:Dataset){
+export function projectInputs(data:Dataset){
  const f=data.field
  if(f?.files&&f.documents){
   const clips=f.pack.episodes.flatMap(e=>e.cameras.map(c=>f.files!.get(c.file)!))
@@ -85,14 +85,14 @@ function selected(data:Dataset){
  }
  return data.file?[data.file]:[]
 }
-export function projectBytes(data:Dataset){return selected(data).reduce((n,f)=>n+f.size,0)}
+export function projectBytes(data:Dataset){return projectInputs(data).reduce((n,f)=>n+f.size,0)}
 async function copySource(data:Dataset):Promise<Input>{
  if(data.field?.key&&!data.field.files)return {kind:'reference',key:data.field.key}
  if(projectBytes(data)>projectLimit)throw Error('This project exceeds the 256 MiB local copy limit. Export the review and keep the original folder.')
  const files:Piece[]=[]
  // Never copy a folder wholesale. The intake may also contain unrelated recordings.
  const hashes=new Map(data.field?.pack.episodes.flatMap(ep=>ep.cameras.map(c=>[c.file,c.sha256] as const)))
- for(const f of selected(data)){
+ for(const f of projectInputs(data)){
   const bytes=await f.arrayBuffer()
   const expected=data.file?data.logSha256:hashes.get(f.name)??(f===data.field?.documents?.[0]?data.field.manifestHash:undefined)
   if(expected&&await digest(bytes)!==expected)throw Error('A recording changed after opening. Open the original data again.')
@@ -106,10 +106,12 @@ async function copySource(data:Dataset):Promise<Input>{
  if(!files.length)throw Error('The recording is unavailable. Reopen your data and try again.')
  return {kind:data.file?'log':'folder',files}
 }
-function snapshot(data:Dataset,labels:boolean,identity:Identity):Snapshot{
+export function projectReview(data:Dataset){
  const review=reviewFile(data)
- return {id:identity.id,version:identity.version,episode:data.episode,labels,stamp:stamp(data),
-  body:JSON.stringify({...review,episodes:review.episodes.map(({issues,...rest})=>rest)})}
+ return JSON.stringify({...review,episodes:review.episodes.map(({issues,...rest})=>rest)})
+}
+function snapshot(data:Dataset,labels:boolean,identity:Identity):Snapshot{
+ return {id:identity.id,version:identity.version,episode:data.episode,labels,stamp:stamp(data),body:projectReview(data)}
 }
 function summarize(data:Dataset,identity:Identity):ProjectCard{
  const labels=!!data.field?.annotations
