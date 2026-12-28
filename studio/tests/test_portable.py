@@ -30,6 +30,15 @@ def fixture():
 
 
 class Portable(unittest.TestCase):
+    def test_large_project_limit_precedes_fit(self):
+        bundle = fixture()
+        data = json.loads(bundle["telemetry"])
+        data["episodes"][0]["state"] = [[0]] * 60_001
+        bundle["telemetry"] = json.dumps(data)
+        bundle["project"]["snapshot"] = hashlib.sha256(bundle["telemetry"].encode()).hexdigest()
+        with tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(ValueError, "60,000 frames"):
+            run_project(bundle, Path(folder), lambda _: None)
+
     def test_replay_and_trim(self):
         with tempfile.TemporaryDirectory() as folder:
             base=Path(folder)

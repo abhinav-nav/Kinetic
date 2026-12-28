@@ -146,3 +146,38 @@ body{margin:0;background:#f7f8f6;color:#14241f;font:15px/1.45 var(--body);-webki
 .ks .audit p{margin-bottom:12px}
 .ks .sidebar button[aria-current=page]{background:#dbefe4}
 .ks .sidebar nav{position:static}
+
+.ks .ks-transfer{border:1px solid #b9d9cf;background:#f1f9f5;padding:18px;border-radius:12px;overflow-wrap:anywhere}
+.ks .ks-transfer button{align-self:flex-start;justify-self:start}
+.ks .ks-transfer .lines{max-height:185px;overflow:auto}
+.ks .ks-transfer .check{align-items:baseline}
+
+.ks .ks-own{display:flex;align-items:center;justify-content:space-between;gap:22px 40px;padding:clamp(20px,2.2vw,34px);margin:0 0 38px;background:white;border:1px solid var(--line);border-radius:16px}
+.ks .ks-own p{max-width:80ch;margin:9px 0 0}
+.ks .ks-own button{white-space:nowrap;padding:13px 19px}
+.ks .lobby .welcome{margin:clamp(28px,4vw,64px) 0 30px}
+@media(max-width:780px){.ks .ks-own{flex-direction:column;align-items:stretch}}
+
+.ks .ks-field-editor summary{font-weight:500;color:var(--green);padding-block:8px}
+.ks .ks-fields table{min-width:650px}
+.ks .ks-fields td:nth-child(1),.ks .ks-fields th:first-child{width:22%}
+.ks .ks-fields td:nth-child(3){width:25%}
+.ks .ks-fields td:nth-child(4){width:16%}
+.ks .ks-fields tr td:nth-child(2) select{min-width:124px}
+.ks .ks-fields th{white-space:nowrap}
+.ks .scroll:not(.ks-fields) table{min-width:460px}
+@media(max-width:720px){
+ .ks .ks-fields{max-height:min(52vh,445px);padding-right:4px}
+ .ks .ks-fields :is(table,tbody){display:block;min-width:0}
+ .ks .ks-fields thead{display:none}
+ .ks .ks-fields tr{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px 12px;border-bottom:1px solid var(--line);padding:13px 0}
+ .ks .ks-fields tr:first-child{padding-top:4px}
+ .ks .ks-fields tr td:nth-child(n){display:block;min-width:0;width:auto;max-width:none;padding:0;border:0;grid-column:1/-1}
+ .ks .ks-fields tr td:first-child{font:500 15px var(--code);color:var(--green);background:#edf5ef;padding:8px;border-radius:6px}
+ .ks .ks-fields tr td:empty{display:none}
+ .ks .ks-fields tr td[data-label]:before{content:attr(data-label);display:block;color:var(--muted);font-size:13px;margin-bottom:4px}
+ .ks .ks-fields tr td:nth-child(3){grid-column:1}
+ .ks .ks-fields tr td:nth-child(4){grid-column:2}
+ .ks .ks-fields tr td input:not([type=checkbox]){width:100%;min-width:0}
+ .ks .ks-fields tr td:last-child{font-size:14px}
+}

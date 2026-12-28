@@ -43,6 +43,7 @@
   "dependencies": {
     "@sarvam/voice-agents-sdk": "0.0.42",
     "@vercel/blob": "3.0.1",
+    "@zip.js/zip.js": "2.29.0",
     "fflate": "0.8.2",
     "hyparquet": "1.35.3",
     "lucide-react": "1.96.0",

@@ -156,7 +156,7 @@ export function EvidenceHero(){
     <a className="ev-open" href={disputed?'/run':'/studio?example=14'}>{disputed?'Run training comparison':'Review this recovery'}<ArrowRight size={19}/></a>
    </div>
   </article>
-  <div className="ev-source"><span>Gripper position · 30 Hz · <a href={src}>EvntCN UR5</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span><a href="#benchmarks">See the training results <ChevronDown size={14}/></a></div>
+  <div className="ev-source"><span>Gripper position · 30 Hz · <a href={src}>EvntCN UR5</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span><a href="/studio?new=1">Train on your own dataset <ArrowUpRight size={14}/></a><a href="#benchmarks">See the training results <ChevronDown size={14}/></a></div>
   </section>
  </div>
 }

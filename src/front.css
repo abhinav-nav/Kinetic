@@ -133,12 +133,8 @@
 .ev-home .section-id{margin-bottom:38px;color:var(--pine)}
 .ev-home .section-id span{color:var(--muted)}
 .ev-home .path{border-color:var(--rule)}
-.ev-home .text-link,.ev-home .sv-stack a{color:var(--pine)}
+.ev-home .text-link{color:var(--pine)}
 .ev-home .sv-frame,.ev-home .study-screen,.ev-home .return-pair video{border-radius:10px;overflow:hidden}
-.ev-home .sv-stack h3{font:500 22px/1.22 var(--body);letter-spacing:-.035em}
-.ev-home .sv-stack p{font-size:16px;color:var(--muted)}
-.ev-home .sv-stack>div{padding:14px 0}
-.ev-home .sv-stack>span{color:var(--pine)}
 @media(max-width:1080px){
  .kh.ev-home{--space:28px}
  .ev-case{grid-template-columns:1.33fr 1fr}

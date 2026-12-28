@@ -17,15 +17,17 @@ These policies estimate recorded actions from current and past state. The scores
 
 ## Bring your own robot
 
-Start **New project**. Click the name in the header to rename it. Select files or a folder in **Data**. The [CSV](templates/assembly.csv) and [JSONL](templates/assembly.jsonl) templates are generated fixtures with four independent sessions at 20 Hz. They demonstrate the schema only.
+Start **[Upload dataset](https://kinetic-policy-studio.vercel.app/studio?new=1)** or **New project**. Click the name in the header to rename it. Select files or a folder in **Data**. The [CSV](templates/assembly.csv) and [JSONL](templates/assembly.jsonl) templates are generated fixtures with four independent sessions at 20 Hz. They demonstrate the schema only.
 
 | Input | Route and limits |
 | --- | --- |
-| CSV, JSONL, Parquet, Kinetic split | Processed on this device. Use at most 32 MiB of telemetry, 30,000 frames, 500 episodes, 32 state and 32 action axes. Use consistent fields. For Parquet, choose self-contained browser-readable files with numeric vectors. For a Kinetic split the root partition tables and manifest are authoritative. |
+| CSV, JSONL, Parquet, Kinetic split | Processed on this device. Use at most 32 MiB of telemetry, 60,000 frames, 2 million state and action values in total, 500 episodes, 32 state and 32 action axes. Use consistent fields. For Parquet, choose self-contained browser-readable files with numeric vectors. For a Kinetic split the root partition tables and manifest are authoritative. |
 | Hugging Face | An explicit conversion sends a public LeRobot ID to Kinetic on Vercel. Use owner/repo or owner/repo@ followed by a 40-character commit. The returned snapshot records the resolved revision. |
-| LeRobot v2.1 or v3.0 | Select a folder or choose the LeRobot tab for a telemetry ZIP. Only metadata and Parquet go to the conversion worker. Use up to 2,800,000 compressed bytes, 128 files, 12 MiB expanded and a converted result under 4 MB. Attach camera clips separately. |
+| LeRobot v2.1 or v3.0 | Select a folder or ZIP on Files or LeRobot. Studio accepts an archive up to 512 MiB, lists the files to send and separates camera clips locally. Only the selected metadata and Parquet go to Vercel after **Send for conversion**. Conversion accepts up to 30,000 frames, 2,800,000 compressed bytes, 128 files, 12 MiB expanded and a result under 4 MB. |
 | Media only | Review recordings and notes on this device. Train after importing telemetry with measured states and actions. |
 | Private worker | Run the [single-host service](README.md) for larger raw inputs. The raw ingestion limits are 1 GiB compressed, 500,000 rows and 128 channels per vector, subject to worker memory and other validation limits. A portable project retains the Studio limits. |
+
+A LeRobot ZIP can include a README and camera footage. Check **Review files to send** before approving conversion. Use **Link episode videos locally** for per-episode MP4s under `videos/chunk-*/<camera>/episode_*.mp4`. A shared v3 video file can span multiple episodes, so Studio leaves it out of automatic matching. **Save telemetry ZIP** preserves the exact file sent for later reconnection. Metadata can contain task text and recording identifiers. Leave private datasets on device by importing compatible standalone Parquet shards directly and assigning the correct recording groups.
 
 Map a distinct episode ID, state and action columns. Map timestamps in s, ms, us or ns and confirm the sample rate. Set the frame field to detect duplicate or missing indices. For split recordings, assign the same source group to all clips from one session. For unpartitioned custom data, Studio suggests the last fifth of sorted group names and lets you choose other validation groups before locking. Use at least two groups. Use three or more to experiment with holding a whole training recording. Training seed and epoch count do not reshuffle the split.
 

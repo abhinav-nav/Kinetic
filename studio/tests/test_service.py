@@ -62,7 +62,7 @@ class Service(unittest.TestCase):
         from studio.verify_export import verify
         path=self.root/"portable.kproject"
         path.write_text(json.dumps(fixture()))
-        self.assertEqual(self.client.capabilities()["projectRows"],30000)
+        self.assertEqual(self.client.capabilities()["projectRows"],60000)
         run=self.client.submit_project(path).wait(timeout=60)
         self.assertEqual(run.metrics()["counts"]["heldEpisodes"],1)
         self.assertEqual(len(run.predict([[0.1],[0.2]])),2)

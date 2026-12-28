@@ -47,8 +47,11 @@ def run_project(bundle, out, progress=print):
         names = [x["name"] for x in p["mapping"] if x["role"] == name]
         require(names == data[name+"s"] and 1 <= len(names) <= 32, "Check channel names and order.")
     eps = data["episodes"]
-    require(2 <= len(eps) <= 500 and sum(len(e["state"]) for e in eps) <= 30000,
-            "Use 2–500 episodes and up to 30,000 frames for a portable project.")
+    rows = sum(len(e["state"]) for e in eps)
+    require(2 <= len(eps) <= 500 and rows <= 60_000,
+            "Use 2–500 episodes and up to 60,000 frames for a portable project.")
+    require(rows * (len(data["states"]) + len(data["actions"])) <= 2_000_000,
+            "Use up to 2 million state and action values per portable project.")
     split = {"train": [], "validation": []}
     index, training = {}, []
     for e in eps:

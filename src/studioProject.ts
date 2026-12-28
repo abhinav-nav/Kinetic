@@ -1,6 +1,14 @@
 import {z} from 'zod'
 import {digest} from './fileDigest.ts'
 
+// Local portable projects use a dedicated browser worker. The public conversion
+// and cloud-fit endpoints keep their smaller limits.
+export const maxProjectRows=60_000
+export const maxProjectValues=2_000_000
+export function checkProjectSize(rows:number,axes:number){
+ if(rows>maxProjectRows)throw Error('This batch contains '+rows.toLocaleString('en-US')+' frames. Select up to 60,000 complete frames or use a private worker.')
+ if(rows*axes>maxProjectValues)throw Error('Select fewer channels or episodes. The on-device limit is 2 million state and action values.')
+}
 const short=z.string().max(256),sentence=z.string().max(1200)
 const id=z.number().int().min(0).max(2147483647)
 const hash=z.string().regex(/^[0-9a-f]{64}$/)
@@ -88,7 +96,7 @@ export function checked(p:Project,d:Dataset){
   }
   count+=ep.times.length
  }
- if(count>30000)throw Error('Use a private worker for more than 30,000 frames.')
+ checkProjectSize(count,state.length+action.length)
  return d
 }
 export async function openBundle(text:string){

@@ -26,7 +26,7 @@ export function SarvamStages({stage,select}:{stage:Stage,select:(s:Stage)=>void}
       section.scrollIntoView({block:'start',behavior:'instant'})
     }}><Icon size={16}/><span>{name}</span><small>{task}</small></button>)}
   </div>
-  <a href="#sarvam-tools">All tools <ArrowDown size={14}/></a>
+  <a href="#sarvam-stack">All tools <ArrowDown size={14}/></a>
  </div>
 }
 

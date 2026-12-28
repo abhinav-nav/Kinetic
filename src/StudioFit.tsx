@@ -23,11 +23,12 @@ export function Trace({series,at,jump}:{series:{data:number[],color:string}[],at
   {at!=null&&<line x1={at*720/denom} x2={at*720/denom} y1={0} y2={148} stroke="#db6108" strokeWidth="2"/>}
  </svg>
 }
-type Props={p:Project,update:(p:Project)=>void,fit:()=>void,cancel?:()=>void,connected:boolean,
+type Props={p:Project,update:(p:Project)=>void,fit:()=>void,cancel?:()=>void,connected:boolean,setup:(page:'Data'|'Robot & task'|'Review')=>void,
  progress:string,run?:Run,previous?:Run,access:Access,agent:string,exportBundle:()=>void}
-export function StudioFit({p,update,connected,fit,cancel,progress,run,previous,access,agent,exportBundle}:Props){
+export function StudioFit({p,update,connected,fit,cancel,progress,run,previous,setup,access,agent,exportBundle}:Props){
  const holds=p.decisions.filter(d=>d.action==='hold').length
  const [axis,set]=useState(0)
+ const needed=!connected?'Data':!p.split.validation.length||!p.split.train.length?'Data':!p.profile.robot.trim()?'Robot & task':holds>=p.split.train.length?'Review':null
  const r=run?.report,a=r?.actions[axis]?axis:0,prev=previous?.report
  const metrics=r&&comparison(r,prev)
  const stale=run&&JSON.stringify(run.project)!==JSON.stringify(p)
@@ -39,9 +40,12 @@ export function StudioFit({p,update,connected,fit,cancel,progress,run,previous,a
    <div className="grid three">{([['epochs','Epochs',2,60,1],['seed','Training seed',0,4294967295,1],['trim','Trim repeats after (s)',0,60,.1]] as const).map(([k,l,min,max,step])=>
     <label key={k}>{l}<input type="number" disabled={!!cancel} min={min} max={max} step={step} value={p.fit[k]} onChange={e=>update({...p,fit:{...p.fit,[k]:+e.target.value}})}/><small>{min}–{max}{k==='trim'?' · 0 disables trimming':''}</small></label>)}</div>
    <p>{p.split.train.length} training episodes · {holds} held · {p.split.validation.length} validation episodes locked. Relabels travel as metadata. Only holds and repeated-command trimming change which frames train the curated policy.</p>
-   {!connected&&<p>Connect telemetry in Data to train. Video or audio alone supports review only.</p>}
+   {needed&&<div className="row spread warn">
+    <p>{!connected?'Connect telemetry to train. Video or audio alone supports review only.':needed==='Data'?'Use at least two independent recording groups and reserve one for validation.':needed==='Review'?'Release at least one held training episode.':'Name your robot and apply its profile to continue.'}</p>
+    <button onClick={()=>setup(needed)}>Go to {needed} <ArrowRight size={15}/></button>
+   </div>}
    {cancel?<div className="row"><button onClick={cancel}><Square size={14}/> Stop training</button><span role="status">{progress}</span></div>:
-    <div className="row"><button className="primary" disabled={!connected} onClick={fit}><Play size={14}/>{run?'Refit both policies':'Train both policies'}</button><button disabled={!connected} onClick={exportBundle}>Export with telemetry</button></div>}
+    <div className="row"><button className="primary" disabled={!!needed} onClick={fit}><Play size={14}/>{run?'Refit both policies':'Train both policies'}</button><button disabled={!!needed} onClick={exportBundle}>Export with telemetry</button></div>}
    <small>The portable .kproject includes all normalized state and action rows and review text. Keep it private. Cameras and keys are excluded.</small>
   </section>
   {run&&r&&metrics&&<>
@@ -57,6 +61,7 @@ export function StudioFit({p,update,connected,fit,cancel,progress,run,previous,a
     {metrics.previous!==null?<p>Previous curated error {score(metrics.previous)} · change {delta(metrics.curated-metrics.previous)} on this split.</p>:prev&&<p>Comparison disabled. The snapshot or validation set differs.</p>}
     <div className="row"><button className="primary" onClick={()=>saveAs('kinetic-'+run.id.slice(0,8)+'.zip',run.archive)}><Download size={16}/> Download both policies</button>
     <button onClick={()=>saveAs('project.json',JSON.stringify(run.project))}>Run configuration</button></div>
+    {metrics.all===metrics.curated&&r.counts.removedFrames===0&&<p>Both policies learned from the same frames. To test a different selection, hold a recording in Review and refit on the same split.</p>}
     <small>Private ZIP · weights, sample rows, instructions, review, split, metrics, replay script, model card and checksums. Offline errors do not establish physical success or safety.</small>
    </section>
    <section className="panel stack">

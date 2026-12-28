@@ -25,6 +25,7 @@ const wheel='kinetic_policy_client-1.1.0-py3-none-any.whl'
 copyFileSync('.runtime/studio-web/'+wheel,out+'/templates/'+wheel)
 copyFileSync('studio/replay_project.py',out+'/templates/replay_project.py')
 copyFileSync(source+'/favicon.svg',out+'/favicon.svg')
+copyFileSync('node_modules/@zip.js/zip.js/LICENSE',out+'/zip-js-license.txt')
 cpSync('operator/samples',out+'/operator',{recursive:true})
 copyFileSync('operator/demo.html',out+'/demo.html')
 copyFileSync('operator/reviewer.txt',out+'/operator/reviewer.txt')

@@ -162,7 +162,7 @@ def get(run:str,request:Request):
 def capabilities(request: Request):
     authorize(request)
     return dict(formats=["csv","jsonl","parquet","zip","hf","kinetic.project.v1"], maxBytes=q.MAX_UPLOAD,
-                projectBytes=64<<20, projectRows=30000, projectAxes=32, projectEpisodes=500,
+                projectBytes=64<<20, projectRows=60000, projectAxes=32, projectEpisodes=500,
                 maxRows=500000,maxAxes=128,epochs=[2,60],operations=["run","status","cancel","predict","download","delete"])
 
 

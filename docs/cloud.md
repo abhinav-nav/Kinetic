@@ -18,6 +18,8 @@ const archive = await response.blob()
 
 Public datasets must be ungated and use `owner/dataset` or `owner/dataset@40hex`. The downloader resolves a commit, checks file digests and fetches approved metadata and telemetry paths over HTTPS. The result records the resolved revision. It never runs repository code or downloads videos.
 
+The Cloud Fit page can open the original dataset ZIP up to 512 MiB. The browser rebuilds a smaller ZIP from the supported metadata and data paths before submission. Camera files and unrelated documents stay on the device. The API limits below apply to the rebuilt ZIP.
+
 For private material, submit only data you have permission to send to the hosting service. Use `{kind:'zip', data:'…'}` with standard base64 of a single ZIP. Zip the `meta/` and `data/` directories together. Include `meta/info.json`, episode indexes, task dictionaries, any segment tags identifying shared recordings and all matching Parquet shards. A single enclosing folder is allowed. Remove videos, hidden files, scripts and README files. The archive accepts stored or DEFLATE compression and JSON, JSONL or Parquet members. The result records the upload’s SHA-256 digest.
 
 ## Review and refit

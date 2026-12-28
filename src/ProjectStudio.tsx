@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {ArrowRight,AudioLines,Blocks,Box,ChevronRight,Copy,Database,Download,FolderOpen,History,KeyRound,PanelTop,Play,Plus,Save,Settings2,Trash2,Upload,X} from 'lucide-react'
 import {trainEpisodes} from './operatorRules.ts'
 import {Brand} from './Brand.tsx'
-import {useTrial} from './useTrial.ts'
+import {useTrialStatus} from './useTrial.ts'
 import {StudioConnections,enabled,initial,remainingText,type Connection} from './StudioConnections.tsx'
 import {RobotSetup,StudioData,type Active} from './StudioData.tsx'
 import {StudioFit,score} from './StudioFit.tsx'
@@ -30,7 +30,7 @@ function message(e:unknown){
 }
 const stamp=(time:number)=>new Date(time).toLocaleString()
 export default function ProjectStudio(){
- const trial=useTrial()
+ const {trial,checking}=useTrialStatus()
  const [page,show]=useState<Page>('Projects'),[last,prior]=useState<Page>('Projects')
  const [current,setActive]=useState<Active>(empty),[key,identify]=useState('')
  const [saved,store]=useState<Saved[]>([]),[versions,history]=useState<Project[]>([]),[runs,results]=useState<Run[]>([])
@@ -97,7 +97,9 @@ export default function ProjectStudio(){
   if(once.current)return
   once.current=true
   void library().then(store).catch(()=>warn('Browser storage unavailable. Download your project to keep changes.'))
-  const id=new URLSearchParams(location.search).get('example')
+  const params=new URLSearchParams(location.search)
+  if(params.get('new')==='1'){create();return}
+  const id=params.get('example')
   if(id!==null&&(id==='14'||id==='0'||trainEpisodes.some(e=>e.hold&&String(e.id)===id)))void guard('Loading recorded demonstrations',()=>example(id==='0'?'so101':'ur5',+id))
  },[])
  useEffect(()=>{
@@ -179,15 +181,20 @@ export default function ProjectStudio(){
      <small>{p.snapshot?'Version '+(versions.length+1)+' · '+p.snapshot.slice(0,10):'New project'} {dirty?' · unsaved':''}</small>
      <button disabled={!!cancel} className="plain mode" onClick={()=>go('Connections')}><KeyRound size={14}/>{connection.mode}{connection.mode==='Personal keys'&&!connection.consent?' · disabled':''}{connection.mode==='Shared trial'&&trial?' · '+trial.voice+' voice / '+trial.actions+' actions':''}</button>
     </div>}
-    {connection.mode==='Shared trial'&&!trial&&!projectList&&page!=='Connections'&&<small>Checking shared access. Saved examples and local training remain available.</small>}
+    {connection.mode==='Shared trial'&&!trial&&!projectList&&page!=='Connections'&&<small>{checking?'Checking shared access…':'Shared access is unavailable. Use saved examples or connect your own account.'}</small>}
     {(error||notice)&&<div className={'row spread '+(error?'warn':'success')} role={error?'alert':'status'}>{error||notice}<button aria-label="Dismiss" onClick={()=>{warn('');say('')}}><X size={14}/></button></div>}
     {projectList&&<>
      <div className="welcome"><div><small className="eyebrow">KINETIC STUDIO</small><h1>Robot learning projects</h1>
-      <p className="intro">Connect demonstrations, review the hard calls and train two policies on the same split.</p></div>
-      <div className="row"><button onClick={()=>picker.current?.click()}><Upload size={16}/> Import project</button>
+      <p className="intro">Start a new project with your own data, or open a recording below. Training runs in your browser.</p></div>
+      <div className="row"><button onClick={()=>picker.current?.click()}><Upload size={16}/> Open project file</button>
        <input hidden type="file" ref={picker} accept=".json,.kproject" aria-label="Open exported project" onChange={e=>{const file=e.target.files?.[0];if(file)void guard('Validating configuration',()=>imported(file));e.target.value=''}}/>
        <button className="primary" onClick={create}><Plus size={17}/> New project</button></div>
      </div>
+     {!key&&<div className="ks-own">
+      <div><h2>Train on your own robot data</h2>
+       <p>Start with CSV, JSONL, Parquet, a LeRobot folder or ZIP, or a public Hugging Face dataset. You’ll need at least two independent recordings with states and actions.</p></div>
+      <button className="primary" onClick={create}><Upload size={17}/> Upload dataset</button>
+     </div>}
      {key&&<div className="resume row spread"><div><b>{p.name}</b> · {dirty?'Unsaved workspace':'Current workspace'}</div><button onClick={()=>go(d?'Review':'Data')}>Resume <ArrowRight size={14}/></button></div>}
      <div className="row spread"><h2>Start with real recordings</h2><small>On-device fitting · no login required</small></div>
      <div className="exampleGrid">{examples.map(({type,id,name,desc,cam})=>
@@ -196,7 +203,7 @@ export default function ProjectStudio(){
        <div className="recordText"><h3>{name} <ArrowRight size={19}/></h3><p>{desc}</p></div>
       </button>
      )}</div>
-     <div className="row trialInfo"><AudioLines size={18}/><span>Live review with Sarvam · {remainingText(trial)}</span></div>
+     <div className="row trialInfo"><AudioLines size={18}/><span>Live review with Sarvam · {checking?'Checking availability…':remainingText(trial)}</span></div>
      <div className="row spread"><h2>Saved on this browser</h2><small>{saved.length} projects</small></div>
      {saved.length?saved.map(card):<div className="empty"><FolderOpen size={23}/><p>Save a project to return to its decisions, versions and policy runs.</p></div>}
      <div className="row endLinks"><a href="/templates/kinetic_policy_client-1.1.0-py3-none-any.whl" download>Download Python SDK</a><a href="/cloud">Cloud fit</a><a href="/review?episode=14#voice">Voice review</a><a href="/train">Offline trainer</a><a href={repo}>Private worker ↗</a></div>
@@ -209,7 +216,7 @@ export default function ProjectStudio(){
      <div className="row">{p.decisions.filter(e=>e.action==='hold').map(e=><button key={e.id} onClick={()=>select(e.id)}>E{e.id} · {e.reason}</button>)}</div>
     </details>}
     {page==='Review'&&d&&<StudioReview key={tabKey+':'+episode} p={p} d={d} pack={demo?t?.pack:undefined} files={current.files} id={episode} pick={select} update={update} access={active.access} voice={active.voice} settings={()=>go('Connections')} train={()=>go('Train & compare')}/>}
-    {page==='Train & compare'&&<StudioFit key={currentRun?.id??tabKey} p={p} update={update} fit={fit} cancel={cancel} connected={!!d?.states.length} progress={progress} run={currentRun} previous={prev} access={active.access} agent={active.agent} exportBundle={()=>safe(()=>saveAs('experiment.kproject',bundle()))}/>}
+    {page==='Train & compare'&&<StudioFit key={currentRun?.id??tabKey} p={p} update={update} fit={fit} cancel={cancel} connected={!!d?.states.length} setup={area=>go(area)} progress={progress} run={currentRun} previous={prev} access={active.access} agent={active.agent} exportBundle={()=>safe(()=>saveAs('experiment.kproject',bundle()))}/>}
     {page==='History'&&<>
      <h1>Run history</h1><p className="intro">Open a result to inspect both checkpoints. Restoring a version requires reconnecting its original data.</p>
      <section className="panel stack"><h2>Policy runs · {runs.length}</h2>

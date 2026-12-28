@@ -1,3 +1,4 @@
+import {robotArchive} from './robotArchive.ts'
 import {digestOf,matchesRecording} from './cloudEvidence.ts'
 import {PolicyAnalyst,AnalystExamples} from './PolicyAnalyst.tsx'
 import CloudReview,{type Review,type ReviewIndex} from './CloudReview.tsx'
@@ -220,6 +221,8 @@ export default function CloudFit(){
   const [retry,setRetry]=useState(0)
   const [kind,setKind]=useState<'hf'|'zip'>('hf')
   const [source,setSource]=useState(example)
+  const selection=useRef(0)
+  const [checkedPaths,preview]=useState<string[]>([])
   const [file,setFile]=useState<File|null>(null)
   const [dragging,setDragging]=useState(false)
   const [status,setStatus]=useState('')
@@ -323,15 +326,19 @@ export default function CloudFit(){
     }
   }
 
-  function choose(next:File|undefined){
+  async function choose(next:File|undefined){
     if(!next||busy)return
-    setStatus('')
-    if(!/\.zip$/i.test(next.name)||!next.size||next.size>(limits?.maxZipBytes??archiveLimit)){
-      setFile(null)
-      setError('Select a nonempty .zip file up to '+numeric(limits?.maxZipBytes??archiveLimit)+' bytes.')
-    }else{
-      setFile(next)
-      setError('')
+    const serial=++selection.current
+    setFile(null);preview([]);setError('');setStatus('Inspecting ZIP on this device…')
+    try{
+      const plan=await robotArchive(next)
+      if(serial!==selection.current)return
+      if(!plan)throw new FitError('Select a LeRobot archive with meta/info.json and data shards.')
+      setFile(plan.file);preview(plan.members)
+      setStatus('Ready to send '+plan.members.length+' telemetry and metadata files. '+(plan.cameras+plan.skipped)+' other files excluded.')
+    }catch(e){
+      if(serial!==selection.current)return
+      setStatus('');setError(e instanceof Error?e.message:'Choose a complete LeRobot ZIP.')
     }
   }
 
@@ -390,7 +397,8 @@ export default function CloudFit(){
               onDrop={e=>{e.preventDefault();setDragging(false);choose(e.dataTransfer.files[0])}}>
               <Upload size={18}/>{file?file.name+' · '+numeric(file.size)+' bytes':'Choose or drop a ZIP'}
             </button>
-            <p className="cf-fine">Up to {numeric(limits?.maxZipBytes??archiveLimit)} bytes. Include meta/ and data/ with JSON, JSONL and Parquet only. Remove video and images.</p>
+            <p className="cf-fine">Select up to 512 MiB. Kinetic extracts up to {numeric(limits?.maxZipBytes??archiveLimit)} compressed bytes of telemetry and metadata locally. Camera files stay on this device.</p>
+            {!!checkedPaths.length&&<details><summary>Review files to send</summary>{checkedPaths.map(path=><p key={path} className="cf-fine">{path}</p>)}</details>}
           </div>}
           <details><summary>Accepted data and limits</summary>
             <p>LeRobot v2.1 or v3.0 with numeric observation.state and action channels. Include every episode and at least two independent recording groups.</p>
@@ -398,7 +406,7 @@ export default function CloudFit(){
           </details>
           <div className="cf-notice"><Cloud size={19}/><p>
             {kind==='hf'?'Starting sends the dataset ID to a temporary Vercel worker that fetches public telemetry from Hugging Face.':
-              'Starting uploads your ZIP to a temporary Vercel worker. Only send recordings you have permission to share.'}
+              'Starting sends only the selected telemetry and metadata to a temporary Vercel worker. Only send recordings you have permission to share.'}
             {' '}For local CSV or JSONL, use <a href="/train">browser training</a>.
           </p></div>
           {worker==='unavailable'?<button type="button" onClick={()=>setRetry(n=>n+1)}>Retry connection</button>:

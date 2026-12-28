@@ -1,6 +1,6 @@
 import {AlohaStudy} from './AlohaStudy.tsx'
 import {useEffect,useRef,useState} from 'react'
-import {ArrowUpRight,ArrowRight,Menu,X,Play,Pause,Download,ArrowDown} from 'lucide-react'
+import {ArrowUpRight,ArrowRight,Menu,X,Play,Pause,Download,ArrowDown,ScanEye,TextCursorInput,MessagesSquare,Layers,Network,FileScan,Languages} from 'lucide-react'
 import {GripStudy} from './GripStudy.tsx'
 import {GripPlayer} from './GripPlayer.tsx'
 import {Forecast} from './Forecast.tsx'
@@ -137,11 +137,13 @@ function Top(){
 
 
 const stack=[
- ['Clef','Identify the object between the gripper fingers. Compare tabletop positions across a recording cut.'],
- ['Sarvam 105B','Write an instruction for the actions in this segment. Kinetic preserves constraints from the source task.'],
- ['105B Conversations','Retry malformed instructions, incorrect color sequences and missing return actions.'],
- ['Sarvam Prism','Check the object order and destination against the evidence. Kinetic also checks the sequence with code.'],
- ['EmbeddingGemma 2','Find similar instructions in other recordings so a reviewer can compare examples.']
+ {name:'Clef',icon:ScanEye,tone:'ember',role:'Identify the object between the gripper fingers. Compare tabletop positions across a recording cut.'},
+ {name:'Sarvam 105B',icon:TextCursorInput,tone:'coral',role:'Write an instruction for the actions in this segment. Kinetic preserves constraints from the source task.'},
+ {name:'105B Conversations',icon:MessagesSquare,tone:'berry',role:'Retry malformed instructions, incorrect color sequences and missing return actions.'},
+ {name:'Sarvam Prism',icon:Layers,tone:'violet',role:'Check the object order and destination against the evidence. Kinetic also checks the sequence with code.'},
+ {name:'EmbeddingGemma 2',icon:Network,tone:'indigo',role:'Find similar instructions in other recordings so a reviewer can compare examples.'},
+ {name:'Document AI',icon:FileScan,tone:'blue',href:'/review',role:'Read a procedure from a PDF or photo. Compare its pick order with the wrist camera.'},
+ {name:'Mayura',icon:Languages,tone:'teal',href:'/review#correction',role:'Translate an operator correction from ten Indian languages. Check the revised label before training.'}
 ]
 function Sarvam(){
  return <section id={full?"sarvam-tools":"sarvam"} className="section-block sv-details">
@@ -158,11 +160,13 @@ function Sarvam(){
       <p>Listen to a Bulbul sample, then ask Samvaad to draft a label. Check the earlier grip before accepting it.</p>
       <a className="text-link" href="/studio?example=14">Try voice review <ArrowUpRight/></a></div>}
    </div>
-   <div className="sv-stack">
+   <div className="sv-stack" id="sarvam-stack">
     <span className="micro">From observation to instruction</span>
-    {stack.map(([name,role])=><div key={name}><h3>{name}</h3><p>{role}</p></div>)}
-    {full&&<><div><h3><a href="/review">Document AI ↗</a></h3><p>Read a procedure from a PDF or photo. Compare its pick order with the wrist camera.</p></div><div><h3><a href="/review">Mayura ↗</a></h3><p>Translate an operator correction from ten Indian languages. Check the revised label before training.</p></div></>}
-
+    {stack.filter(item=>full||!item.href).map(({name,icon:Icon,role,tone,href})=>
+     <div key={name} data-tone={tone}>
+      <span className="sv-symbol" aria-hidden="true"><Icon size={21} strokeWidth={1.85}/></span>
+      <div><h3>{href?<a href={href}>{name} <ArrowUpRight size={18}/></a>:name}</h3><p>{role}</p></div>
+     </div>)}
    </div>
   </div>
   {full&&<div className="sv-tools">

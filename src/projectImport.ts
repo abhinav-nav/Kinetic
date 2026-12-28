@@ -1,9 +1,9 @@
 import Papa from 'papaparse'
-import {unzipSync,zipSync,strFromU8} from 'fflate'
+import {unzipSync,strFromU8} from 'fflate'
 import {parquetMetadata,parquetReadObjects} from 'hyparquet'
 import {digest} from './fileDigest.ts'
 import {encode} from './operatorClient.ts'
-import {sha,splitOf,type Dataset,type Episode,type Mapping,type Project,type Reference,type Source} from './studioProject.ts'
+import {checkProjectSize,maxProjectRows,sha,splitOf,type Dataset,type Episode,type Mapping,type Project,type Reference,type Source} from './studioProject.ts'
 import type {Pack} from './field.ts'
 import ur5 from '../studio/reference/decisions.json'
 
@@ -51,7 +51,7 @@ function flat(input:unknown){
  return row
 }
 export function csv(text:string){
- const r=Papa.parse<string[]>(text.trim(),{skipEmptyLines:'greedy',preview:30002})
+ const r=Papa.parse<string[]>(text.trim(),{skipEmptyLines:'greedy',preview:maxProjectRows+2})
  if(r.errors.length)invalid('Check CSV quotes and delimiters at row '+((r.errors[0].row??0)+1)+'.')
  const fields=r.data.shift()?.map(k=>k.trim())??[]
  validateFields(fields)
@@ -61,7 +61,8 @@ export function csv(text:string){
  })
 }
 function prepare(rows:Row[],source:Source,fps?:number,meta?:Meta[],names?:{states:string[],actions:string[]}):Table{
- if(!rows.length||rows.length>30000)invalid('Choose 1–30,000 rows. For larger experiments use the private worker.')
+ if(!rows.length)invalid('Include at least one telemetry row.')
+ checkProjectSize(rows.length,0)
  const keys=Object.keys(rows[0])
  validateFields(keys)
  if(rows.some(r=>Object.keys(r).length!==keys.length||keys.some(k=>!Object.hasOwn(r,k))))invalid('Inconsistent vector dimensions or columns across rows. Export a fixed schema.')
@@ -117,6 +118,7 @@ export function normalize(t:Table,mapping:Mapping,fps:number,validation?:string[
    if(unit&&unit!==m.unit)invalid(m.field+' specifies '+unit+'. Convert the source values before changing units.')
   }
  }
+ checkProjectSize(t.rows.length,states.length+actions.length)
  const units=fields('time')[0]?.unit??'s'
  if(!['s','ms','us','ns'].includes(units))invalid('Use s, ms, us or ns for timestamps.')
  const eps=new Map<string,Episode>(),last=new Map<string,number>(),groups=new Map<string,string>()
@@ -183,17 +185,6 @@ export function splitFiles(files:File[]){
   /(?:\.(csv|jsonl|parquet|zip)|^manifest\.json)$/i.test(f.name)),
   media:files.filter(f=>/\.(mp4|webm|mov|wav|mp3|m4a|ogg|pdf|txt|png|jpe?g)$/i.test(f.name))}
 }
-export async function leRobotZip(files:File[]){
- if(files.length>128||files.reduce((n,f)=>n+f.size,0)>12*1024**2)invalid('Choose up to 128 telemetry files totaling 12 MiB or use the private worker.')
- const parts:Record<string,Uint8Array>=Object.create(null)
- for(const file of files){
-  const path=paths(file).replace(/^.*?\/(?=meta\/|data\/)/,'')
-  if(parts[path])invalid('Duplicate folder input.')
-  parts[path]=new Uint8Array(await file.arrayBuffer())
- }
- const zipped=zipSync(parts)
- return new File([zipped.slice().buffer],'lerobot.zip')
-}
 export function unpack(buf:ArrayBuffer,localSplit=false){
  // Kinetic exports also contain review.json and may include executable *examples*.
  // Read only the partition tables and manifest, never any bundled code.
@@ -252,7 +243,8 @@ export async function local(files:File[]):Promise<Table>{
   })
   else if(/\.parquet$/i.test(file.name)){
    const fileBuffer=await file.arrayBuffer(),metadata=parquetMetadata(fileBuffer)
-   if(Number(metadata.num_rows)>30000-rows.length||metadata.row_groups.reduce((n,g)=>n+Number(g.total_byte_size),0)>cap||metadata.row_groups.some(g=>g.columns.some(c=>c.file_path)))invalid('Choose smaller, self-contained Parquet shards.')
+   checkProjectSize(Number(metadata.num_rows)+rows.length,0)
+   if(metadata.row_groups.reduce((n,g)=>n+Number(g.total_byte_size),0)>cap||metadata.row_groups.some(g=>g.columns.some(c=>c.file_path)))invalid('Choose smaller, self-contained Parquet shards.')
    part=(await parquetReadObjects({file:fileBuffer,metadata})).map(flat)
   }else if(/manifest\.json$/i.test(file.name))continue
   else invalid('Unsupported telemetry file. Use CSV, JSONL or Parquet.')
@@ -262,7 +254,7 @@ export async function local(files:File[]):Promise<Table>{
    if(r.split&&r.split!==split)invalid('Partition conflicts with file name.')
    r.split=split
   }
-  if(part.length+rows.length>30000)invalid('Use the private worker above 30,000 rows.')
+  checkProjectSize(part.length+rows.length,0)
   for(const row of part)rows.push(row)
  }
  return prepare(rows,source,fps,meta,names)
@@ -290,6 +282,8 @@ export function kindOf(file:File){
  return 'document' as const
 }
 export function guess(name:string,episodes:Episode[]){
+ const explicit=/episode_(\d+)\.mp4$/i.exec(name)
+ if(explicit)return episodes.find(e=>e.label===String(+explicit[1]))?.id??null
  const tokens=name.replace(/\.[^.]+$/,'').split(/[^a-z0-9]+/i)
  const candidates=episodes.filter(e=>tokens.some(v=>v===e.label||/^\d+$/.test(v)&&String(+v)===e.label))
  return candidates.length===1?candidates[0].id:null
