@@ -8,7 +8,7 @@ import {RobotSetup,StudioData,type Active} from './StudioData.tsx'
 import {StudioFit,score} from './StudioFit.tsx'
 import {StudioReview} from './StudioReview.tsx'
 import {attach,loadExample} from './projectImport.ts'
-import {library,ProjectConflict,runFit,type Run,type Saved} from './studioRuns.ts'
+import {library,ProjectConflict,ProjectStorageError,runFit,type Run,type Saved} from './studioRuns.ts'
 import {fresh,preset,parseProject,openBundle,serialize,saveAs,validateFit,sameProfile,type Project,type Profile,type Reference} from './studioProject.ts'
 import './type/brand.css'
 import './studio-ui.css'
@@ -29,6 +29,7 @@ function message(e:unknown){
  return e instanceof Error?e.message.slice(0,400):'Unable to complete this step.'
 }
 const stamp=(time:number)=>new Date(time).toLocaleString()
+const saveFailed='Browser storage is full or unavailable. Keep this tab open and download a backup before leaving.'
 export default function ProjectStudio(){
  const {trial,checking}=useTrialStatus()
  const [page,show]=useState<Page>('Projects'),[last,prior]=useState<Page>('Projects')
@@ -43,7 +44,8 @@ export default function ProjectStudio(){
  const dirty=modified||!!draft||reviewDraft
  const once=useRef(false),guarded=useRef(false),picker=useRef<HTMLInputElement>(null)
  const {p,d,t}=current,active=enabled(connection,trial)
- const currentRun=runs.find(r=>r.id===which)??runs.find(r=>r.project.snapshot===p.snapshot)
+ const latestRun=runs.find(r=>r.project.snapshot===p.snapshot)
+ const currentRun=runs.find(r=>r.id===which)??latestRun
  const prev=currentRun&&runs[runs.indexOf(currentRun)+1]
  const tabKey=key+':'+p.snapshot+':'+attempt
  function editProfile(profile:Profile){
@@ -167,6 +169,7 @@ export default function ProjectStudio(){
     store(entries);revision(entries.find(item=>item.id===entry.id)!.time)
    }catch(e){
     if(e instanceof ProjectConflict)conflicted(true)
+    if(e instanceof ProjectStorageError){warn(saveFailed);window.scrollTo(0,0);return}
     throw e
    }
    if(saveCopy){identify(entry.id);setActive({...current,p:project});conflicted(false)}
@@ -199,7 +202,7 @@ export default function ProjectStudio(){
    if(report.operator?.snapshot!==p.snapshot||JSON.stringify(report.split.validation)!==JSON.stringify(p.split.validation))throw Error('Unexpected evaluation split. Discarding this result.')
    const r={report,archive,time:Date.now(),project:p,id:crypto.randomUUID()}
    results([r,...runs]);choose(r.id);changed(true)
-  }catch(e){warn(message(e))}finally{stop(undefined)}
+  }catch(e){warn(message(e));window.scrollTo(0,0)}finally{stop(undefined)}
  }
  const card=(entry:Saved)=><div className="projectItem" key={entry.id}>
   <Box/><div><h3>{entry.project.name}</h3><small>{entry.project.profile.robot||'Custom'} · {entry.runs.length} {entry.runs.length===1?'run':'runs'} · {stamp(entry.time)}</small></div>
@@ -245,7 +248,17 @@ export default function ProjectStudio(){
     {connection.mode==='Shared trial'&&!trial&&!projectList&&page!=='Connections'&&<small>{checking?'Checking shared access…':'Shared access is unavailable. Use saved examples or connect your own account.'}</small>}
     {reviewDraft?<div className="row spread warn" role="status">Apply or discard your review before saving or exporting.
      <button onClick={()=>document.getElementById('review-decision')?.focus()}>Go to decision</button>
-    </div>:(error||notice)&&<div className={'row spread '+(error?'warn':'success')} role={error?'alert':'status'}>{error||notice}<button aria-label="Dismiss" onClick={()=>{warn('');say('')}}><X size={14}/></button></div>}
+    </div>:(error||notice)&&<div className={'row spread '+(error?'warn':'success')} role={error?'alert':'status'}>{error||notice}<button aria-label="Dismiss" onClick={()=>{warn('');say('')}}><X size={14}/></button>
+     {error===saveFailed&&<div className="stack">
+      <div className="row">
+       <button onClick={()=>safe(()=>saveAs('project.json',config()))}>Download settings and decisions</button>
+       {!!d?.states.length&&p.profile.robot.trim()&&!!p.split.validation.length&&!!p.split.train.length&&
+        <button onClick={()=>safe(()=>saveAs('experiment.kproject',bundle()))}>Download project with telemetry</button>}
+       {latestRun&&<button onClick={()=>saveAs('kinetic-'+latestRun.id.slice(0,8)+'.zip',latestRun.archive)}>Download latest policies</button>}
+      </div>
+      <small>Keep original files separately. {latestRun&&'The policies use the most recent run for this dataset. Find earlier runs in History.'}</small>
+     </div>}
+    </div>}
     {projectList&&<>
      <div className="welcome"><div><small className="eyebrow">KINETIC STUDIO</small><h1>Robot learning projects</h1>
       <p className="intro">Start a new project with your own data, or open a recording below. Training runs in your browser.</p></div>

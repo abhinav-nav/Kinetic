@@ -101,6 +101,17 @@ try{
  }
  await click('Train & compare')
  const a=await run('assembly')
+ if(!process.env.STUDIO_CHECK_ORIGIN){
+  await page.evaluate(()=>{
+   const WorkerClass=window.Worker
+   window.Worker=class{constructor(){window.Worker=WorkerClass;throw new DOMException('Worker unavailable','InvalidStateError')}}
+  })
+  await click('Refit both policies')
+  await page.getByRole('alert').filter({hasText:/training worker.*try again/}).waitFor()
+  assert(await button('Refit both policies').isEnabled())
+  await download('Download both policies','prior.zip')
+  assert.deepEqual(readFileSync(out+'/prior.zip'),readFileSync(out+'/assembly.zip'))
+ }
  await click('Review')
  await click('Hold')
  await page.getByLabel(/I checked this decision/).check()
@@ -112,6 +123,21 @@ try{
  await shot('fit')
  await download('Export project','project.json')
  await download('Export with telemetry','assembly.kproject')
+ if(!process.env.STUDIO_CHECK_ORIGIN){
+  await page.evaluate(()=>{
+   const open=indexedDB.open.bind(indexedDB)
+   indexedDB.open=()=>{indexedDB.open=open;throw new DOMException('Disabled','SecurityError')}
+  })
+  await click('Save project')
+  await page.getByRole('alert').filter({hasText:/download a backup/}).waitFor()
+  assert.equal(await button('Saved').count(),0)
+  await download('Download settings and decisions','recovered.json')
+  await download('Download project with telemetry','recovered.kproject')
+  await download('Download latest policies','recovered.zip')
+  for(const [copy,source] of [['recovered.json','project.json'],['recovered.kproject','assembly.kproject'],['recovered.zip','hold.zip']]){
+   assert.deepEqual(readFileSync(out+'/'+copy),readFileSync(out+'/'+source))
+  }
+ }
  await click('Review')
  await click('Remove decision')
  await click('Data')

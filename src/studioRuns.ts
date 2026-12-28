@@ -12,13 +12,25 @@ export class ProjectConflict extends Error{
    'This project changed or was removed in another tab. Save as copy to keep your edits and runs separately.')
  }
 }
+export class ProjectStorageError extends Error{
+ constructor(){super('Browser storage is full or unavailable. Keep this tab open and download your work.')}
+}
 export function library(write?:Saved|string,expectedTime?:number):Promise<Saved[]>{
  return new Promise((resolve,reject)=>{
-  const r=indexedDB.open('kinetic-projects-v1',1)
+  const fail=()=>reject(new ProjectStorageError())
+  let r:IDBOpenDBRequest
+  try{r=indexedDB.open('kinetic-projects-v1',1)}catch{return fail()}
+  let blocked=false
+  r.onblocked=()=>{blocked=true;fail()}
   r.onupgradeneeded=()=>r.result.createObjectStore('projects',{keyPath:'id'})
-  r.onerror=()=>reject(Error('Local storage is unavailable. Download your project instead.'))
+  r.onerror=fail
   r.onsuccess=()=>{
-   const db=r.result,tx=db.transaction('projects',write?'readwrite':'readonly'),store=tx.objectStore('projects')
+   const db=r.result
+   // A previously blocked open may succeed after the user has already retried.
+   if(blocked){db.close();return}
+   let tx:IDBTransaction
+   try{tx=db.transaction('projects',write?'readwrite':'readonly')}catch{db.close();fail();return}
+   const store=tx.objectStore('projects')
    let conflict=false
    let list:IDBRequest<Saved[]>
    if(write===undefined)list=store.getAll()
@@ -39,23 +51,26 @@ export function library(write?:Saved|string,expectedTime?:number):Promise<Saved[
     if(conflict)reject(new ProjectConflict(entries,typeof write==='string'))
     else resolve(entries)
    }
-   tx.onabort=()=>{db.close();reject(Error('Storage full or unavailable. Export the project and policies.'))}
+   tx.onabort=()=>{db.close();fail()}
   }
  })
 }
 declare const KINETIC_WORKER:string
 export function runFit(payload:string,progress:(s:string)=>void){
- const worker=new Worker(KINETIC_WORKER)
+ let worker:Worker|undefined
  let stop:()=>void
  const promise=new Promise<{report:Report,archive:Blob}>((resolve,reject)=>{
   stop=()=>reject(Error('Training stopped. Previous runs are unchanged.'))
-  worker.onerror=()=>reject(Error('Unable to start Python. Refresh Studio or use the private worker.'))
+  const failed=()=>reject(Error('The training worker could not run. Close unused tabs and try again. Save or export your project before refreshing.'))
+  try{worker=new Worker(KINETIC_WORKER)}catch{return failed()}
+  worker.onerror=failed
+  worker.onmessageerror=failed
   worker.onmessage=({data})=>{
    if(data.error)reject(Error(data.error))
    else if(data.bytes)resolve({report:data.metrics,archive:new Blob([data.bytes],{type:'application/zip'})})
    else if(data.msg)progress(data.msg)
   }
-  worker.postMessage({project:payload,columns:'',input:new ArrayBuffer(0),epochs:6})
- }).finally(()=>worker.terminate())
+  try{worker.postMessage({project:payload,columns:'',input:new ArrayBuffer(0),epochs:6})}catch{failed()}
+ }).finally(()=>worker?.terminate())
  return {promise,cancel:()=>stop()}
 }

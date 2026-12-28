@@ -1,11 +1,31 @@
 import test,{beforeEach} from 'node:test'
 import assert from 'node:assert/strict'
 import {IDBFactory} from 'fake-indexeddb'
-import {library,ProjectConflict,type Saved} from '../src/studioRuns.ts'
+import {library,ProjectConflict,ProjectStorageError,type Saved} from '../src/studioRuns.ts'
 import {fresh} from '../src/studioProject.ts'
 
 beforeEach(()=>{globalThis.indexedDB=new IDBFactory()})
 const original=():Saved=>({id:'shared',project:fresh(),time:100,runs:[],versions:[]})
+
+test('a blocked storage API reports a recoverable error and leaves the previous run intact',async()=>{
+ const [saved]=await library(original())
+ const open=indexedDB.open.bind(indexedDB)
+ indexedDB.open=()=>{throw new DOMException('Raw browser diagnostic','SecurityError')}
+ try{
+  await assert.rejects(library({...saved,project:{...saved.project,name:'new'}},saved.time),ProjectStorageError)
+  await assert.rejects(library(saved.id,saved.time),ProjectStorageError)
+ }finally{indexedDB.open=open}
+ assert.deepEqual(await library(),[saved])
+})
+
+test('an unavailable project store rejects instead of leaving save pending',async()=>{
+ const r=indexedDB.open('kinetic-projects-v1',1)
+ await new Promise<void>((resolve,reject)=>{
+  r.onsuccess=()=>{r.result.close();resolve()}
+  r.onerror=()=>reject(r.error)
+ })
+ await assert.rejects(library(original()),ProjectStorageError)
+})
 
 test('only one simultaneous save succeeds and a stale tab can keep a separate copy',async()=>{
  const [opened]=await library(original())
