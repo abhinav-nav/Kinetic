@@ -6,17 +6,39 @@ export type Report=FitReport&{
 }
 export type Run={id:string,time:number,archive:Blob,report:Report,project:Project}
 export type Saved={id:string,project:Project,time:number,runs:Run[],versions:Project[]}
-export function library(write?:Saved|string):Promise<Saved[]>{
+export class ProjectConflict extends Error{
+ constructor(readonly entries:Saved[],deleting:boolean){
+  super(deleting?'This project changed or was removed in another tab. Check the refreshed list before deleting.':
+   'This project changed or was removed in another tab. Save as copy to keep your edits and runs separately.')
+ }
+}
+export function library(write?:Saved|string,expectedTime?:number):Promise<Saved[]>{
  return new Promise((resolve,reject)=>{
   const r=indexedDB.open('kinetic-projects-v1',1)
   r.onupgradeneeded=()=>r.result.createObjectStore('projects',{keyPath:'id'})
   r.onerror=()=>reject(Error('Local storage is unavailable. Download your project instead.'))
   r.onsuccess=()=>{
    const db=r.result,tx=db.transaction('projects',write?'readwrite':'readonly'),store=tx.objectStore('projects')
-   if(typeof write==='string')store.delete(write)
-   else if(write)store.put(write)
-   const list=store.getAll()
-   tx.oncomplete=()=>{db.close();resolve(list.result.sort((a,b)=>b.time-a.time))}
+   let conflict=false
+   let list:IDBRequest<Saved[]>
+   if(write===undefined)list=store.getAll()
+   else{
+    // Compare and write in one transaction. Older saved projects already have a timestamp.
+    const read=store.get(typeof write==='string'?write:write.id)
+    read.onsuccess=()=>{
+     const previous:Saved|undefined=read.result
+     if(previous?.time!==expectedTime||typeof write==='string'&&!previous)conflict=true
+     else if(typeof write==='string')store.delete(write)
+     else store.put({...write,time:Math.max(write.time,(previous?.time??0)+1)})
+     list=store.getAll()
+    }
+   }
+   tx.oncomplete=()=>{
+    db.close()
+    const entries=list.result.sort((a,b)=>b.time-a.time)
+    if(conflict)reject(new ProjectConflict(entries,typeof write==='string'))
+    else resolve(entries)
+   }
    tx.onabort=()=>{db.close();reject(Error('Storage full or unavailable. Export the project and policies.'))}
   }
  })

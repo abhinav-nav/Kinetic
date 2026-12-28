@@ -266,11 +266,14 @@ export async function inspect(input:string|File){
   if(!splitFiles(parts).robot||parts.some(f=>!/(^|\/)(meta\/.*\.(json|jsonl|parquet)|data\/.*\.parquet)$/.test(f.name)))invalid('Use a LeRobot ZIP containing only meta and data. No media will be uploaded.')
  }
  const req=typeof input==='string'?{kind:'hf',source:input.trim().replace(/^hf:|^https:\/\/huggingface.co\/datasets\//,'')}:{kind:'zip',data:await encode(input)}
+ const signal=AbortSignal.timeout(55000)
+ const interrupted=():never=>invalid((signal.aborted?'Conversion timed out.':'Conversion was interrupted.')+
+  ' Check your connection and choose Send for conversion again. Your selection is still here.')
  const r=await fetch('/api/fit',{method:'POST',headers:{'Content-Type':'application/json','X-Kinetic':'1'},redirect:'error',credentials:'omit',
-  body:JSON.stringify({...req,operation:'inspect'}),signal:AbortSignal.timeout(55000)})
+  body:JSON.stringify({...req,operation:'inspect'}),signal}).catch(interrupted)
  if(!r.ok)invalid((await r.json().catch(()=>null))?.error||'Telemetry import unavailable. Try a local file.')
- const buf=await r.arrayBuffer()
- if(buf.byteLength>4000000||await digest(buf)!==r.headers.get('X-Checksum-SHA256'))invalid('Incomplete telemetry download.')
+ const buf=await r.arrayBuffer().catch(interrupted)
+ if(buf.byteLength>4000000||await digest(buf)!==r.headers.get('X-Checksum-SHA256'))invalid('Incomplete telemetry download. Choose Send for conversion again.')
  const files=unzipSync(new Uint8Array(buf)),info=JSON.parse(strFromU8(files['info.json']))
  const content=strFromU8(files['table.csv'])
  return prepare(csv(content),{kind:typeof input==='string'?'hf':'lerobot',digest:await sha(info.source+'\n'+content),label:info.source},info.fps,info.episodes,info)

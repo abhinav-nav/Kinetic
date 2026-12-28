@@ -8,7 +8,7 @@ import {RobotSetup,StudioData,type Active} from './StudioData.tsx'
 import {StudioFit,score} from './StudioFit.tsx'
 import {StudioReview} from './StudioReview.tsx'
 import {attach,loadExample} from './projectImport.ts'
-import {library,runFit,type Run,type Saved} from './studioRuns.ts'
+import {library,ProjectConflict,runFit,type Run,type Saved} from './studioRuns.ts'
 import {fresh,preset,parseProject,openBundle,serialize,saveAs,validateFit,type Project,type Reference} from './studioProject.ts'
 import './type/brand.css'
 import './studio-ui.css'
@@ -33,6 +33,7 @@ export default function ProjectStudio(){
  const {trial,checking}=useTrialStatus()
  const [page,show]=useState<Page>('Projects'),[last,prior]=useState<Page>('Projects')
  const [current,setActive]=useState<Active>(empty),[key,identify]=useState('')
+ const [openedAt,revision]=useState<number>(),[saveCopy,conflicted]=useState(false)
  const [saved,store]=useState<Saved[]>([]),[versions,history]=useState<Project[]>([]),[runs,results]=useState<Run[]>([])
  const [which,choose]=useState(''),[episode,select]=useState(0),[connection,configure]=useState<Connection>(initial)
  const [pending,wait]=useState(''),[cancel,stop]=useState<()=>void>(),[progress,tell]=useState('')
@@ -54,13 +55,17 @@ export default function ProjectStudio(){
  async function guard(label:string,fn:()=>Promise<void>){
   if(guarded.current||cancel)return
   guarded.current=true;wait(label);warn('');say('')
-  try{await fn()}catch(e){warn(message(e));window.scrollTo(0,0)}finally{wait('');guarded.current=false}
+  try{await fn()}catch(e){
+   if(e instanceof ProjectConflict)store(e.entries)
+   warn(message(e));window.scrollTo(0,0)
+  }finally{wait('');guarded.current=false}
  }
  function safe(fn:()=>void){try{fn()}catch(e){warn(message(e));window.scrollTo(0,0)}}
  function clearForNew(){
   return !dirty||window.confirm('Leave this unsaved workspace? Download or save the current project first if you need it.')
  }
  function replace(a:Active,start:Page,entry?:Saved,id?:number){
+  revision(entry?.time);conflicted(false)
   setActive(a);identify(entry?.id??crypto.randomUUID());results(entry?.runs??[]);history(entry?.versions??[])
   choose('');select(id??a.p.split.train[0]??a.p.split.validation[0]??0)
   configure(initial);changed(!entry);go(start);refresh(n=>n+1)
@@ -117,9 +122,19 @@ export default function ProjectStudio(){
  function review(id?:number){if(id!==undefined)select(id);go('Review')}
  function save(){
   void guard('Saving in this browser',async()=>{
-   const entry={id:key,time:Date.now(),project:parseProject(config()),runs,versions}
+   const project=parseProject(config())
+   if(saveCopy)project.name=project.name.slice(0,85)+' copy'
+   const entry={id:saveCopy?crypto.randomUUID():key,time:Date.now(),project,runs,versions}
    for(const v of [...versions,...runs.map(r=>r.project)])config(v)
-   store(await library(entry));changed(false);say('Saved on this browser. Reconnect original files when reopening.')
+   try{
+    const entries=await library(entry,saveCopy?undefined:openedAt)
+    store(entries);revision(entries.find(item=>item.id===entry.id)!.time)
+   }catch(e){
+    if(e instanceof ProjectConflict)conflicted(true)
+    throw e
+   }
+   if(saveCopy){identify(entry.id);setActive({...current,p:project});conflicted(false)}
+   changed(false);say('Saved on this browser. Reconnect original files when reopening.')
   })
  }
  function bundle(){
@@ -144,7 +159,7 @@ export default function ProjectStudio(){
   }catch(e){warn(message(e))}finally{stop(undefined)}
  }
  const card=(entry:Saved)=><div className="projectItem" key={entry.id}>
-  <Box/><div><h3>{entry.project.name}</h3><small>{entry.project.profile.robot||'Custom'} · {entry.runs.length} runs · {stamp(entry.time)}</small></div>
+  <Box/><div><h3>{entry.project.name}</h3><small>{entry.project.profile.robot||'Custom'} · {entry.runs.length} {entry.runs.length===1?'run':'runs'} · {stamp(entry.time)}</small></div>
   <div className="row">
    <button onClick={()=>{if(clearForNew())replace(empty(entry.project),'Data',entry)}}>Open</button>
    <button aria-label={'Duplicate '+entry.project.name} onClick={()=>void guard('Copying project',async()=>{
@@ -152,7 +167,7 @@ export default function ProjectStudio(){
    })}><Copy size={15}/></button>
    <button aria-label={'Delete '+entry.project.name} onClick={()=>{
     if(confirm('Delete this saved project, versions and local run archives?'))void guard('Deleting project',async()=>{
-     store(await library(entry.id));if(entry.id===key){identify('');setActive(empty());results([]);history([]);changed(false);configure(initial)}
+     store(await library(entry.id,entry.time));if(entry.id===key){identify('');setActive(empty());results([]);history([]);changed(false);configure(initial)}
     })
    }}><Trash2 size={15}/></button>
   </div>
@@ -164,7 +179,7 @@ export default function ProjectStudio(){
    {!!key&&!projectList&&<><ChevronRight className="crumb" size={15}/><input disabled={!!cancel} className="titleInput" value={p.name} maxLength={90} aria-label="Project name" onChange={e=>update({...p,name:e.target.value})}/></>}
    <div className="row right">
     <a className="docs" href={repo} rel="noreferrer" target="_blank">Python SDK ↗</a>
-    {!projectList&&key&&<button disabled={!!cancel} className="primary" onClick={save} title="Save settings, decisions and private policy archives containing sample rows on this device"><Save size={15}/>{dirty?'Save project':'Saved'}</button>}
+    {!projectList&&key&&<button disabled={!!cancel} className="primary" onClick={save} title="Save settings, decisions and private policy archives containing sample rows on this device"><Save size={15}/>{saveCopy?'Save as copy':dirty?'Save project':'Saved'}</button>}
    </div>
   </header>
   <div className={projectList?'lobby':'workspace'}>

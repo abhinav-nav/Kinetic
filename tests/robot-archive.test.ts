@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {unzipSync,zipSync,strToU8} from 'fflate'
 import {robotArchive,robotFolder} from '../src/robotArchive.ts'
-import {guess,local} from '../src/projectImport.ts'
+import {guess,inspect,local} from '../src/projectImport.ts'
 import {checkProjectSize,type Episode} from '../src/studioProject.ts'
 
 const data={
@@ -61,4 +61,13 @@ test('local portable limits protect both dimensions and do not truncate a CSV si
  assert.throws(()=>checkProjectSize(60_001,1),/60,000/)
  assert.throws(()=>checkProjectSize(50_001,40),/2 million/)
  await assert.rejects(local([new File(['episode,state,action\n'+'1,0,1\n'.repeat(60_001)],'too-many.csv')]),/60,000/)
+})
+test('interrupted conversions explain how to retry without reselecting, and retain server errors',async t=>{
+ const input='owner/dataset'
+ const request=t.mock.method(globalThis,'fetch',async()=>{throw new TypeError('Failed to fetch')})
+ await assert.rejects(inspect(input),/Send for conversion again/)
+ request.mock.mockImplementation(async()=>new Response('incomplete'))
+ await assert.rejects(inspect(input),/Incomplete telemetry download.*Send for conversion again/)
+ request.mock.mockImplementation(async()=>Response.json({error:'Missing episode index'},{status:422}))
+ await assert.rejects(inspect(input),/Missing episode index/)
 })
