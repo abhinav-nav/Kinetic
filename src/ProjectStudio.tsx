@@ -40,7 +40,7 @@ export default function ProjectStudio(){
  const [error,warn]=useState(''),[notice,say]=useState(''),[dirty,changed]=useState(false),[attempt,refresh]=useState(0)
  const once=useRef(false),guarded=useRef(false),picker=useRef<HTMLInputElement>(null)
  const {p,d,t}=current,active=enabled(connection,trial)
- const currentRun=runs.find(r=>r.id===which)??runs[0]
+ const currentRun=runs.find(r=>r.id===which)??runs.find(r=>r.project.snapshot===p.snapshot)
  const prev=currentRun&&runs[runs.indexOf(currentRun)+1]
  const tabKey=key+':'+p.snapshot+':'+attempt
  function go(next:Page){
@@ -135,6 +135,13 @@ export default function ProjectStudio(){
    }
    if(saveCopy){identify(entry.id);setActive({...current,p:project});conflicted(false)}
    changed(false);say('Saved on this browser. Reconnect original files when reopening.')
+   // A refresh should offer the saved project, not repeat the landing page's launch action.
+   const url=new URL(location.href)
+   if(url.searchParams.get('new')==='1'||url.searchParams.has('example')){
+    url.searchParams.delete('new');url.searchParams.delete('example')
+    try{window.history.replaceState(window.history.state,'',url)}
+    catch{say('Saved on this browser. Choose Projects to reopen it.')}
+   }
   })
  }
  function bundle(){

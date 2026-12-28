@@ -5,15 +5,19 @@ import {zipSync,strToU8} from 'fflate'
 import {digest} from './fileDigest.ts'
 import {languages} from './operatorLanguages.ts'
 import {preset,roles,steps,saveAs,sha,splitOf,parseProject,serialize,type Project,type Dataset,type Asset,type Profile} from './studioProject.ts'
-import {attach,normalize,inspect,splitFiles,kindOf,guess,local,type Table} from './projectImport.ts'
+import {attach,normalize,inspect,splitFiles,kindOf,guess,local,partitionKey,validationGroups,type Table} from './projectImport.ts'
 import type {FileMap} from './StudioReview.tsx'
 import {num} from './StudioFit.tsx'
 export type Active={p:Project,d?:Dataset,t?:Table,files:FileMap,originals:File[]}
 const size=(bytes:number)=>bytes<1e6?(bytes/1e3).toFixed(1)+' KB':(bytes/1e6).toFixed(2)+' MB'
 const labels={skip:'Ignore',state:'State',action:'Action',fps:'FPS',episode:'Episode',frame:'Frame',group:'Recording group',time:'Time',task:'Task label',split:'Split'}
-function MappingPanel({t,p,apply,close}:{t:Table,p:Project,apply:(a:{data:Dataset,project:Project})=>void,close:()=>void}){
+function MappingPanel({t,p,connected,apply,close}:{t:Table,p:Project,connected?:Dataset,apply:(a:{data:Dataset,project:Project})=>void,close:()=>void}){
  const [showFields,expand]=useState(()=>!matchMedia('(max-width: 720px)').matches)
- const [mapping,map]=useState(t.mapping),[fps,rate]=useState(t.fps),[held,choose]=useState<string[]>()
+ const [mapping,map]=useState(t.mapping),[fps,rate]=useState(t.fps)
+ const key=partitionKey(t.source.digest,mapping)
+ const [selection,choose]=useState(()=>connected&&connected.source===t.source.digest?
+  {key:partitionKey(connected.source,p.mapping),groups:validationGroups(connected)}:undefined)
+ const held=selection?.key===key?selection.groups:undefined
  const [error,warn]=useState(''),[busy,wait]=useState(false)
  const check=useMemo(()=>{
   try{return {d:normalize(t,mapping,fps,held)}}catch(e){return {error:(e as Error).message}}
@@ -22,7 +26,7 @@ function MappingPanel({t,p,apply,close}:{t:Table,p:Project,apply:(a:{data:Datase
  const validation=new Set(check.d?.episodes.filter(e=>e.split==='validation').map(e=>e.group))
  const fixed=!!t.meta||mapping.some(m=>m.role==='split'&&t.rows.some(r=>r[m.field]))
  function edit(i:number,m:Partial<Project['mapping'][number]>){
-  map(mapping.map((c,j)=>i===j?{...c,...m}:c));choose(undefined);warn('')
+  map(mapping.map((c,j)=>i===j?{...c,...m}:c));warn('')
  }
  return <section className="panel stack">
   <div className="row spread"><h2>Map channels</h2><button onClick={close}>Cancel</button></div>
@@ -30,11 +34,12 @@ function MappingPanel({t,p,apply,close}:{t:Table,p:Project,apply:(a:{data:Datase
   <p>{t.meta?'The recording index fixes episode boundaries and the validation split. Check the rate and axes below.':'Group clips from one recording together. Without a group column, each episode is treated as independent. Check the sample rate and axis units.'}</p>
   <label>Sample rate (Hz)<input type="number" min={.1} max={2000} step="any" value={fps} disabled={!!t.meta} onChange={e=>rate(+e.target.value)}/></label>
   {check.d&&<><p>{check.d.episodes.length} episodes · {groups.length} source groups · {check.d.states.length} state channels · {check.d.actions.length} actions</p>
+   {selection&&selection.key!==key&&<p className="warn">Episode, group or split columns changed. Review the new validation groups before locking.</p>}
    {groups.length<2?<p className="warn">Review only. Training requires two independent source groups.</p>:<details>
     <summary>{fixed?'Provided split':'Select validation groups'} · {validation.size} of {groups.length} held out</summary>
     <div className="groups">{groups.map(g=><label className="check" key={g}><input type="checkbox" disabled={fixed} checked={validation.has(g)} onChange={()=>{
      if(validation.has(g))validation.delete(g);else validation.add(g)
-     choose([...validation])
+     choose({key,groups:[...validation]})
     }}/>{g}</label>)}</div>
    </details>}</>}
   {(error||check.error)&&<p className="warn" role="alert">{error||check.error}</p>}
@@ -201,7 +206,7 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
    </div>
    <small>Templates contain generated fixture alignment data. For large jobs, use the <a target="_blank" rel="noreferrer" href="https://github.com/abhinav-nav/Kinetic/blob/main/studio/PROJECTS.md">private worker</a>. <a href="/cloud">Cloud fit</a> uses six epochs on Vercel.</small>
   </section>}
-  {table&&<MappingPanel t={table} p={p} close={()=>prepare(undefined)} apply={({project,data})=>guard('Linking sources',async()=>{
+  {table&&<MappingPanel t={table} p={p} connected={d} close={()=>prepare(undefined)} apply={({project,data})=>guard('Linking sources',async()=>{
    const next=await fileAssets(data,await evidenceFiles(),[],new Map())
    version({d:data,t:table,p:{...project,assets:next.assets},files:next.files,originals:tables})
    choose([]);start(false)

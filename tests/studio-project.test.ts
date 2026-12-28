@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {attach,loadExample,local,normalize} from '../src/projectImport.ts'
+import {attach,loadExample,local,normalize,partitionKey,validationGroups} from '../src/projectImport.ts'
 import {fresh,serialize,parseProject,openBundle,validateFit} from '../src/studioProject.ts'
 import manifest from '../studio/reference/decisions.json'
 
@@ -26,6 +26,21 @@ test('Portable custom data, units, digest, decision boundaries and no credential
   t.rows[0][t.mapping.find(m=>m.role==='action')!.field]='0.32'
   await assert.rejects(attach(project,t,t.mapping,t.fps,true),/Different data/)
   assert.throws(()=>parseProject(JSON.stringify({...project,decisions:[{id:3,reason:'x',evidence:'x',action:'hold',instruction:'test',operator:'test',excerpt:'',language:'en-IN'}]})))
+ }
+})
+test('a custom partition follows recordings through feature edits and stays scoped to its source and grouping',async()=>{
+ const t=await table()
+ const original=await attach(fresh(),t,t.mapping,t.fps,false,['bench-1','bench-2'])
+ const {source}=original.data
+ const key=partitionKey(source,t.mapping)
+ const renamed=t.mapping.map(c=>c.role==='action'?{...c,name:'axis_'+c.name,unit:'native'}:c)
+ assert.equal(key,partitionKey(source,renamed))
+ const remapped=await attach(original.project,t,renamed,t.fps,false,validationGroups(original.data))
+ assert.deepEqual(remapped.project.split,{train:[2,3],validation:[0,1]})
+ assert.notEqual(remapped.project.snapshot,original.project.snapshot)
+ assert.notEqual(key,partitionKey(source+'2',renamed))
+ for(const role of ['episode','group','split'] as const){
+  assert.notEqual(key,partitionKey(source,renamed.map(c=>c.role==='task'?{...c,role}:c)))
  }
 })
 test('Frame, unit, group, and timestamp errors block fitting',async()=>{

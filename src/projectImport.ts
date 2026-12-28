@@ -10,6 +10,14 @@ import ur5 from '../studio/reference/decisions.json'
 type Row=Record<string,string>
 type Meta={id:number,group:string,task:string,split:'train'|'validation',first?:number,frames?:number}
 export type Table={rows:Row[],source:Source,mapping:Mapping,fps:number,meta?:Map<number,Meta>,pack?:Pack}
+// Channel names, units and other feature edits do not change recording membership.
+export function partitionKey(source:string,mapping:Mapping){
+ const columns=mapping.filter(m=>m.role==='episode'||m.role==='group'||m.role==='split')
+ return JSON.stringify([source,columns.map(m=>[m.field,m.role])])
+}
+export function validationGroups(data:Dataset){
+ return [...new Set(data.episodes.filter(e=>e.split==='validation').map(e=>e.group))]
+}
 const vector=/^(?:action|state|observation\.state|joint|cmd|target|position|control)(?:[._\[]|\d|$)/i
 const code=(key:string):Mapping[number]['role']=>{
  if(/^(?:episode(?:_index|_id)?|run(?:_id)?|demo_id|trajectory_id)$/i.test(key))return 'episode'
