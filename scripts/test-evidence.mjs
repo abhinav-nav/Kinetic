@@ -1,4 +1,5 @@
 // Exercise the shipped site in isolated browser contexts. Never send operator requests.
+import {unzipSync,strFromU8} from 'fflate'
 import {chromium} from 'playwright-core'
 import {existsSync,mkdirSync,readFileSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
@@ -36,8 +37,54 @@ async function shot(page,file){
 async function reveal(page,name){
  await page.locator(name).evaluate(el=>window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-86,behavior:'instant'}))
 }
+async function oneClick(w,id){
+ const p=await open(id===20?'/':'/?hold=50#benchmarks',w,965)
+ const start=Date.now()
+ try{
+  const action=id===20?'Run training comparison':'Train on device'
+  await p.getByRole('link',{name:action,exact:true}).click()
+  await p.waitForURL(new RegExp('/run'+(id===50?'\\?episode=50':'')+'$'))
+  await p.getByRole('button',{name:'Stop training'}).waitFor()
+  if(w===390){
+   await p.getByRole('button',{name:'Stop training'}).click()
+   await p.getByRole('button',{name:'Retry'}).click()
+  }
+  await shot(p,'running-'+w)
+  await p.locator('.rc-ready,[role=alert]').first().waitFor({timeout:150000})
+  await shot(p,'result-'+w)
+  const output=await p.locator('.rc-run').innerText()
+  assert.match(output,/Verified on this device/i)
+  assert.match(output,new RegExp((id===20?'522':'490')+' frames'))
+  console.log('Trained',id,w,Math.round((Date.now()-start)/100)/10,'seconds',output.split('Normalized')[0].trim())
+  const saving=p.waitForEvent('download',{timeout:16000})
+  await p.getByRole('button',{name:'Download policies and project'}).click()
+  const file=await (await saving).path()
+  const payload=unzipSync(readFileSync(file))
+  const proof=JSON.parse(strFromU8(payload['comparison.json']))
+  assert.equal(proof.audit.id,id)
+  const reports=['eight-holds.zip','restored.zip'].map(key=>{
+   const archive=unzipSync(payload[key])
+   for(const model of ['unfiltered','policy'])assert(archive[model+'.npz']?.length>0)
+   return JSON.parse(strFromU8(archive['metrics.json']))
+  })
+  assert.deepEqual(reports[0].split,reports[1].split)
+  assert.equal(reports[1].counts.curatedFrames-reports[0].counts.curatedFrames,proof.scores.frames)
+  assert.equal(reports[0].models.curated.nmae,proof.scores.before)
+  assert.equal(reports[1].models.curated.nmae,proof.scores.after)
+  const project=JSON.parse(strFromU8(payload['restored.kproject']))
+  assert.equal(project.project.decisions.filter(d=>d.action==='hold').length,7)
+  assert.equal(project.project.snapshot,proof.snapshot)
+  assert(await p.evaluate(()=>localStorage.length===0))
+ }catch(e){
+  console.error((await p.locator('body').innerText()).slice(-1050))
+  throw e
+ }finally{await p.close()}
+}
+
 try{
- for(const w of [1400,390,320,820,1024]){
+ if(process.argv.includes('--train')){
+  await oneClick(1400,20);await oneClick(390,50)
+ }else for(const w of [1400,390,320,820,1024]){
   const p=await open('/',w,w<500?844:960)
   const button=name=>p.getByRole('button',{name,exact:true}).first()
   const play=async id=>p.waitForFunction(id=>{
@@ -64,17 +111,31 @@ try{
    await p.waitForFunction(()=>document.querySelector('dialog[open] video')?.currentTime>0)
    await button('Close video').click()
   }
-  await reveal(p,'.ev-study')
+  await reveal(p,'#aloha')
+  await shot(p,'aloha-'+w)
+  const tasks=p.locator('.al-tabs button')
+  await tasks.nth(1).click()
+  assert.match(await p.locator('.al-scores').innerText(),/10 of 15/)
+  await p.locator('.al-folds button').nth(3).click()
+  assert.match(await p.locator('.al-scores').innerText(),/−?[-0-9.]+%/)
+  await tasks.last().click()
+  assert.match(await p.locator('.al-scores').innerText(),/15 of 15/)
+  if(w===1400){
+   const save=p.waitForEvent('download')
+   await p.getByRole('link',{name:'Download 45 runs'}).click()
+   assert.equal(readFileSync(await (await save).path(),'utf8').trim().split('\n').length,46)
+  }
+  await reveal(p,'#benchmarks')
   const results=p.locator('.ev-list button')
   assert.equal(await results.count(),8)
   await results.last().click()
   assert.match(await p.locator('.ev-outcome').innerText(),/10 of 10/)
-  await reveal(p,'.ev-study')
+  await reveal(p,'#benchmarks')
   await shot(p,'chart-'+w)
   await results.nth(4).click()
   assert.match(await p.locator('.ev-outcome').innerText(),/2 of 10/)
   await button('Next hold').click()
-  assert.equal(await p.locator('.ev-inspect').getAttribute('href'),'/studio?example=37')
+  assert.equal(await p.getByRole('link',{name:/Inspect episode [0-9]+/}).getAttribute('href'),'/studio?example=37')
   if(w===1400){
    const d=p.waitForEvent('download')
    await button('Download all 80 results').click()
@@ -82,7 +143,7 @@ try{
    assert.equal(csv.length,81)
    for(const [i,id] of [19,20,22,23,36,37,49,50].entries()){
     await results.nth(i).click()
-    const url=await p.locator('.ev-inspect').getAttribute('href')
+    const url=await p.getByRole('link',{name:/Inspect episode [0-9]+/}).getAttribute('href')
     assert.equal(url,'/studio?example='+id)
     const episode=await open(url)
     const selected=episode.getByLabel('Review episode',{exact:true})

@@ -1,3 +1,4 @@
+import {AlohaStudy} from './AlohaStudy.tsx'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowUpRight,ArrowRight,Menu,X,Play,Pause,Download,ArrowDown} from 'lucide-react'
 import {GripStudy} from './GripStudy.tsx'
@@ -256,6 +257,7 @@ export default function Home(){
    </section>}
    <div className="page-width">
     <HoldStudy full={full}/>
+    <AlohaStudy/>
     <Sarvam/>
     <section id="method" className="section-block">
      <div className="section-id"><span>02</span> Method</div>

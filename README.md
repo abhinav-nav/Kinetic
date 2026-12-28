@@ -1,5 +1,11 @@
 # Kinetic
 
+**[Run a training comparison in one click](https://kinetic-policy-studio.vercel.app/run)** · [See the evidence](https://kinetic-policy-studio.vercel.app/) · [Explore ALOHA results](https://kinetic-policy-studio.vercel.app/#aloha)
+
+Open the first link in a modern browser. Kinetic loads a pinned UR5 recording set, checks a saved Sarvam review and trains locally with and without episode 20. The first run downloads a 14 MB Python worker plus the example data. No sign-in, microphone, API key, cloud compute or hardware needed. The two policy bundles, comparison and reusable project download together. This is a what-if analysis. The saved review stays unchanged.
+
+**302 episodes across six public datasets.** The original 153 episodes support the vision and label study. The [independent ALOHA study](studio/reference/ALOHA.md) adds 149 bimanual episodes. Removing the clips with the sharpest command changes increased offline prediction error in 39 of 45 paired runs. None of the studies measures physical task success.
+
 **Which demonstrations should a robot learn from?** A robot picks up a red cylinder. Did it pick it up for the first time, or did it recover a displaced object? The answer can depend on what happened in the previous recording. Kinetic connects the cameras and action logs, checks each proposed instruction against the evidence and measures the effect of excluding a demonstration.
 
 **[Open Kinetic Studio](https://kinetic-policy-studio.vercel.app/studio)** · [Try the UR5 voice review](https://kinetic-policy-studio.vercel.app/studio?example=14) · [Project guide](studio/PROJECTS.md) · [Studio release results](docs/studio-release.md) · [Ten-seed UR5 results](studio/reference/PAIRED.md)

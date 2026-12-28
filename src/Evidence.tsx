@@ -1,7 +1,8 @@
+import {aggregate,aloha} from './aloha.ts'
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {ArrowRight,ArrowUpRight,AudioLines,ChevronDown,ChevronLeft,ChevronRight,Download,MoveDiagonal2,Pause,Play,Rewind,ScanLine,X} from 'lucide-react'
 import signal from './reviewSignals.json'
-import {all,controlWins,held,study,studyCSV,totalTests,totals,trials} from './homeStudy.ts'
+import {all,controlWins,held,study,studyCSV,totalTests,totals,trials,samples} from './homeStudy.ts'
 
 const git='https://github.com/abhinav-nav/Kinetic'
 const src='https://huggingface.co/datasets/EvntCN/ur5-pickplace-2obj'
@@ -134,7 +135,7 @@ export function EvidenceHero(){
      <button aria-pressed={prior} onClick={()=>show(!prior)}><Rewind size={15}/>{prior?'Back to episode '+id:'Check episode '+(id-1)}</button>
      {disputed?<VoiceClip/>:<a href="/studio?example=14">Try voice review <ArrowUpRight size={15}/></a>}
     </div>
-    <a className="ev-open" href={'/studio?example='+id}>{disputed?'Review episode 20 in Studio':'Review this recovery'}<ArrowRight size={19}/></a>
+    <a className="ev-open" href={disputed?'/run':'/studio?example=14'}>{disputed?'Run training comparison':'Review this recovery'}<ArrowRight size={19}/></a>
    </div>
   </article>
   <div className="ev-source"><span>Gripper position · 30 Hz · <a href={src}>EvntCN UR5</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span><a href="#benchmarks">See the training results <ChevronDown size={14}/></a></div>
@@ -160,7 +161,7 @@ export function HoldStudy({full}:{full:boolean}){
  const steps=study.seeds.length
  const step=(n:number)=>select(trials[(trials.indexOf(r)+trials.length+n)%trials.length].episode)
  return <section className="ev-study" id="benchmarks">
-  <div className="ev-stats">{[[num(totals.episodes),'robot episodes'],[num(totals.frames),'recorded frames'],[totals.labels,'labels ready for review'],[totalTests,'paired training tests']].map(([v,k])=>
+  <div className="ev-stats">{[[num(totals.episodes+aggregate.episodes),'robot episodes'],[num(totals.frames+aggregate.frames),'recorded frames'],[samples.length+aloha.length,'public datasets'],[totalTests+aggregate.n,'training comparisons']].map(([v,k])=>
      <div key={k}><b>{v}</b><span>{k}</span></div>)}</div>
   <div className="ev-kicker">Policy benchmark &nbsp; / &nbsp; UR5</div>
   <h2>Which clips are worth keeping?</h2>
@@ -185,7 +186,7 @@ export function HoldStudy({full}:{full:boolean}){
      </button>)}</div>
     </div>
     <div className="ev-seed">Seed {selected.seed} &nbsp; {selected.base.toFixed(5)} → {selected.score.toFixed(5)} <b>{label(selected.change)}</b></div>
-    <a className="ev-inspect" href={target}>Inspect episode {id} <ArrowUpRight size={16}/></a>
+    <div className="ev-actions"><a className="ev-inspect" href={target}>Inspect episode {id} <ArrowUpRight size={16}/></a>{full&&(id===20||id===50)&&<a className="ev-inspect" href={'/run?episode='+id}>Train on device <ArrowRight size={16}/></a>}</div>
    </div>
   </div>
   <div className="ev-control">
@@ -202,6 +203,6 @@ export function HoldStudy({full}:{full:boolean}){
    <div className="ev-raw"><div>UR5 · 4,043 validation frames<b>0.10507 → 0.10303</b></div><div>SO-101 · 4,049 validation frames<b>0.06905 → 0.06912</b></div></div>
    <p>One seed (42), six epochs. Each dataset kept its own validation split. Compare scores within each robot. <a href={git+'/blob/main/docs/hosted-results.md'}>Reproduce the cloud runs ↗</a></p>
   </details>
-  <div className="ev-resources"><button onClick={csv}><Download size={16}/> Download all 80 results</button><a href={git+'/blob/main/studio/reference/HOLDS.md'}>Reproduce in Python <ArrowUpRight size={16}/></a><a href="#field-results">See vision and label tests <ChevronDown size={16}/></a></div>
+  <div className="ev-resources"><button onClick={csv}><Download size={16}/> Download all 80 results</button><a href={git+'/blob/main/studio/reference/HOLDS.md'}>Reproduce in Python <ArrowUpRight size={16}/></a><a href="#aloha">ALOHA study <ChevronDown size={16}/></a><a href="#field-results">Vision and label tests <ChevronDown size={16}/></a></div>
  </section>
 }
