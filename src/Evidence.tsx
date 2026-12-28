@@ -1,5 +1,6 @@
 import {aggregate,aloha} from './aloha.ts'
-import {useEffect,useMemo,useRef,useState} from 'react'
+import {SarvamStages,Translation,Vision,Voice,type Stage} from './SarvamStages.tsx'
+import {useEffect,useMemo,useRef,useState,useImperativeHandle,type Ref} from 'react'
 import {ArrowRight,ArrowUpRight,AudioLines,ChevronDown,ChevronLeft,ChevronRight,Download,MoveDiagonal2,Pause,Play,Rewind,ScanLine,X} from 'lucide-react'
 import signal from './reviewSignals.json'
 import {all,controlWins,held,study,studyCSV,totalTests,totals,trials,samples} from './homeStudy.ts'
@@ -11,7 +12,8 @@ const label=(n:number)=>Math.abs(n).toFixed(2)+'% '+(n<0?'lower':'higher')
 const zero=(n:number)=>String(n).padStart(3,'0')
 type Recording=13|14|19|20
 const frameOf=(id:Recording)=>signal[id].picks.find(p=>p.color==='red')?.frame??0
-function Footage({id}:{id:Recording}){
+const stageTitle:Record<Stage,string>={'105B':'Label review',Clef:'Pick order',Mayura:'Correction',Samvaad:'Voice review'}
+function Footage({id,ref}:{id:Recording,ref:Ref<(n:number)=>void>}){
  const video=useRef<HTMLVideoElement>(null),aux=useRef<HTMLVideoElement>(null)
  const [swap,flip]=useState(false),[failed,fail]=useState(false)
  const [running,toggle]=useState(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -19,6 +21,13 @@ function Footage({id}:{id:Recording}){
  const [at,set]=useState(frameOf(id))
  const {gripper,picks}=signal[id],max=gripper.length-1
  const x=(n:number)=>600*n/max
+ const pending=useRef<number|null>(null)
+ useImperativeHandle(ref,()=>n=>{
+  if(ready)jump(n)
+  else {pending.current=n;toggle(false)}
+  const rect=video.current!.parentElement!.getBoundingClientRect()
+  if(rect.top<74||rect.bottom>innerHeight)video.current!.parentElement!.scrollIntoView({block:'center'})
+ })
  const trace=useMemo(()=>gripper.map((g,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+(4+30*(1-g)).toFixed(1)).join(' '),[gripper,max])
  function jump(n:number){
   toggle(false)
@@ -35,7 +44,9 @@ function Footage({id}:{id:Recording}){
   function start(){
    if(started||a.readyState<1||b.readyState<1)return
    started=true
-   a.currentTime=b.currentTime=(frameOf(id)+.1)/30
+   const frame=pending.current??frameOf(id)
+   a.currentTime=b.currentTime=(frame+.1)/30
+   set(frame)
    load(true)
   }
   io.observe(a);document.addEventListener('visibilitychange',sync);pref.addEventListener('change',stop)
@@ -108,24 +119,30 @@ function VoiceClip(){
 
 export function EvidenceHero(){
  const [id,pick]=useState<14|20>(20),[prior,show]=useState(false)
+ const [stage,select]=useState<Stage>('105B')
+ const seek=useRef<(n:number)=>void>(null)
  const disputed=id===20
  const active=prior?(disputed?19:13):id
- return <section className="ev-intro">
+ return <div className="ev-intro">
   <div className="ev-title">
-   <a className="sv-badge" href="#sarvam"><i/> Powered by <b>Sarvam</b><ChevronDown size={15}/></a>
    <h1>Fix the label. <span>Keep the motion.</span></h1>
    <p>One word put 522 frames of robot motion on hold. Check the cameras, correct the instruction and see how the decision changed policy training.</p>
   </div>
+  <section id="sarvam" aria-labelledby="sarvam-title">
+  <SarvamStages stage={stage} select={s=>{select(s);show(false)}}/>
   <article className="ev-case" aria-label="Interactive robot demonstration review">
-   <Footage key={active} id={active}/>
-   <div className="ev-decision">
-    <div className="ev-row"><span className="ev-micro"><ScanLine size={16}/> Label review</span>
+   <Footage key={active} id={active} ref={seek}/>
+   <div className="ev-decision" id="sv-output">
+    <div className="ev-row"><span className="ev-micro"><ScanLine size={16}/> {stageTitle[stage]}</span>
      <div className="ev-tabs" role="group" aria-label="Choose a pick">{([20,14] as const).map(n=>
       <button key={n} aria-pressed={id===n} onClick={()=>{pick(n);show(false)}}>Ep {n}</button>)}</div>
     </div>
+    {stage==='Clef'?<Vision id={id} jump={n=>seek.current?.(n)}/>:
+     stage==='Mayura'?<Translation id={id}/>:
+     stage==='Samvaad'?<Voice id={id}/>:<>
     <div className="ev-quote">
-     <span>Sarvam 105B proposed</span>
-     <h2>“{!disputed&&'Place the blue cube and '}<button data-supported={!disputed} aria-pressed={prior} aria-label="Check evidence for return" onClick={()=>show(!prior)}>{disputed?'Return':'return'}</button> the red cylinder{disputed?' and place the blue cube into':' to'} the storage box.”</h2>
+     <span>Sarvam 105B · Saved proposal</span>
+     <h3>“{!disputed&&'Place the blue cube and '}<button data-supported={!disputed} aria-pressed={prior} aria-label="Check evidence for return" onClick={()=>show(!prior)}>{disputed?'Return':'return'}</button> the red cylinder{disputed?' and place the blue cube into':' to'} the storage box.”</h3>
     </div>
     <div aria-live="polite" className="ev-reason" data-ok={!disputed}>
      <b><i/>{disputed?'Missing evidence':'Earlier grip confirmed'}</b>
@@ -135,11 +152,13 @@ export function EvidenceHero(){
      <button aria-pressed={prior} onClick={()=>show(!prior)}><Rewind size={15}/>{prior?'Back to episode '+id:'Check episode '+(id-1)}</button>
      {disputed?<VoiceClip/>:<a href="/studio?example=14">Try voice review <ArrowUpRight size={15}/></a>}
     </div>
+    </>}
     <a className="ev-open" href={disputed?'/run':'/studio?example=14'}>{disputed?'Run training comparison':'Review this recovery'}<ArrowRight size={19}/></a>
    </div>
   </article>
   <div className="ev-source"><span>Gripper position · 30 Hz · <a href={src}>EvntCN UR5</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span><a href="#benchmarks">See the training results <ChevronDown size={14}/></a></div>
- </section>
+  </section>
+ </div>
 }
 
 function csv(){

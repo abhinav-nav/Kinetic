@@ -21,13 +21,15 @@ function saveFile(data:object,name:string){
 }
 export default function OperatorReview(){
  const [origin,fromSpeech]=useState('')
- const initial=new URLSearchParams(location.search).get('episode')==='14'?14:20
+ const params=new URLSearchParams(location.search)
+ const initial=params.get('episode')==='14'?14:20
+ const preset=languages.find(l=>l.code===params.get('sample')&&l.code!=='en-IN')
  const [selected,select]=useState(initial),[camera,setCamera]=useState(1)
  const ep=trainEpisodes.find(e=>e.id===selected)!
  const video=useRef<HTMLVideoElement>(null)
  const [frame,setFrame]=useState(initial===14?60:153)
  const [brief,edit]=useState(initial===14?'Place the blue cube in the storage box. Return the red cylinder to the storage box. Leave all other objects outside the box.':sample.text),[docOrigin,tag]=useState(initial===14?'Example recovery procedure':'Saved Document AI result')
- const [language,setLanguage]=useState(initial===14?languages[0]:example),[text,change]=useState(initial===14?'':example.example)
+ const [language,setLanguage]=useState(preset??(initial===14?languages[0]:example)),[text,change]=useState(preset?.example??(initial===14?'':example.example))
  const [translated,setTranslation]=useState<string|null>(null)
  const replay=exampleTranslation(language.code,text)
  const english=language.code==='en-IN'?text:(translated??replay??'')
@@ -65,6 +67,7 @@ export default function OperatorReview(){
   }
   restore()
   if(['#spoken','#studio','#voice'].includes(location.hash))requestAnimationFrame(()=>document.getElementById('spoken')?.scrollIntoView({block:'start'}))
+  if(location.hash==='#correction')requestAnimationFrame(()=>document.getElementById('correction')?.scrollIntoView({block:'center'}))
   const listener=(e:StorageEvent)=>{if(e.key===storageKey)restore()}
   addEventListener('storage',listener)
   return ()=>removeEventListener('storage',listener)

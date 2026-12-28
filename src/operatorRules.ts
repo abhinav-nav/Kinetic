@@ -45,6 +45,13 @@ function parse(value:string,brief:boolean){
  }
  return {steps,quotes,exclusion,rejected}
 }
+// An order search can check simple placement requests against wrist observations.
+// A "return" needs additional evidence across recordings and belongs in assess().
+export function transferOrder(english:string){
+ const {steps,rejected,exclusion}=parse(english,false)
+ if(!steps.length||rejected.length||exclusion||steps.some(s=>s.verb==='return'))return null
+ return steps.map(s=>s.color)
+}
 export function assess(ep:Episode,english:string,brief:string){
  const sop=parse(brief,true),label=parse(english,false)
  const expected=ep.picks.map(p=>p.color)

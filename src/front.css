@@ -10,13 +10,10 @@
 .ev-home .login,.ev-home .launch,.ev-home .ev-open{background:var(--pine);color:white;border:none;border-radius:8px;letter-spacing:-.01em}
 .ev-home .login{margin:0;padding:12px 18px;font-size:15px;line-height:1.2}
 .kh.ev-home .login:hover,.kh.ev-home .launch:hover,.kh .ev-open:hover{color:white;background:#073f33}
-.ev-intro{position:relative;padding:clamp(34px,5.3vh,80px) var(--space) 0;isolation:isolate}
+.ev-intro{position:relative;padding:clamp(30px,4.7vh,70px) var(--space) 0;isolation:isolate}
 .ev-intro:before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(#b0c5ba .75px,transparent 1px) 50% 0/18px 18px;mask-image:linear-gradient(90deg,#0009,transparent 28%,transparent 72%,#0009)}
-.ev-title{text-align:center;margin:0 auto clamp(28px,4vh,60px)}
-.ev-home .ev-title .sv-badge{margin:0;display:inline-flex;align-items:center;font-size:14px;gap:4px;color:var(--muted);line-height:22px}
-.ev-home .sv-badge i{width:15px;height:15px;margin-right:5px}
-.ev-home .sv-badge b{color:var(--ink)}
-.ev-home .ev-title h1{font:500 clamp(52px,5.5vw,98px)/1.05 var(--body);letter-spacing:-.069em;margin:14px auto 16px;text-wrap:balance}
+.ev-title{text-align:center;margin:0 auto clamp(18px,3.3vh,42px)}
+.ev-home .ev-title h1{font:500 clamp(52px,5.5vw,98px)/1.05 var(--body);letter-spacing:-.069em;margin:0 auto 16px;text-wrap:balance}
 .ev-title h1 span{color:#14755b;white-space:nowrap}
 .ev-title p{max-width:64ch;margin:auto;color:var(--muted);line-height:1.45;font-size:clamp(17px,1.36vw,21px);letter-spacing:-.018em;text-wrap:pretty}
 .ev-case,.ev-source,.kh.ev-home .page-width{max-width:1192px;margin-inline:auto}
@@ -56,7 +53,7 @@
 .kh .ev-tabs button{padding:6px 11px;line-height:1.2;border-radius:5px;font-size:13px;color:#4e6458;white-space:nowrap}
 .kh .ev-tabs [aria-pressed=true]{background:white;color:var(--ink);box-shadow:0 1px 4px #1b402422}
 .ev-quote>span{display:block;color:var(--muted);font-size:14px;letter-spacing:-.01em;margin-bottom:8px}
-.kh .ev-quote h2{font:500 clamp(25px,2vw,33px)/1.18 var(--body);letter-spacing:-.043em;text-wrap:pretty}
+.kh .ev-quote h3{font:500 clamp(25px,2vw,33px)/1.18 var(--body);letter-spacing:-.043em;text-wrap:pretty}
 .kh .ev-quote button{color:#98400f;font:inherit;letter-spacing:inherit;background:#ffe8c7;border-bottom:2px dashed #bd581f;line-height:1.08}
 .kh .ev-quote button[data-supported=true]{background:#d3f7de;color:#10623f;border-color:#338856}
 .ev-reason b{color:#a24b0f;font-size:15px;font-weight:500;gap:8px}
@@ -193,7 +190,7 @@
  .ev-home .kinetic-brand{font-size:27px}
  .ev-home .login{padding:10px 12px;font-size:14px;gap:7px}
  .ev-intro{padding-top:27px}
- .ev-home .ev-title h1{font-size:clamp(35px,10.85vw,56px);margin:9px auto 12px}
+ .ev-home .ev-title h1{font-size:clamp(35px,10.85vw,56px);margin:0 auto 12px}
  .ev-title p{font-size:16px;line-height:1.38;text-wrap:balance}
  .ev-title{margin-bottom:22px}
  .ev-case{border-radius:12px}
@@ -208,7 +205,7 @@
  .kh button.ev-swap{padding:5px 6px}
  .ev-time em{margin-inline:3px}
  .ev-micro{font-size:11px;letter-spacing:.035em}
- .kh .ev-quote h2{font-size:24px}
+ .kh .ev-quote h3{font-size:24px}
  .ev-reason p{font-size:15px}
  .ev-choices{gap:10px 16px;justify-content:space-between;align-items:stretch;padding-top:12px}
  .ev-choices span{display:none}

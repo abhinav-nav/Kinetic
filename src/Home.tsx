@@ -12,6 +12,7 @@ import {EvidenceHero,HoldStudy} from './Evidence.tsx'
 import {totals} from './homeStudy.ts'
 import './home.css'
 import './front.css'
+import './sarvamStages.css'
 
 const cases=[32,27,34]
 function Demonstration(){
@@ -105,14 +106,14 @@ const studio=hosted&&['yes','browser'].includes(document.documentElement.dataset
 const full=hosted&&document.documentElement.dataset.operator==='yes'
 const intake='/?station=import'
 const example='/?station&set=ur5&episode=16&labels'
-const sections=['Overview','Benchmarks','Sarvam','Method']
+const sections=['Overview','Sarvam','Benchmarks','Method']
 function Top(){
  const [menu,toggle]=useState(false)
  const [current,set]=useState('Overview')
  const button=useRef<HTMLButtonElement>(null)
  useEffect(()=>{
   function onScroll(){
-   const name=sections.findLast(k=>document.getElementById(k.toLowerCase())!.getBoundingClientRect().top<=innerHeight*.38)
+   const name=scrollY<4?'Overview':sections.findLast(k=>document.getElementById(k.toLowerCase())!.getBoundingClientRect().top<=Math.min(200,innerHeight*.32))
    set(name??'Overview')
   }
   onScroll()
@@ -143,10 +144,10 @@ const stack=[
  ['EmbeddingGemma 2','Find similar instructions in other recordings so a reviewer can compare examples.']
 ]
 function Sarvam(){
- return <section id="sarvam" className="section-block">
+ return <section id={full?"sarvam-tools":"sarvam"} className="section-block sv-details">
   <div className="section-id"><span>01</span> Recovery mining</div>
-  <h2>Powered by Sarvam</h2>
-  <p className="lead">The source task names two objects. The wrist camera shows a single blue cube. Watch how a reviewer turns those conflicting signals into one training instruction.</p>
+  <h2>{full?'From a grip to a training label':'Powered by Sarvam'}</h2>
+  <p className="lead">The task mentions two objects, but the robot picks up only the blue cube in episode 16. Scrub the recording to see which actions belong to the return.</p>
   <div className="sv-grid">
    <div>
     <GripPlayer href={example}/>
@@ -171,7 +172,7 @@ function Sarvam(){
    <a href="/cloud#cowork"><b>Cowork ↗</b><span>Compare policy errors and choose the next action channel to inspect.</span></a>
   </div>}
   <a className="text-link" href="#grip-study">Compare training selections <ArrowDown/></a>
-  {full?<p className="limitations sv-speech">Reference clips use saved Sarvam results. Live calls require an explicit action and share selected inputs with the provider. Try the limited shared trial or connect your own account in Studio. <a href="https://github.com/abhinav-nav/Kinetic/blob/main/docs/review-tools.md">See how we tested voice, vision and language.</a></p>:hosted?<p className="limitations sv-speech">The three datasets include saved Sarvam predictions. Bring your own logs for a private motion audit. For compatible recordings, <a href="/?station=import#labeler">generate new labels</a> with your own Sarvam account in the desktop tool. Your files stay in the browser while you review them.</p>:<p className="limitations sv-speech">Recording a new task? <a href="/?station=capture">Capture</a> also supports Saaras v4 for speech, Mayura for translation and Bulbul v4 Flash for spoken feedback. The recorded datasets above were processed without speech.</p>}
+  {full?<p className="limitations sv-speech">Reference clips use saved Sarvam results. Live calls require an explicit action and share selected inputs with the provider. Try the limited shared trial or connect your own account in Studio. <a href="https://github.com/abhinav-nav/Kinetic/blob/main/docs/review-tools.md">See how we tested voice, vision and language.</a></p>:hosted?<p className="limitations sv-speech">The three datasets include saved Sarvam predictions. Bring your own logs for a private motion audit. For compatible recordings, <a href="/?station=import#labeler">generate new labels</a> with your own Sarvam account in the desktop tool. Your files stay in the browser while you review them.</p>:<p className="limitations sv-speech">Recording a new task? <a href="/?station=capture">Capture</a> also supports Saaras v4 for speech, Mayura for translation and Bulbul v4 Flash for spoken feedback. The reference recordings were processed without speech.</p>}
  </section>
 }
 
@@ -257,9 +258,9 @@ export default function Home(){
     <RecoveryPreview href={example}/>
    </section>}
    <div className="page-width">
+    <Sarvam/>
     <HoldStudy full={full}/>
     <AlohaStudy/>
-    <Sarvam/>
     <section id="method" className="section-block">
      <div className="section-id"><span>02</span> Method</div>
      <h2>Which take should a robot learn from?</h2>

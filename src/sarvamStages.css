@@ -1,0 +1,68 @@
+.ev-home #sarvam{max-width:1192px;margin:auto}
+.sv-bar{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;margin:0 0 15px}
+.kh .sv-bar h2,.sv-bar>a,.sv-bar [role=group],.kh .sv-bar button,.sv-picks button,.sv-language label{display:flex;align-items:center}
+.kh .sv-bar h2{font:400 clamp(20px,1.9vw,29px)/1.15 var(--body);letter-spacing:-.045em;gap:.23em;white-space:nowrap}
+.sv-bar h2 i{width:.9em;height:.9em;margin-right:.15em;border-radius:50%;background:linear-gradient(145deg,#ff7a21 11%,#ffbc85 34%,#7761d3 70%,#466def)}
+.kh .sv-bar strong{font:inherit;font-weight:600;letter-spacing:inherit}
+.kh .sv-bar>a{gap:6px;font-size:14px;letter-spacing:-.015em;color:var(--pine);white-space:nowrap}
+.sv-bar [role=group]{justify-self:center;background:#e8eee8;border:1px solid #dce6dd;padding:3px;gap:2px;border-radius:11px}
+.kh .sv-bar button{justify-content:center;border-radius:8px;font-size:15px;font-weight:500;letter-spacing:-.02em;gap:6px;min-height:37px;padding:7px clamp(10px,1.05vw,20px)}
+.kh .sv-bar button:hover{color:var(--pine);background:#f7fbf8}
+.kh .sv-bar button[aria-pressed=true]{background:var(--pine);color:white;box-shadow:0 2px 4px #043c2820}
+.sv-bar small{color:var(--muted);font-size:13px;font-weight:400}
+.sv-bar [aria-pressed=true] small{color:#ccf4e3}
+.sv-picks{display:grid;gap:8px}
+.kh .sv-picks button{gap:10px;min-height:48px;padding:10px 12px;border:1px solid var(--rule);border-radius:9px;font-size:16px;letter-spacing:-.02em}
+.kh .sv-picks button:hover{color:var(--pine);border-color:var(--pine);background:#f3f8f4}
+.sv-picks :is(small,span){font:13px var(--code);color:var(--muted)}
+.sv-picks span{margin-left:auto}
+.sv-picks i{width:11px;height:11px;background:#c64939;border-radius:50%}
+.sv-picks [data-color=blue]{border-radius:2px;background:#3278c9}
+.sv-language label,.sv-voice span,.sv-answer span{font-size:14px;color:var(--muted);letter-spacing:-.01em}
+.sv-language label{justify-content:space-between;flex-wrap:wrap;gap:5px}
+.sv-language select{padding:6px;border:1px solid var(--rule);font:inherit;color:var(--pine);background:white;border-radius:6px;max-width:100%}
+.sv-language p{font-size:21px;line-height:1.5;margin:10px 0 5px;overflow-wrap:anywhere}
+.sv-language small{display:block;font-size:16px;line-height:1.4;letter-spacing:-.01em}
+.sv-voice audio{display:block;width:100%;height:42px;margin-top:8px}
+.sv-answer p{font-size:clamp(19px,1.6vw,24px);letter-spacing:-.03em;line-height:1.32;margin-top:8px}
+.ev-home .sv-details{margin-top:clamp(28px,4.5vw,74px);padding-bottom:18px}
+.ev-home .sv-details .section-id{margin-bottom:20px;color:var(--pine)}
+.ev-home .sv-details .lead{margin:16px 0 32px;max-width:64ch;font-size:clamp(18px,1.45vw,23px);color:var(--muted)}
+.ev-home .sv-details .sv-grid{gap:clamp(32px,5.5vw,98px)}
+.ev-home .sv-details .sv-stack>div,.ev-home .sv-details .sv-speech{border-color:var(--rule)}
+@media(max-width:1160px){
+ .sv-bar small{display:none}
+ .kh .sv-bar button{padding-inline:13px}
+ .kh .sv-bar h2{font-size:21px}
+}
+@media(max-width:900px){
+ .kh .sv-bar button{padding-inline:10px}
+ .sv-bar{gap:9px}
+ .sv-bar button svg{display:none}
+}
+@media(max-width:820px){
+ .ev-home #sarvam{max-width:650px}
+ .sv-bar{grid-template-columns:1fr auto;gap:12px;margin-bottom:12px}
+ .sv-bar [role=group]{width:100%;grid-area:2/1/3/3}
+ .kh .sv-bar button{flex:1;min-width:0;gap:2px;flex-direction:column;font-size:14px;padding:6px 0;line-height:1.22}
+ .sv-bar small{display:block;font-size:12px}
+}
+@media(max-width:375px){
+ .kh .sv-bar button{font-size:12px}
+ .sv-bar small{font-size:11px}
+ .kh .sv-bar h2{font-size:17px}
+ .kh .sv-bar>a{font-size:13px}
+ .kh .sv-picks button{padding-inline:8px;gap:7px;font-size:14px}
+}
+@media(min-width:976px) and (max-height:830px){
+ .ev-home .home-top{height:66px}
+ .ev-intro{padding-top:clamp(18px,3vh,26px)}
+ .ev-home .ev-title h1{font-size:clamp(49px,7.8vh,64px);margin-bottom:11px}
+ .ev-title p{font-size:17px;line-height:1.35}
+ .ev-title{margin-bottom:19px}
+ .sv-bar{margin-bottom:11px}
+ .ev-home #sarvam{max-width:clamp(1030px,145vh,1192px)}
+ .ev-decision{gap:12px;padding:20px 24px}
+ .kh .ev-quote h3{font-size:25px}
+ .ev-choices{padding-top:12px}
+}

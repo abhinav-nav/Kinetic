@@ -4,6 +4,8 @@
 
 Open the first link in a modern browser. Kinetic loads a pinned UR5 recording set, checks a saved Sarvam review and trains locally with and without episode 20. The first run downloads a 14 MB Python worker plus the example data. No sign-in, microphone, API key, cloud compute or hardware needed. The two policy bundles, comparison and reusable project download together. This is a what-if analysis. The saved review stays unchanged.
 
+**[Powered by Sarvam](https://kinetic-policy-studio.vercel.app/#sarvam)**. Select Clef to pause both cameras on a grip. Switch to 105B and check whether the earlier recording supports “return.” Mayura compares ten translated examples with the pick order in 43 training clips. Download the 15 matches, including the three with unresolved holds. Samvaad lets you compare two saved answers or open a live voice review. Exploring the saved examples uses no credits.
+
 **302 episodes across six public datasets.** The original 153 episodes support the vision and label study. The [independent ALOHA study](studio/reference/ALOHA.md) adds 149 bimanual episodes. Removing the clips with the sharpest command changes increased offline prediction error in 39 of 45 paired runs. None of the studies measures physical task success.
 
 **Which demonstrations should a robot learn from?** A robot picks up a red cylinder. Did it pick it up for the first time, or did it recover a displaced object? The answer can depend on what happened in the previous recording. Kinetic connects the cameras and action logs, checks each proposed instruction against the evidence and measures the effect of excluding a demonstration.
