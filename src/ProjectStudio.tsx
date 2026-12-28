@@ -9,7 +9,7 @@ import {StudioFit,score} from './StudioFit.tsx'
 import {StudioReview} from './StudioReview.tsx'
 import {attach,loadExample} from './projectImport.ts'
 import {library,ProjectConflict,runFit,type Run,type Saved} from './studioRuns.ts'
-import {fresh,preset,parseProject,openBundle,serialize,saveAs,validateFit,type Project,type Reference} from './studioProject.ts'
+import {fresh,preset,parseProject,openBundle,serialize,saveAs,validateFit,type Project,type Profile,type Reference} from './studioProject.ts'
 import './type/brand.css'
 import './studio-ui.css'
 
@@ -37,13 +37,30 @@ export default function ProjectStudio(){
  const [saved,store]=useState<Saved[]>([]),[versions,history]=useState<Project[]>([]),[runs,results]=useState<Run[]>([])
  const [which,choose]=useState(''),[episode,select]=useState(0),[connection,configure]=useState<Connection>(initial)
  const [pending,wait]=useState(''),[cancel,stop]=useState<()=>void>(),[progress,tell]=useState('')
- const [error,warn]=useState(''),[notice,say]=useState(''),[dirty,changed]=useState(false),[attempt,refresh]=useState(0)
+ const [error,warn]=useState(''),[notice,say]=useState(''),[modified,changed]=useState(false),[attempt,refresh]=useState(0)
+ const [draft,stage]=useState<Profile>()
+ const dirty=modified||!!draft
  const once=useRef(false),guarded=useRef(false),picker=useRef<HTMLInputElement>(null)
  const {p,d,t}=current,active=enabled(connection,trial)
  const currentRun=runs.find(r=>r.id===which)??runs.find(r=>r.project.snapshot===p.snapshot)
  const prev=currentRun&&runs[runs.indexOf(currentRun)+1]
  const tabKey=key+':'+p.snapshot+':'+attempt
+ function editProfile(profile:Profile){
+  stage(JSON.stringify(profile)===JSON.stringify(p.profile)?undefined:profile)
+  warn('');say('')
+ }
+ function applyProfile(){
+  if(!draft)return p
+  if(!draft.robot.trim()){
+   warn('Enter a robot name or discard your profile edits.');window.scrollTo(0,0);return
+  }
+  if(p.decisions.length&&!window.confirm('Apply this profile and clear '+p.decisions.length+' review decisions? Saved runs will keep their original settings.'))return
+  const next={...p,profile:draft,decisions:[]}
+  update(next);stage(undefined)
+  return next
+ }
  function go(next:Page){
+  if(page==='Robot & task'&&next!==page&&!applyProfile())return
   warn('');say('');show(next);window.scrollTo(0,0)
   if(next==='Connections'&&page!==next)prior(page)
  }
@@ -122,7 +139,9 @@ export default function ProjectStudio(){
  function review(id?:number){if(id!==undefined)select(id);go('Review')}
  function save(){
   void guard('Saving in this browser',async()=>{
-   const project=parseProject(config())
+   const ready=applyProfile()
+   if(!ready)return
+   const project=parseProject(config(ready))
    if(saveCopy)project.name=project.name.slice(0,85)+' copy'
    const entry={id:saveCopy?crypto.randomUUID():key,time:Date.now(),project,runs,versions}
    for(const v of [...versions,...runs.map(r=>r.project)])config(v)
@@ -195,7 +214,10 @@ export default function ProjectStudio(){
      const Icon=icons[i]
      return <button key={name} aria-current={page===name?'page':undefined} disabled={!!cancel||name==='Review'&&!d} onClick={()=>go(name)}><Icon size={17}/>{name}</button>
     })}
-    <button disabled={!!cancel} onClick={()=>safe(()=>saveAs('project.json',config()))}><Download size={17}/>Export project</button>
+    <button disabled={!!cancel} onClick={()=>safe(()=>{
+     const project=applyProfile()
+     if(project)saveAs('project.json',config(project))
+    })}><Download size={17}/>Export project</button>
     <small>Settings and decisions only</small>
    </nav><div className="footnote">Save stores settings, decisions, run ZIPs and sample rows in this browser. Original files and keys are excluded.</div></aside>}
    <main>
@@ -231,7 +253,7 @@ export default function ProjectStudio(){
      <div className="row endLinks"><a href="/templates/kinetic_policy_client-1.1.0-py3-none-any.whl" download>Download Python SDK</a><a href="/cloud">Cloud fit</a><a href="/review?episode=14#voice">Voice review</a><a href="/train">Offline trainer</a><a href={repo}>Private worker ↗</a></div>
     </>}
     {page==='Data'&&<StudioData key={tabKey} active={current} setActive={edit} version={version} robot={()=>go('Robot & task')} review={review} guard={guard} importProject={imported} example={connectExample} config={config}/>}
-    {page==='Robot & task'&&<RobotSetup p={p} update={update} next={()=>go(d?'Review':'Data')}/>}
+    {page==='Robot & task'&&<RobotSetup p={p} draft={draft} set={editProfile} next={()=>go(d?'Review':'Data')}/>}
     {page==='Connections'&&<><StudioConnections c={connection} update={configure} trial={trial}/><button className="primary" onClick={()=>go(last)}>Back to {last} <ArrowRight size={15}/></button></>}
     {page==='Review'&&demo&&p.source.kind==='ur5'&&<details className="audit"><summary>Recorded UR5 audit · {p.decisions.filter(d=>d.action==='hold').length} training holds</summary>
      <p>The reference project starts with eight holds from a saved review. Edit a decision to change which demonstrations train the curated policy. All training episodes enter the unfiltered policy.</p>

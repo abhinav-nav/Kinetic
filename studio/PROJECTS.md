@@ -35,7 +35,11 @@ Map a distinct episode ID, state and action columns. Map timestamps in s, ms, us
 
 Open **Robot & task** to choose a joint, Cartesian or mixed profile, explain the gripper, define objects, verbs, destinations, evidence and hold reasons and rearrange review sections. Units document the logged scale. Convert incompatible values upstream. The preset does not confer reference camera calibration on custom inputs.
 
+Saving, exporting or leaving **Robot & task** applies your profile edits. If a change would clear review decisions, Studio asks for confirmation. Choose **Discard profile edits** to keep the existing settings and decisions. In **Review**, confirm and apply each decision before leaving the episode. A saved relabel retains the operator correction and the reviewed instruction. Editing the operator text clears the old translation so you can check a fresh draft.
+
 Attach local MP4 or WebM clips, short audio, text labels, photos or procedure PDFs. A unique episode token can propose a match. Check assignments manually. Set the camera offset to the time in the video at which telemetry starts. The operator controls which evidence to send for review. Attach supported recordings in formats your browser can decode. Media files are limited to 256 MiB each, speech to 1–15 seconds and 4 MB, dubs to 10 seconds and Document AI to a 2.8 MB English image or PDF of up to four pages.
+
+For review without telemetry, select up to 500 distinct recordings. Each file starts an episode. To reopen a media project, select the original recordings in the same order. Training requires state and action telemetry.
 
 When reopening a saved project select the same original files, with their original names and folder layout. A digest or split mismatch blocks reconnection. Creating a new dataset version clears the previous decisions and attachments. **Import decisions** accepts another matching project configuration. Available versions and run archives belong to the local browser profile. Saving retains private sample rows. Anyone with access to the same browser profile can see them.
 

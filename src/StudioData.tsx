@@ -80,9 +80,11 @@ async function fileAssets(d:Dataset,input:File[],current:Asset[],map:FileMap,med
  return {assets,files}
 }
 export async function mediaProject(p:Project,input:File[]){
+ if(input.length>500)throw Error('Choose up to 500 recordings per media project.')
  const episodes=input.map((f,id)=>({id,task:'',label:f.name,group:String(id),state:[],action:[],times:[],split:'train' as const}))
  const d:Dataset={source:'',units:[],fps:p.profile.fps,states:[],actions:[],episodes}
  const {assets,files}=await fileAssets(d,input,[],new Map(),true)
+ if(assets.length!==input.length)throw Error('Duplicate recordings detected. Select each recording only once and inspect the files again.')
  d.source=await sha(JSON.stringify(assets.map(a=>a.digest)))
  const snapshot=await sha(JSON.stringify(d))
  const media:Project={...p,split:splitOf(d),source:{kind:'media',label:'Media review',digest:d.source},snapshot,mapping:[],assets,decisions:[]}
@@ -258,16 +260,19 @@ const previews:Record<typeof steps[number],string>={
  Procedure:'Selected document → Sarvam or local text only',
  'Evidence check':'Local checks · optional UR5 reference crops and label → Sarvam'
 }
-export function RobotSetup({p,update,next}:{p:Project,update:(p:Project)=>void,next:()=>void}){
- const [profile,set]=useState(p.profile)
+export function RobotSetup({p,draft,set,next}:{p:Project,draft?:Profile,set:(profile:Profile)=>void,next:()=>void}){
+ const profile=draft??p.profile
  const edit=(fields:Partial<Profile>)=>set({...profile,...fields})
  const active=profile.steps
  function move(i:number,dir:number){
   const list=active.slice();list.splice(i+dir,0,...list.splice(i,1));edit({steps:list})
  }
- const changed=JSON.stringify(profile)!==JSON.stringify(p.profile)
  return <>
   <h1>Robot & task</h1><p className="intro">Describe this robot and choose the order of review. A preset supplies editable task fields. Verified visual rules require the original reference data.</p>
+  {draft&&<div className="row spread">
+   <small>Saving, exporting or leaving this step applies your profile.</small>
+   <button onClick={()=>set(p.profile)}>Discard profile edits</button>
+  </div>}
   <section className="panel stack">
    <div className="row"><h2>Profile</h2>{(['Custom','ur5','so101'] as const).map(k=><button key={k} onClick={()=>set({...preset(k==='Custom'?undefined:k),fps:p.profile.fps})}>{k==='ur5'?'UR5':k==='so101'?'SO-101':k}</button>)}</div>
    <div className="grid">
@@ -292,8 +297,8 @@ export function RobotSetup({p,update,next}:{p:Project,update:(p:Project)=>void,n
    </div>)}
   </section>
   <section className="panel stack">
-   {changed&&p.decisions.length>0&&<p className="warn">Changing the profile will clear {p.decisions.length} decisions. Saved runs retain their original settings.</p>}
-   <button className="primary" disabled={!profile.robot.trim()} onClick={()=>{if(changed)update({...p,profile,decisions:[]});next()}}>Apply profile & continue <ArrowRight size={15}/></button>
+   {draft&&p.decisions.length>0&&<p className="warn">Changing the profile will clear {p.decisions.length} decisions. Saved runs retain their original settings.</p>}
+   <button className="primary" disabled={!profile.robot.trim()} onClick={next}>Apply profile & continue <ArrowRight size={15}/></button>
   </section>
  </>
 }

@@ -56,7 +56,8 @@ export function StudioReview({p,d,pack,files,id,pick,update,access,voice,setting
  const [value,type]=useState(prior?.evidence.startsWith('Recorded UR5 audit')?'':prior?.operator??''),[language,setLanguage]=useState<string>(prior?.language??profile.language)
  const exampleProcedure=ref&&id===14?'Place the blue cube in the storage box. Return the red cylinder to the storage box. Leave all other objects outside the box.':
   ref&&(id===20||id===50)?'Place the red cylinder and then the blue cube in the storage box. Leave all other objects outside the box.':''
- const [translation,setTranslation]=useState(''),[excerpt,cite]=useState(prior?.excerpt||exampleProcedure),[docText,read]=useState('')
+ const [translation,setTranslation]=useState(prior?.action==='relabel'&&prior.language!=='en-IN'&&prior.instruction!==prior.operator?prior.instruction:'')
+ const [excerpt,cite]=useState(prior?.excerpt||exampleProcedure),[docText,read]=useState('')
  const [reason,reasoning]=useState(prior?.reason||profile.reasons.split(',')[0]?.trim()||'')
  const [checked,confirm]=useState(false),[evidence,describe]=useState(prior?.evidence.startsWith('Recorded UR5 audit')?'':prior?.evidence??'')
  const [pending,wait]=useState(''),[notice,tell]=useState(''),[error,warn]=useState(''),[verdict,verified]=useState<CheckResult>()
