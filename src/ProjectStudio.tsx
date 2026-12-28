@@ -9,7 +9,7 @@ import {StudioFit,score} from './StudioFit.tsx'
 import {StudioReview} from './StudioReview.tsx'
 import {attach,loadExample} from './projectImport.ts'
 import {library,ProjectConflict,runFit,type Run,type Saved} from './studioRuns.ts'
-import {fresh,preset,parseProject,openBundle,serialize,saveAs,validateFit,type Project,type Profile,type Reference} from './studioProject.ts'
+import {fresh,preset,parseProject,openBundle,serialize,saveAs,validateFit,sameProfile,type Project,type Profile,type Reference} from './studioProject.ts'
 import './type/brand.css'
 import './studio-ui.css'
 
@@ -46,7 +46,7 @@ export default function ProjectStudio(){
  const prev=currentRun&&runs[runs.indexOf(currentRun)+1]
  const tabKey=key+':'+p.snapshot+':'+attempt
  function editProfile(profile:Profile){
-  stage(JSON.stringify(profile)===JSON.stringify(p.profile)?undefined:profile)
+  stage(sameProfile(profile,p.profile)?undefined:profile)
   warn('');say('')
  }
  function applyProfile(){
@@ -66,7 +66,10 @@ export default function ProjectStudio(){
  }
  function edit(a:Active){
   if(connection.mode==='Shared trial'&&a.p.assets!==p.assets)configure(initial)
-  setActive(a);changed(true);say('');warn('')}
+  // Reconnecting the original files only changes the in-memory data handles.
+  if(a.p!==p)changed(true)
+  setActive(a);say('');warn('')
+ }
  function update(project:Project){edit({...current,p:project})}
  function config(project=p){return serialize(project,[connection.general,connection.voice.token])}
  async function guard(label:string,fn:()=>Promise<void>){

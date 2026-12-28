@@ -73,6 +73,19 @@ export function parseProject(text:string){
  if(!parsed.success)throw Error('Invalid project file. Check the version, split and review fields. Extra fields are blocked.')
  return parsed.data
 }
+// Schema parsing puts nested fields in a consistent order across live and saved records.
+// An incomplete form must remain editable without being treated as a match.
+function sameFields<T>(shape:z.ZodType<T>,a:T,b:T){
+ const left=shape.safeParse(a),right=shape.safeParse(b)
+ return left.success&&right.success&&JSON.stringify(left.data)===JSON.stringify(right.data)
+}
+export function sameProfile(a:Profile,b:Profile){
+ return a===b||sameFields(profile,a,b)
+}
+export function sameRunSettings(saved:Project,active:Project){
+ // Renaming the workspace does not change the policy or the review it was built from.
+ return saved===active||saved.snapshot===active.snapshot&&sameFields(schema,saved,{...active,name:saved.name})
+}
 export function importDecisions(current:Project,text:string):Project{
  // Validate both sides in schema order. Live profiles and attachments can be
  // constructed in a different property order from their serialized versions.

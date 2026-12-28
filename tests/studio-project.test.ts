@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {attach,loadExample,local,normalize,partitionKey,validationGroups} from '../src/projectImport.ts'
-import {fresh,serialize,parseProject,openBundle,validateFit,importDecisions} from '../src/studioProject.ts'
+import {fresh,serialize,parseProject,openBundle,validateFit,importDecisions,sameProfile,sameRunSettings} from '../src/studioProject.ts'
 import manifest from '../studio/reference/decisions.json'
 
 const table=async(ext='csv')=>local([new File([readFileSync('studio/templates/assembly.'+ext)],'table.'+ext)])
@@ -67,6 +67,29 @@ test('decision import handles serialized field order and still requires matching
  ])assert.throws(()=>importDecisions({...project,...mismatch},text),/differs/)
  saved.decisions[0].id=3
  assert.throws(()=>importDecisions(project,JSON.stringify(saved)),/Invalid project/)
+})
+test('resumed run and profile comparisons ignore serialization order and workspace titles only',async()=>{
+ const t=await table()
+ const {project}=await attach(fresh(),t,t.mapping,t.fps)
+ project.profile.robot='Bench'
+ project.assets.push({kind:'camera',id:0,file:'episode_0.mp4',name:'Wrist',offset:0,digest:'a'.repeat(64)})
+ project.decisions.push({id:0,action:'hold',operator:'Inspect',instruction:'Inspect',language:'en-IN',reason:'Inspect',evidence:'Frame 6',excerpt:''})
+ const resumed=parseProject(serialize(project))
+ assert(sameProfile(project.profile,resumed.profile))
+ assert(sameRunSettings(project,resumed))
+ assert(sameRunSettings(project,{...resumed,name:'Renamed'}))
+ assert(!sameProfile(project.profile,{...resumed.profile,steps:resumed.profile.steps.slice().reverse()}))
+ for(const edit of [
+  {snapshot:'b'.repeat(64)},
+  {decisions:[]},
+  {profile:{...resumed.profile,task:'Changed'}},
+  {split:{train:[0,1,3],validation:[2]}},
+  {assets:[{...resumed.assets[0],offset:0.2}]},
+  {fit:{...resumed.fit,epochs:7}},
+  {fit:{...resumed.fit,epochs:0}},
+  {fit:{...resumed.fit,seed:1}},
+  {fit:{...resumed.fit,trim:0}}
+ ])assert.equal(sameRunSettings(project,{...resumed,...edit}),false)
 })
 test('Frame, unit, group, and timestamp errors block fitting',async()=>{
  const t=await table(),read=()=>normalize(t,t.mapping,t.fps)

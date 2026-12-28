@@ -1,6 +1,6 @@
-import {useState} from 'react'
+import {useMemo,useState} from 'react'
 import {ArrowRight,Download,Play,Square} from 'lucide-react'
-import {saveAs,type Project} from './studioProject.ts'
+import {sameRunSettings,saveAs,type Project} from './studioProject.ts'
 import type {Run} from './studioRuns.ts'
 import {PolicyAnalyst} from './PolicyAnalyst.tsx'
 import {comparison} from './reviewMetrics.ts'
@@ -31,7 +31,7 @@ export function StudioFit({p,update,connected,fit,cancel,progress,run,previous,s
  const needed=!connected?'Data':!p.split.validation.length||!p.split.train.length?'Data':!p.profile.robot.trim()?'Robot & task':holds>=p.split.train.length?'Review':null
  const r=run?.report,a=r?.actions[axis]?axis:0,prev=previous?.report
  const metrics=r&&comparison(r,prev)
- const stale=run&&JSON.stringify(run.project)!==JSON.stringify(p)
+ const stale=useMemo(()=>run&&!sameRunSettings(run.project,p),[run,p])
  return <>
   <h1>Train & compare</h1>
   <p className="intro">Fit two state-to-action policies in your browser. Both are scored on exactly the same held-out recordings.</p>
@@ -52,7 +52,7 @@ export function StudioFit({p,update,connected,fit,cancel,progress,run,previous,s
   {run&&r&&metrics&&<>
    <section className="panel stack">
     <div className="row spread"><h2>Held-out action error</h2><small>{run.project.snapshot.slice(0,10)} · {new Date(run.time).toLocaleString()}</small></div>
-    {stale&&<p className="warn">Showing an earlier run. Refit to evaluate your latest changes.</p>}
+    {stale&&<p className="warn">Showing an earlier run. Its download uses the saved settings and decisions. Refit to include your latest changes.</p>}
     <div className="grid three numbers">
      <div>Unfiltered<strong>{score(metrics.all)}</strong>{num(metrics.trainFrames)} frames</div>
      <div>Curated<strong>{score(metrics.curated)}</strong>{num(metrics.curatedFrames)} frames</div>
