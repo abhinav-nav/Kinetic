@@ -55,7 +55,7 @@ export function StudioReview({p,d,pack,files,id,pick,update,access,voice,setting
  const offset=custom?.offset??0
  const [value,type]=useState(prior?.evidence.startsWith('Recorded UR5 audit')?'':prior?.operator??''),[language,setLanguage]=useState<string>(prior?.language??profile.language)
  const exampleProcedure=ref&&id===14?'Place the blue cube in the storage box. Return the red cylinder to the storage box. Leave all other objects outside the box.':
-  ref&&id===20?'Place the red cylinder and then the blue cube in the storage box. Leave all other objects outside the box.':''
+  ref&&(id===20||id===50)?'Place the red cylinder and then the blue cube in the storage box. Leave all other objects outside the box.':''
  const [translation,setTranslation]=useState(''),[excerpt,cite]=useState(prior?.excerpt||exampleProcedure),[docText,read]=useState('')
  const [reason,reasoning]=useState(prior?.reason||profile.reasons.split(',')[0]?.trim()||'')
  const [checked,confirm]=useState(false),[evidence,describe]=useState(prior?.evidence.startsWith('Recorded UR5 audit')?'':prior?.evidence??'')
@@ -139,10 +139,10 @@ export function StudioReview({p,d,pack,files,id,pick,update,access,voice,setting
      {profile.steps.map(step=>{
       if(step==='Recovery review')return <section className="panel stack" key={step}>
        <small>Evidence · {ref?'recorded camera analysis':so&&id===0?'first pick':'manual review'}</small>
-       {ref?<><h2>{ref.hold||ref.kind==='recovery'?'Review the return':'Check pick order'}</h2>
-        <p>{id===14?'Earlier red grip in episode 13, followed by displacement. Episode 14 picks blue first, then red.':id===20?'Red moved, but the earlier clip does not confirm a red grip. “Return” is unsupported.':ref.hold||ref.instruction}</p>
+       {ref?<><h2>{!ref.picks.length?'Check the recording':ref.kind==='recovery'||ref.hold==='Unsupported return wording'?'Review the return':'Check pick order'}</h2>
+        <p>{id===14?'Earlier red grip in episode 13, followed by displacement. Episode 14 picks blue first, then red.':id===20||id===50?'Red moved, but the earlier clip does not confirm a red grip. “Return” is unsupported.':ref.hold||ref.instruction}</p>
         {ref.comparison&&<details><summary>Previous clip · {ref.comparison.first}</summary><video controls muted playsInline preload="none" className="camera" src={'/assets/field-ur5-'+ref.comparison.first+'-1.mp4'+(id===14?'#t=3.7':'')}/></details>}
-        <button onClick={()=>text(id===20?'Place the red cylinder and then the blue cube in the storage box.':ref.instruction,'en-IN','Saved reference')}>Use saved correction</button>
+        {ref.instruction&&<button onClick={()=>text(id===20||id===50?'Place the red cylinder and then the blue cube in the storage box.':ref.instruction,'en-IN','Saved reference')}>{id===14||id===20||id===50?'Use saved correction':'Inspect proposed label'}</button>}
        </>:<p>{so&&id===0?'First pick into the clear box on the right. Confirm against the camera.':'Check the recording and the task. No automated object or recovery classification is applied.'}</p>}
       </section>
       if(step==='Speech')return <section key={step} className="panel"><h2>Spoken review</h2>

@@ -1,4 +1,4 @@
-"""Replay the episode 20 decision with paired training seeds and a frozen split."""
+"""Replay a training hold (episode 20 by default) with paired training seeds and a frozen split."""
 from __future__ import annotations
 
 import csv
@@ -12,12 +12,12 @@ from studio.policy import train
 from studio.reference.replay import load
 
 
-def compare(seed: int) -> dict:
+def compare(seed: int, episode: int = 20) -> dict:
     data, manifest = load()
     fixed = {**manifest["split"], "strategy": "provided"}
     by_id = {e["id"]: e for e in data["episodes"]}
-    if 20 not in fixed["train"] or not by_id[20]["hold"]:
-        raise ValueError("Episode 20 must be held in the original training partition.")
+    if episode not in fixed["train"] or not by_id[episode]["hold"]:
+        raise ValueError("The episode must be held in the original training partition.")
     # Explicit tags stop the optimizer seed from also changing validation sources.
     for side in ("train", "validation"):
         for key in fixed[side]:
@@ -31,7 +31,7 @@ def compare(seed: int) -> dict:
         return result
 
     before = fit()
-    by_id[20]["hold"] = ""  # Only membership changes. Instructions are not policy inputs.
+    by_id[episode]["hold"] = ""  # Only membership changes. Instructions are not policy inputs.
     after = fit()
     base = before["models"]["unfiltered"]["nmae"]
     if (before["normalization"] != after["normalization"]

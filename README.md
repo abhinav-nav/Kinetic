@@ -6,6 +6,10 @@
 
 [Train in your browser](https://kinetic-policy-studio.vercel.app/train) · [Watch the 60-second live Sarvam run](https://drive.google.com/file/d/1UQ4Q87GlfszfkUh2olfrhBmThhJAG0Ep/view) · [Review episode 14](https://kinetic-policy-studio.vercel.app/?station&set=ur5&episode=14&labels) · [Python client](studio/sdk/README.md)
 
+**[Explore 80 paired comparisons](https://kinetic-policy-studio.vercel.app/?hold=50#benchmarks)** · [Data, method and Python replay](studio/reference/HOLDS.md)
+
+On one UR5 validation split, restoring episode 50 reduced prediction error in 10 of 10 runs. Restoring episode 36 helped in 2 of 10. Keeping the full dataset beat all eight single-episode restorations across every seed. A reason to question a label can still leave a useful movement.
+
 ## Use the hosted product
 
 [Studio](https://kinetic-policy-studio.vercel.app/studio) connects your robot profile, telemetry, camera clips, procedure evidence, human decisions and policy runs in one browser workspace. Start with real UR5 or SO-101 recordings or import a new dataset. A limited shared Sarvam trial runs through December 31, 2026 IST while slots remain. Use personal credentials in Connections for additional requests. Local training works without a login or provider key.

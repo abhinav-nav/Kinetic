@@ -17,3 +17,8 @@ class PairedReviewTest(unittest.TestCase):
                 for model in ("unfiltered", "held", "released"):
                     self.assertGreater(result[model], 0)
                     self.assertLess(result[model], 1)
+
+    def test_only_held_training_episodes_can_be_restored(self):
+        for episode in [0, 52, -1, 500]:
+            with self.subTest(episode=episode), self.assertRaisesRegex(ValueError, "held in the original"):
+                compare(42, episode)

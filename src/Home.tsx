@@ -7,7 +7,10 @@ import {Brand} from './Brand.tsx'
 import {RecoveryPreview} from './RecoveryPreview.tsx'
 import {Orbit} from './Orbit.tsx'
 import {loadField,boundaries,type FieldResult} from './field.ts'
+import {EvidenceHero,HoldStudy} from './Evidence.tsx'
+import {totals} from './homeStudy.ts'
 import './home.css'
+import './front.css'
 
 const cases=[32,27,34]
 function Demonstration(){
@@ -101,7 +104,7 @@ const studio=hosted&&['yes','browser'].includes(document.documentElement.dataset
 const full=hosted&&document.documentElement.dataset.operator==='yes'
 const intake='/?station=import'
 const example='/?station&set=ur5&episode=16&labels'
-const sections=['Overview','Method','Sarvam','Benchmarks']
+const sections=['Overview','Benchmarks','Sarvam','Method']
 function Top(){
  const [menu,toggle]=useState(false)
  const [current,set]=useState('Overview')
@@ -121,8 +124,8 @@ function Top(){
    <a href="#overview" className="home-logo" onClick={()=>toggle(false)} aria-label="Kinetic home"><Brand/></a>
    <nav aria-label="Main" id="home-nav" className={menu?'shown':''} onClick={()=>toggle(false)}>
     {sections.map(k=><a key={k} href={'#'+k.toLowerCase()} aria-current={current===k?'location':undefined}>{k}</a>)}
-    <a href="/?station=projects">Projects</a>
-    {full?<a href="/cloud">Cloud fit <ArrowUpRight/></a>:<a href="/?station&set=ur5">Trajectory audit <ArrowUpRight/></a>}
+    {full?<a href="https://github.com/abhinav-nav/Kinetic">GitHub <ArrowUpRight/></a>:<a href="/?station=projects">Projects</a>}
+    {full?null:<a href="/?station&set=ur5">Trajectory audit <ArrowUpRight/></a>}
    </nav>
    {studio?<a className="login" href={full?"/studio":"/train"}>{full?"Open Studio":"Train a policy"} <ArrowUpRight/></a>:hosted?<a className="login" href={intake}>Open my data <ArrowUpRight/></a>:document.documentElement.dataset.edition==='review'?<a className="login" href="/?sample">Sample review <ArrowUpRight/></a>:<a className="login" href="/?station=workspace">Log in <ArrowUpRight/></a>}
    <button className="home-menu" ref={button} onClick={()=>toggle(!menu)} aria-label={menu?'Close menu':'Open menu'} aria-controls="home-nav" aria-expanded={menu}>{menu?<X/>:<Menu/>}</button>
@@ -139,20 +142,24 @@ const stack=[
 ]
 function Sarvam(){
  return <section id="sarvam" className="section-block">
-  <div className="section-id"><span>02</span> Recovery mining</div>
+  <div className="section-id"><span>01</span> Recovery mining</div>
   <h2>Powered by Sarvam</h2>
-  <p className="lead">The task says to move two objects. After a break in the recording, the robot handles only the blue cube. What should the training label say?</p>
+  <p className="lead">The source task names two objects. The wrist camera shows a single blue cube. Watch how a reviewer turns those conflicting signals into one training instruction.</p>
   <div className="sv-grid">
    <div>
     <GripPlayer href={example}/>
     <span className="micro">Proposed label &nbsp; / &nbsp; Episode 16</span>
     <p>“Return the blue cube to the box. Leave all other objects outside the box.”</p>
     <a className="text-link" href={example}>Inspect this recovery <ArrowUpRight/></a>
+    {full&&<div className="ev-voicebox"><span className="micro">Voice Agents · Samvaad</span><h3>Ask what the camera can prove.</h3>
+      <p>Listen to a Bulbul sample, then ask Samvaad to draft a label. Check the earlier grip before accepting it.</p>
+      <a className="text-link" href="/studio?example=14">Try voice review <ArrowUpRight/></a></div>}
    </div>
    <div className="sv-stack">
-    <span className="micro">Sarvam Token Factory</span>
-    {full&&<><div><h3><a href="/review">Document AI ↗</a></h3><p>Read a procedure from a PDF or photo. Compare its pick order with the wrist camera.</p></div><div><h3><a href="/review">Mayura ↗</a></h3><p>Translate an operator correction from ten Indian languages. Check the revised label before training.</p></div></>}
+    <span className="micro">From observation to instruction</span>
     {stack.map(([name,role])=><div key={name}><h3>{name}</h3><p>{role}</p></div>)}
+    {full&&<><div><h3><a href="/review">Document AI ↗</a></h3><p>Read a procedure from a PDF or photo. Compare its pick order with the wrist camera.</p></div><div><h3><a href="/review">Mayura ↗</a></h3><p>Translate an operator correction from ten Indian languages. Check the revised label before training.</p></div></>}
+
    </div>
   </div>
   {full&&<div className="sv-tools">
@@ -162,7 +169,7 @@ function Sarvam(){
    <a href="/cloud#cowork"><b>Cowork ↗</b><span>Compare policy errors and choose the next action channel to inspect.</span></a>
   </div>}
   <a className="text-link" href="#grip-study">Compare training selections <ArrowDown/></a>
-  {hosted?<p className="limitations sv-speech">The three datasets include saved Sarvam predictions. Bring your own logs for a private motion audit. For compatible recordings, <a href="/?station=import#labeler">generate new labels</a> with your own Sarvam account in the desktop tool. Your files stay in the browser while you review them.</p>:<p className="limitations sv-speech">Recording a new task? <a href="/?station=capture">Capture</a> also supports Saaras v4 for speech, Mayura for translation and Bulbul v4 Flash for spoken feedback. The recorded datasets above were processed without speech.</p>}
+  {full?<p className="limitations sv-speech">Reference clips use saved Sarvam results. Live calls require an explicit action and share selected inputs with the provider. Try the limited shared trial or connect your own account in Studio. <a href="https://github.com/abhinav-nav/Kinetic/blob/main/docs/review-tools.md">See how we tested voice, vision and language.</a></p>:hosted?<p className="limitations sv-speech">The three datasets include saved Sarvam predictions. Bring your own logs for a private motion audit. For compatible recordings, <a href="/?station=import#labeler">generate new labels</a> with your own Sarvam account in the desktop tool. Your files stay in the browser while you review them.</p>:<p className="limitations sv-speech">Recording a new task? <a href="/?station=capture">Capture</a> also supports Saaras v4 for speech, Mayura for translation and Bulbul v4 Flash for spoken feedback. The recorded datasets above were processed without speech.</p>}
  </section>
 }
 
@@ -201,15 +208,16 @@ function ReturnExample(){
 }
 
 function Benchmarks(){
- return <section id="benchmarks" className="section-block">
-  <div className="section-id"><span>04</span> Benchmarks</div>
-  <h2>From 153 episodes to 139 labels for review</h2>
+ return <section id="field-results" className="section-block">
+  <div className="section-id"><span>04</span> Vision and label benchmarks</div>
+  <h2>From {totals.episodes} episodes to {totals.labels} labels for review</h2>
   <div className="numbers">
-   <div><strong>177 <i>/</i> 178</strong><p>Wrist frames where Clef matched the visual reference for red or blue. A pixel color rule matched 175.</p></div>
+   <div><strong>{totals.correct} <i>/</i> {totals.crops}</strong><p>Wrist frames where Clef matched the visual reference for red or blue. A pixel color rule matched 175.</p></div>
    <div><strong>17 <i>/</i> 19</strong><p>Tagged UR5 cuts where Clef flagged displacement. It also flagged 2 of 15 continuous controls. A pixel rule flagged 14 cuts and 3 controls.</p></div>
   </div>
   <p className="limitations">Kinetic found 9 possible recoveries. One had a single-frame gripper pulse and was withheld. These checks use selected frames and known recording boundaries. A reviewer still needs to verify the action and outcome.</p>
   <ReturnExample/>
+  <p className="limitations">In a separate stress test, Prism rejected {totals.rejected} of {totals.swapped} instructions with deliberately swapped colors. Those examples reuse recorded actions. They measure a specific failure mode.</p>
   <div className="bench-links"><button className="text-link" onClick={()=>void downloadBenchmark()}>Download benchmark data <Download/></button>
    <a href="#forecast" className="text-link">See training check <ArrowDown/></a>
   </div>
@@ -233,10 +241,10 @@ const paths=hosted?[
  ['Recorder alignment','Match a captured incident to its original robot episode. Inspect the timing error before using the frame numbers.','/?station=recorder']
 ]
 export default function Home(){
- return <div id="overview" className="kh">
+ return <div id="overview" className={full?"kh ev-home":"kh"}>
   <Top/>
   <main>
-   <section className="hero">
+   {full?<EvidenceHero/>:<section className="hero">
     <a href="#sarvam" className="sv-badge"><i/>Powered by <b>Sarvam</b><ArrowDown/></a>
     <h1>{studio?'From robot data to a trained policy':'Quality control for robot data'}</h1>
     <p>{studio?'Review demonstrations, train on recorded actions and compare held-out errors.':'Find recovery attempts, review task labels and export training data.'}</p>
@@ -245,28 +253,31 @@ export default function Home(){
      <a className="web-import-cta" href={full?'/review?episode=14#voice':studio?example:intake}>{full?'Try voice review':studio?'Review a recording':'Analyze my own data'} <ArrowUpRight/></a>
     </div>
     <RecoveryPreview href={example}/>
-   </section>
+   </section>}
    <div className="page-width">
+    <HoldStudy full={full}/>
+    <Sarvam/>
     <section id="method" className="section-block">
-     <div className="section-id"><span>01</span> Method</div>
+     <div className="section-id"><span>02</span> Method</div>
      <h2>Which take should a robot learn from?</h2>
      <p className="lead">Three recorded transfers, one task. Compare the camera footage with the joint readings to decide where each training sequence should start and end.</p>
      <Demonstration/>
     </section>
-    <Sarvam/>
     <section className="section-block" id="station">
      <div className="section-id"><span>03</span> Inside the station</div>
+     {full&&<a className="path" href="/studio"><h3>Bring your own data</h3><p>Map your robot’s channels, attach recordings, review episodes and export two trained policies. Start locally without a key.</p><ArrowUpRight/></a>}
      {full&&<a className="path" href="/review"><h3>Correct a label</h3><p>Read an operator brief, correct a label in your language and decide whether the motion belongs in training.</p><ArrowUpRight/></a>}
     {full&&<a className="path" href="/cloud"><h3>Cloud fit</h3><p>Train from a public Hugging Face dataset or a small LeRobot archive. Download both policies and their evaluation.</p><ArrowUpRight/></a>}
     {studio&&<a className="path" href="/train"><h3>{full?"Offline trainer":"Policy Studio"}</h3><p>Train two policies, compare predictions on unseen recordings and download both checkpoints.</p><ArrowUpRight/></a>}
-     {paths.map(([title,desc,path])=><a className="path" key={path} href={path}>
+     {paths.filter(([, ,url])=>!full||url!==intake).map(([title,desc,path])=><a className="path" key={path} href={path}>
         <h3>{title}</h3><p>{desc}</p><ArrowUpRight/></a>)}
     </section>
     <Benchmarks/>
     <Forecast/>
     <GripStudy/>
+    {full&&<section id="recovery" className="section-block ev-more"><div className="section-id"><span>07</span> Synchronized replay</div><h2>Follow a recovery frame by frame.</h2><RecoveryPreview href={example}/></section>}
     <section className="home-end"><Orbit/><h2>Start a review.</h2><p>Review 153 physical robot episodes. No account, camera or API key needed.</p>
-     <a className="launch" href="/?station&set=so101">Open SO-101 <ArrowRight/></a>
+     <a className="launch" href={full?'/studio':'/?station&set=so101'}>{full?'Open Studio':'Open SO-101'} <ArrowRight/></a>
     </section>
    </div>
   </main>

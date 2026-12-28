@@ -69,7 +69,7 @@ export default function ProjectStudio(){
  async function example(type:Reference,id:number){
   const table=await loadExample(type)
   const base=fresh()
-  base.profile=preset(type);base.name=examples.find(e=>e.type===type&&e.id===id)!.name
+  base.profile=preset(type);base.name=examples.find(e=>e.type===type&&e.id===id)?.name??'UR5 · Episode '+id
   const {data,project}=await attach(base,table,table.mapping,table.fps)
   if(type==='ur5'){
    project.decisions=trainEpisodes.filter(e=>e.hold).map(e=>({id:e.id,action:'hold',instruction:e.instruction||e.hold,
@@ -98,7 +98,7 @@ export default function ProjectStudio(){
   once.current=true
   void library().then(store).catch(()=>warn('Browser storage unavailable. Download your project to keep changes.'))
   const id=new URLSearchParams(location.search).get('example')
-  if(id==='14'||id==='20'||id==='0')void guard('Loading recorded demonstrations',()=>example(id==='0'?'so101':'ur5',+id))
+  if(id!==null&&(id==='14'||id==='0'||trainEpisodes.some(e=>e.hold&&String(e.id)===id)))void guard('Loading recorded demonstrations',()=>example(id==='0'?'so101':'ur5',+id))
  },[])
  useEffect(()=>{
   if(!dirty)return
