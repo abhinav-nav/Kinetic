@@ -39,6 +39,17 @@ class Portable(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(ValueError, "60,000 frames"):
             run_project(bundle, Path(folder), lambda _: None)
 
+    def test_sustained_drift_despite_valid_individual_intervals(self):
+        bundle = fixture()
+        data = json.loads(bundle["telemetry"])
+        # Each interval is 1.25 ticks. Across the full episode the clock is wrong.
+        data["episodes"][2].update(times=[i / 16 for i in range(12)],
+                                   state=[[1]] * 12, action=[[1]] * 12)
+        bundle["telemetry"] = json.dumps(data)
+        bundle["project"]["snapshot"] = hashlib.sha256(bundle["telemetry"].encode()).hexdigest()
+        with tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(ValueError, "Episode 2.*sample rate"):
+            run_project(bundle, Path(folder), lambda _: None)
+
     def test_replay_and_trim(self):
         with tempfile.TemporaryDirectory() as folder:
             base=Path(folder)

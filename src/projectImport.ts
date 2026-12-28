@@ -68,6 +68,34 @@ export function csv(text:string){
   return Object.fromEntries(fields.map((k,j)=>[k,line[j].trim()])) as Row
  })
 }
+// Interleaved rows and camera resets make cross-episode deltas meaningless.
+// Use each episode's full span for rounded clocks, but avoid averaging away a
+// dropped frame in a short recording. The lower median preserves a real step.
+export function estimatedHz(rows:Row[],mapping:Mapping){
+ const episode=mapping.find(m=>m.role==='episode'),time=mapping.find(m=>m.role==='time')
+ if(!episode||!time)return
+ const clocks=new Map<string,number[]>(),scale=factor(time.unit)
+ for(const row of rows){
+  const key=row[episode.field].trim()
+  if(!clocks.has(key))clocks.set(key,[])
+  clocks.get(key)!.push(+row[time.field]*scale)
+ }
+ const middle=(values:number[])=>values.sort((a,b)=>a-b)[Math.floor((values.length-1)/2)]
+ const periods:number[]=[]
+ for(const times of clocks.values()){
+  if(times.length<2)continue
+  const steps=times.slice(1).map((t,i)=>t-times[i])
+  const typical=middle(steps)
+  if(!(typical>0))continue
+  const mean=(times.at(-1)!-times[0])/steps.length
+  periods.push(steps.some(dt=>Math.abs(dt/typical-1)>.5)?typical:mean)
+ }
+ if(!periods.length)return
+ const hz=1/middle(periods)
+ // Match the private worker's integer tolerance before converting seconds to frames.
+ const rounded=Math.abs(hz-Math.round(hz))<.001?Math.round(hz):Number(hz.toFixed(3))
+ if(rounded>=.1&&rounded<=2000)return rounded
+}
 function prepare(rows:Row[],source:Source,fps?:number,meta?:Meta[],names?:{states:string[],actions:string[]}):Table{
  if(!rows.length)invalid('Include at least one telemetry row.')
  checkProjectSize(rows.length,0)
@@ -76,12 +104,9 @@ function prepare(rows:Row[],source:Source,fps?:number,meta?:Meta[],names?:{state
  if(rows.some(r=>Object.keys(r).length!==keys.length||keys.some(k=>!Object.hasOwn(r,k))))invalid('Inconsistent vector dimensions or columns across rows. Export a fixed schema.')
  const mapping=defaultMap(rows[0])
  const field=(role:string)=>mapping.find(m=>m.role===role)
- const time=field('time'),rate=field('fps')
+ const rate=field('fps')
  if(!fps&&rate)fps=+rows[0][rate.field]
- if(!fps&&time&&rows.length>=2){
-  const dt=(+rows[1][time.field]-+rows[0][time.field])*factor(time.unit)
-  if(dt>0)fps=+((1/dt).toFixed(3))
- }
+ if(!fps)fps=estimatedHz(rows,mapping)
  if(names)for(const role of ['state','action'] as const){
   mapping.filter(m=>m.role===role).forEach((m,i)=>{m.name=names[role==='state'?'states':'actions'][i]??m.name})
  }
@@ -176,8 +201,19 @@ export function normalize(t:Table,mapping:Mapping,fps:number,validation?:string[
  }else if([...groups.values()].some(v=>!v))invalid('Complete all split assignments or leave them blank.')
  return {source:t.source.digest,fps,units:[...states,...actions].map(m=>m.unit),states:states.map(m=>m.name),actions:actions.map(m=>m.name),episodes}
 }
+// A sequence can pass every individual gap check yet run on a different clock.
+// Keep existing snapshots readable. Check new mappings here and fits in portable.py.
+export function checkCadence(data:Dataset){
+ for(const e of data.episodes){
+  const steps=e.times.length-1,span=e.times[steps]-e.times[0]
+  if(Math.abs(span*data.fps-steps)>Math.max(1,steps*.05))
+   invalid('Episode '+e.label+' averages '+Number((steps/span).toFixed(3))+' Hz. Check the '+data.fps+' Hz sample rate and time units, or resample all recordings at one rate.')
+ }
+ return data
+}
 export async function attach(p:Project,t:Table,map:Mapping,fps:number,reconnect=false,validation?:string[]){
  const data=normalize(t,map,fps,validation)
+ if(!reconnect)checkCadence(data)
  const snapshot=await sha(JSON.stringify(data))
  if(reconnect&&(snapshot!==p.snapshot||t.source.digest!==p.source.digest||JSON.stringify(p.split)!==JSON.stringify(splitOf(data))))
   invalid('Different data or split. Reconnect the original files or explicitly start a new dataset version.')

@@ -123,6 +123,32 @@ test('resumed run and profile comparisons ignore serialization order and workspa
   {fit:{...resumed.fit,trim:0}}
  ])assert.equal(sameRunSettings(project,{...resumed,...edit}),false)
 })
+test('sampling estimates use within-episode spans across rounded and interleaved clocks',async()=>{
+ const interleaved=async(unit:string,scale:number,hz:number)=>{
+  const rows=Array.from({length:301},(_,i)=>[1,2].map(id=>[id,Math.round(scale*(i/hz+id*10)),i,i+1].join(',')))
+  return local([new File(['episode,t_'+unit+',state,action\n'+rows.flat().join('\n')],'interleaved.csv')])
+ }
+ for(const [unit,scale,hz] of [['s',1,1],['ms',1e3,30],['us',1e6,50],['ns',1e9,29.97]] as const){
+  const t=await interleaved(unit,scale,hz)
+  assert.equal(t.fps,hz)
+  const {data}=await attach(fresh(),t,t.mapping,t.fps)
+  assert.equal(data.episodes[1].times.length,301)
+  assert(Math.abs(data.episodes[1].times[300]-20-300/hz)<.00001)
+ }
+ const gap=await local([new File(['episode,t_ms,state,action\n1,0,0,0\n1,40,1,1\n1,60,2,2'],'missing.csv')])
+ assert.equal(gap.fps,50)
+ assert.throws(()=>normalize(gap,gap.mapping,gap.fps),/timestamp gap at frame 1/)
+})
+test('a sustained rate mismatch cannot be hidden by the per-frame jitter tolerance',async()=>{
+ const t=await table()
+ for(const r of t.rows)if(r.run_id==='bench-4')r.t_ms=String(+r.t_ms*1.25)
+ await assert.rejects(attach(fresh(),t,t.mapping,t.fps),/bench-4 averages 16 Hz/)
+ const explicit=await local([new File(['episode,t_ms,fps,state,action\n1,0,50,1,1\n1,21,50,1,1\n1,40,50,1,1'],'clock.csv')])
+ assert.equal(explicit.fps,50)
+ await attach(fresh(),explicit,explicit.mapping,50)
+ explicit.rows[2].fps='40'
+ await assert.rejects(attach(fresh(),explicit,explicit.mapping,50),/Mixed sample rates/)
+})
 test('Frame, unit, group, and timestamp errors block fitting',async()=>{
  const t=await table(),read=()=>normalize(t,t.mapping,t.fps)
  t.rows[1].frame='0'

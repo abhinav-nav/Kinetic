@@ -62,6 +62,12 @@ def run_project(bundle, out, progress=print):
         require(len(e["times"]) == len(e["state"]) and all(
             abs((t - s) * data["fps"] - 1) <= 0.5 for s, t in zip(e["times"], e["times"][1:])),
             "Missing or irregular timestamps. Resample before fitting.")
+        # Match Studio's mapping check for sustained drift across a recording.
+        steps = len(e["times"]) - 1
+        require(steps >= 0, "Every episode needs timestamps.")
+        span = e["times"][-1] - e["times"][0]
+        require(abs(span * data["fps"] - steps) <= max(1, steps * .05),
+                f"Episode {e['label']} has a different sample rate. Check time units and remap the original files at one rate.")
         index[k] = e
         split[e["split"]].append(k)
         if e["split"] == "train":

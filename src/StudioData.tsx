@@ -5,7 +5,7 @@ import {zipSync,strToU8} from 'fflate'
 import {digest} from './fileDigest.ts'
 import {languages} from './operatorLanguages.ts'
 import {preset,roles,steps,saveAs,sha,splitOf,importDecisions,type Project,type Dataset,type Asset,type Profile} from './studioProject.ts'
-import {attach,normalize,inspect,splitFiles,kindOf,guess,local,partitionKey,validationGroups,type Table} from './projectImport.ts'
+import {attach,normalize,checkCadence,estimatedHz,inspect,splitFiles,kindOf,guess,local,partitionKey,validationGroups,type Table} from './projectImport.ts'
 import type {FileMap} from './StudioReview.tsx'
 import {num} from './StudioFit.tsx'
 export type Active={p:Project,d?:Dataset,t?:Table,files:FileMap,originals:File[]}
@@ -19,8 +19,10 @@ function MappingPanel({t,p,connected,apply,close}:{t:Table,p:Project,connected?:
   {key:partitionKey(connected.source,p.mapping),groups:validationGroups(connected)}:undefined)
  const held=selection?.key===key?selection.groups:undefined
  const [error,warn]=useState(''),[busy,wait]=useState(false)
+ const infer=!t.meta&&!mapping.some(m=>m.role==='fps')
+ const estimate=useMemo(()=>infer?estimatedHz(t.rows,mapping):undefined,[infer,t.rows,mapping])
  const check=useMemo(()=>{
-  try{return {d:normalize(t,mapping,fps,held)}}catch(e){return {error:(e as Error).message}}
+  try{return {d:checkCadence(normalize(t,mapping,fps,held))}}catch(e){return {error:(e as Error).message}}
  },[t,mapping,fps,held])
  const groups=[...new Set(check.d?.episodes.map(e=>e.group))]
  const validation=new Set(check.d?.episodes.filter(e=>e.split==='validation').map(e=>e.group))
@@ -34,6 +36,9 @@ function MappingPanel({t,p,connected,apply,close}:{t:Table,p:Project,connected?:
   <p>{t.meta?'The recording index fixes episode boundaries and the validation split. Check the rate and axes below.':'Group clips from one recording together. Without a group column, each episode is treated as independent. Check the sample rate and axis units.'}</p>
   {t.fileSplit&&<p>Training and validation come from your file names. Check the provided split below before locking.</p>}
   <label>Sample rate (Hz)<input type="number" min={.1} max={2000} step="any" value={fps} disabled={!!t.meta} onChange={e=>rate(+e.target.value)}/></label>
+  {infer&&(estimate?<div className="row"><small>Timestamps suggest {estimate} Hz. Confirm the rate against your recording settings.</small>
+   {estimate!==fps&&<button onClick={()=>rate(estimate)}>Use {estimate} Hz</button>}</div>:
+   <small>No rate detected. Enter the recording rate before locking the mapping.</small>)}
   {check.d&&<><p>{check.d.episodes.length} episodes · {groups.length} source groups · {check.d.states.length} state channels · {check.d.actions.length} actions</p>
    {selection&&selection.key!==key&&<p className="warn">Episode, group or split columns changed. Review the new validation groups before locking.</p>}
    {groups.length<2?<p className="warn">Review only. Training requires two independent source groups.</p>:<details>
