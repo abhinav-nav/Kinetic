@@ -129,6 +129,13 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
   }
   if(!cloud&&!tables.length&&!media.length)throw Error('Choose a CSV, JSONL, Parquet, LeRobot ZIP, project file or supported media file.')
   if(!cloud&&!tables.length&&media.length){
+   // A portable project already has telemetry. Its attachments can return separately.
+   if(reconnect&&p.source.kind!=='media'){
+    if(!d)throw Error('Reconnect the original telemetry first. You can include the matching evidence files or reconnect them afterwards.')
+    const linked=await matchEvidence(d,media)
+    if(linked.size===files.size)throw Error('These files are already linked. Choose a missing attachment from the evidence library.')
+    setActive({...active,files:linked});choose([]);return
+   }
    const m=await mediaProject(p,media)
    if(reconnect&&p.snapshot!==m.p.snapshot)throw Error('Reconnect the original media in the same order or start a new version.')
    if(reconnect)setActive({...m,p});else version(m)
@@ -143,12 +150,16 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
   const linked=linkClips?await plan.cameraFiles():[]
   return [...linked,...(folder?[]:media)]
  }
+ async function matchEvidence(data:Dataset,input:File[]){
+  const next=await fileAssets(data,input,p.assets,files)
+  if(next.assets.length!==p.assets.length)throw Error('Evidence differs. Reconnect only matching files, then attach new evidence.')
+  return next.files
+ }
  async function reconnectTable(batch:Table){
   const groups=normalize(batch,p.mapping,p.profile.fps).episodes.filter(e=>p.split.validation.includes(e.id)).map(e=>e.group)
   const {data}=await attach(p,batch,p.mapping,p.profile.fps,true,groups)
-  const newAssets=await fileAssets(data,await evidenceFiles(),p.assets,files)
-  if(newAssets.assets.length!==p.assets.length)throw Error('Evidence differs. Reconnect only matching files, then attach new evidence.')
-  setActive({p,d:data,t:batch,originals:tables,files:newAssets.files});choose([])
+  const linked=await matchEvidence(data,await evidenceFiles())
+  setActive({p,d:data,t:batch,originals:tables,files:linked});choose([])
  }
  const archive=async()=>{
   const raw=[...active.originals,...files.values()]
@@ -174,6 +185,7 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
    </div>
   </section>}
   {!table&&(!d||newVersion||missing)&&<section className="panel stack">
+   {reconnect&&d&&missing&&route==='Files'&&<p>Telemetry is connected. Select missing attachments in any order. Kinetic checks each file against the saved fingerprint.</p>}
    <div className="row">{(['Files','Hugging Face','LeRobot','Project'] as const).map(r=><button key={r} aria-pressed={route===r} onClick={()=>{choose([]);mode(r)}}>{r}</button>)}</div>
    {route==='Hugging Face'?<label>Public LeRobot dataset ID<input value={hf} onChange={e=>repo(e.target.value)} placeholder="owner/dataset or owner/dataset@revision"/></label>:<>
     {plan?<div className="row spread"><b>{pending.length===1?pending[0].name:'Selected LeRobot dataset'}</b>

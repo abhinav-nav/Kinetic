@@ -184,6 +184,9 @@ try{
  assert.equal((await run('so101')).counts.episodes,50)
  await fresh()
  await open('project.json')
+ await field('Import files').setInputFiles('public/assets/field-so101-0-0.mp4')
+ await click('Reconnect by fingerprint')
+ await page.getByText(/Reconnect the original telemetry first/).waitFor()
  await field('Import files').setInputFiles({name:'assembly.csv',mimeType:'text/csv',buffer:Buffer.from(readFileSync(input,'utf8').replace('0.02,','0.03,'))})
  await click('Reconnect by fingerprint')
  await page.getByText(/Different data or split/).waitFor()
@@ -194,6 +197,25 @@ try{
  assert.deepEqual((await run('reconnected')).models,b.models)
  await fresh()
  await open('assembly.kproject')
+ // Reconnect evidence in reverse order, without resupplying the telemetry.
+ const linked=async count=>page.getByText(new RegExp(count+' of 2 attachments linked')).waitFor()
+ const relink=async files=>{
+  await field('Import files').setInputFiles(files)
+  await click('Reconnect by fingerprint')
+ }
+ const view='public/assets/field-so101-0-0.mp4',brief='operator/kinetic-ur5-brief.pdf'
+ await linked(0)
+ await relink(view)
+ await linked(1)
+ await relink(view)
+ await page.getByText(/already linked/).waitFor()
+ await relink([brief,'public/assets/field-so101-0-1.mp4'])
+ await page.getByText(/Evidence differs/).waitFor()
+ await linked(1)
+ await relink(brief)
+ await linked(2)
+ await download('Export project','relinked.json')
+ assert.deepEqual(JSON.parse(readFileSync(out+'/relinked.json','utf8')),JSON.parse(config))
  await click('Train & compare')
  assert.deepEqual((await run('portable')).models,b.models)
  // Start with a fresh profile and an ordinary file, not a reference shortcut.

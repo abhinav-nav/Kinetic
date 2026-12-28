@@ -43,6 +43,8 @@ For review without telemetry, select up to 500 distinct recordings. Each file st
 
 When reopening a saved project select the same original files, with their original names and folder layout. A digest or split mismatch blocks reconnection. Creating a new dataset version clears the previous decisions and attachments. **Import decisions** replaces decisions from a project with the same data, split, evidence and robot profile. The current name and training settings stay in place. Available versions and run archives belong to the local browser profile. Saving retains private sample rows. Anyone with access to the same browser profile can see them.
 
+When you open a portable `.kproject`, the telemetry is already connected. Choose **Data → Files** and select the original camera clips or other evidence in any order. **Reconnect by fingerprint** checks their contents and keeps the saved episode assignments, offsets and decisions. You can reconnect one clip at a time. If any file in a batch differs, the whole batch stays unlinked. Use **Attach evidence** for new files.
+
 Studio identifies draft split ZIPs during mapping, training and in exported source details. These splits include unreviewed episodes. Studio reads the original tasks in the manifest and the root train and validation tables. The optional semantic proposals in the training folder stay separate from approved Studio decisions.
 
 ## Connections and privacy
