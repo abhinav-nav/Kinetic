@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowRight,Check,ChevronLeft,ChevronRight} from 'lucide-react'
 import {Trace} from './StudioFit.tsx'
 import {request,encode,type Access} from './operatorClient.ts'
@@ -36,9 +36,10 @@ function Numeric({ep,d,at,jump}:{ep:Episode,d:Dataset,at:number,jump:(n:number)=
  </>
 }
 type Props={p:Project,d:Dataset,pack?:Pack,files:FileMap,id:number,pick:(id:number)=>void,update:(p:Project)=>void,
+ onDraftChange:(pending:boolean)=>void,discard:()=>void,
  access:Access,voice:VoiceConfig,settings:()=>void,train:()=>void}
 type CheckResult={matched:boolean,proposal:string,observed:string[],confidence:number,calls:number,choice:string}
-export function StudioReview({p,d,pack,files,id,pick,update,access,voice,settings,train}:Props){
+export function StudioReview({p,d,pack,files,id,pick,update,onDraftChange,discard,access,voice,settings,train}:Props){
  const ep=d.episodes.find(e=>e.id===id)!,profile=p.profile
  const source=ep.task||profile.task
  const locked=ep.split==='validation',prior=p.decisions.find(x=>x.id===id)
@@ -62,6 +63,11 @@ export function StudioReview({p,d,pack,files,id,pick,update,access,voice,setting
  const [checked,confirm]=useState(false),[evidence,describe]=useState(prior?.evidence.startsWith('Recorded UR5 audit')?'':prior?.evidence??'')
  const [pending,wait]=useState(''),[notice,tell]=useState(''),[error,warn]=useState(''),[verdict,verified]=useState<CheckResult>()
  const [note,from]=useState(''),[action,setAction]=useState<Decision['action']>(prior?.action??(ref?'relabel':'keep'))
+ // Compare editable fields only. Inspecting cameras or scrubbing frames is read-only.
+ const fields=JSON.stringify([action,value,language,translation,reason,evidence,excerpt])
+ const [applied,setApplied]=useState(fields)
+ const draft=fields!==applied
+ useLayoutEffect(()=>onDraftChange(draft),[draft,onDraftChange])
  const busy=!!pending
  const label=action==='keep'?source.trim():(translation||value).trim()
  const rule=ref&&assess(ref,language==='en-IN'||translation||action==='keep'?label:'',excerpt)
@@ -93,6 +99,7 @@ export function StudioReview({p,d,pack,files,id,pick,update,access,voice,setting
   const edit:Decision={id,action,instruction,operator:action==='keep'?source:value.trim()||reason,language:(action==='keep'?profile.language:language) as Decision['language'],excerpt,reason:action==='hold'?reason:'',
    evidence:evidence.trim()||[hasRows?'Frame '+frame:'Media review',custom?.name??(cam&&pack?.cameras[camera]),note,verdict&&'Live camera check '+verdict.choice].filter(Boolean).join(' · ')}
   update({...p,decisions:[...p.decisions.filter(x=>x.id!==id),edit].sort((a,b)=>a.id-b.id)})
+  setApplied(fields)
   tell('Decision applied to this project. Save the project to retain it after closing the tab.');confirm(false)
  }
  const i=d.episodes.indexOf(ep)
@@ -179,7 +186,7 @@ export function StudioReview({p,d,pack,files,id,pick,update,access,voice,setting
        {verdict&&<p>Live Clef · {verdict.observed.join(' → ')}. Prism · {verdict.choice} ({(verdict.confidence*100).toFixed(1)}%). Model proposal · {verdict.proposal}. {verdict.calls} calls.</p>}</>}
       </section>
      })}
-     <section className="panel stack"><h2>Reviewer decision</h2>
+     <section className="panel stack"><h2 tabIndex={-1} id="review-decision">Reviewer decision</h2>
       <div className="row">{(['keep','relabel','hold'] as const).map(k=><button key={k} aria-pressed={k===action} disabled={busy} onClick={()=>{setAction(k);reset()}}>{k==='keep'?'Keep':k==='relabel'?'Relabel':'Hold'}</button>)}</div>
       {!profile.steps.includes('Translation')&&<label>Operator correction<textarea value={value} maxLength={240} onChange={e=>text(e.target.value)}/></label>}
       {action==='hold'?<label>Reason<input list="hold-reasons" value={reason} maxLength={256} onChange={e=>{reasoning(e.target.value);reset()}}/><datalist id="hold-reasons">{profile.reasons.split(',').map((s,i)=><option key={i}>{s.trim()}</option>)}</datalist></label>:<p>{label||'Enter a correction or choose Hold.'}</p>}
@@ -187,7 +194,7 @@ export function StudioReview({p,d,pack,files,id,pick,update,access,voice,setting
       <label className="check"><input type="checkbox" disabled={busy} checked={checked} onChange={e=>confirm(e.target.checked)}/>I checked this decision against the available evidence.</label>
       {p.assets.some(a=>a.id===id&&!files.has(a.digest))&&<p className="warn">Evidence files need to be reconnected in Data before editing this decision.</p>}
       <div className="row"><button className="primary" disabled={!checked||busy} onClick={save}><Check size={15}/> Apply decision</button>
-       {prior&&<button onClick={()=>{update({...p,decisions:p.decisions.filter(d=>d.id!==id)});reset()}}>Remove decision</button>}
+       {draft?<button disabled={busy} onClick={discard}>Discard draft</button>:prior&&<button onClick={()=>{update({...p,decisions:p.decisions.filter(d=>d.id!==id)});discard()}}>Remove decision</button>}
        {hasRows&&<button onClick={train}>Train & compare <ArrowRight size={14}/></button>}</div>
       {notice&&<p role="status">{notice}</p>}
      </section>

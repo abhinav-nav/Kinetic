@@ -39,7 +39,8 @@ export default function ProjectStudio(){
  const [pending,wait]=useState(''),[cancel,stop]=useState<()=>void>(),[progress,tell]=useState('')
  const [error,warn]=useState(''),[notice,say]=useState(''),[modified,changed]=useState(false),[attempt,refresh]=useState(0)
  const [draft,stage]=useState<Profile>()
- const dirty=modified||!!draft
+ const [reviewDraft,markReviewDraft]=useState(false)
+ const dirty=modified||!!draft||reviewDraft
  const once=useRef(false),guarded=useRef(false),picker=useRef<HTMLInputElement>(null)
  const {p,d,t}=current,active=enabled(connection,trial)
  const currentRun=runs.find(r=>r.id===which)??runs.find(r=>r.project.snapshot===p.snapshot)
@@ -59,7 +60,20 @@ export default function ProjectStudio(){
   update(next);stage(undefined)
   return next
  }
+ function leaveEpisode(){
+  if(!reviewDraft)return true
+  if(!window.confirm('Discard this unapplied review? Cancel to stay and apply your decision.'))return false
+  markReviewDraft(false)
+  return true
+ }
+ function pickEpisode(id:number){
+  if(id!==episode&&leaveEpisode())select(id)
+ }
+ function discardReview(){
+  markReviewDraft(false);refresh(n=>n+1)
+ }
  function go(next:Page){
+  if(page==='Review'&&next!==page&&!leaveEpisode())return
   if(page==='Robot & task'&&next!==page&&!applyProfile())return
   warn('');say('');show(next);window.scrollTo(0,0)
   if(next==='Connections'&&page!==next)prior(page)
@@ -208,7 +222,7 @@ export default function ProjectStudio(){
    {!!key&&!projectList&&<><ChevronRight className="crumb" size={15}/><input disabled={!!cancel} className="titleInput" value={p.name} maxLength={90} aria-label="Project name" onChange={e=>update({...p,name:e.target.value})}/></>}
    <div className="row right">
     <a className="docs" href={repo} rel="noreferrer" target="_blank">Python SDK ↗</a>
-    {!projectList&&key&&<button disabled={!!cancel} className="primary" onClick={save} title="Save settings, decisions and private policy archives containing sample rows on this device"><Save size={15}/>{saveCopy?'Save as copy':dirty?'Save project':'Saved'}</button>}
+    {!projectList&&key&&<button disabled={!!cancel||reviewDraft} className="primary" onClick={save} title={reviewDraft?'Apply or discard the review draft first.':'Save settings, decisions and private policy archives containing sample rows on this device'}><Save size={15}/>{saveCopy?'Save as copy':dirty?'Save project':'Saved'}</button>}
    </div>
   </header>
   <div className={projectList?'lobby':'workspace'}>
@@ -217,7 +231,7 @@ export default function ProjectStudio(){
      const Icon=icons[i]
      return <button key={name} aria-current={page===name?'page':undefined} disabled={!!cancel||name==='Review'&&!d} onClick={()=>go(name)}><Icon size={17}/>{name}</button>
     })}
-    <button disabled={!!cancel} onClick={()=>safe(()=>{
+    <button disabled={!!cancel||reviewDraft} onClick={()=>safe(()=>{
      const project=applyProfile()
      if(project)saveAs('project.json',config(project))
     })}><Download size={17}/>Export project</button>
@@ -229,7 +243,9 @@ export default function ProjectStudio(){
      <button disabled={!!cancel} className="plain mode" onClick={()=>go('Connections')}><KeyRound size={14}/>{connection.mode}{connection.mode==='Personal keys'&&!connection.consent?' · disabled':''}{connection.mode==='Shared trial'&&trial?' · '+trial.voice+' voice / '+trial.actions+' actions':''}</button>
     </div>}
     {connection.mode==='Shared trial'&&!trial&&!projectList&&page!=='Connections'&&<small>{checking?'Checking shared access…':'Shared access is unavailable. Use saved examples or connect your own account.'}</small>}
-    {(error||notice)&&<div className={'row spread '+(error?'warn':'success')} role={error?'alert':'status'}>{error||notice}<button aria-label="Dismiss" onClick={()=>{warn('');say('')}}><X size={14}/></button></div>}
+    {reviewDraft?<div className="row spread warn" role="status">Apply or discard your review before saving or exporting.
+     <button onClick={()=>document.getElementById('review-decision')?.focus()}>Go to decision</button>
+    </div>:(error||notice)&&<div className={'row spread '+(error?'warn':'success')} role={error?'alert':'status'}>{error||notice}<button aria-label="Dismiss" onClick={()=>{warn('');say('')}}><X size={14}/></button></div>}
     {projectList&&<>
      <div className="welcome"><div><small className="eyebrow">KINETIC STUDIO</small><h1>Robot learning projects</h1>
       <p className="intro">Start a new project with your own data, or open a recording below. Training runs in your browser.</p></div>
@@ -262,7 +278,7 @@ export default function ProjectStudio(){
      <p>The reference project starts with eight holds from a saved review. Edit a decision to change which demonstrations train the curated policy. All training episodes enter the unfiltered policy.</p>
      <div className="row">{p.decisions.filter(e=>e.action==='hold').map(e=><button key={e.id} onClick={()=>select(e.id)}>E{e.id} · {e.reason}</button>)}</div>
     </details>}
-    {page==='Review'&&d&&<StudioReview key={tabKey+':'+episode} p={p} d={d} pack={demo?t?.pack:undefined} files={current.files} id={episode} pick={select} update={update} access={active.access} voice={active.voice} settings={()=>go('Connections')} train={()=>go('Train & compare')}/>}
+    {page==='Review'&&d&&<StudioReview key={tabKey+':'+episode} p={p} d={d} pack={demo?t?.pack:undefined} files={current.files} id={episode} pick={pickEpisode} update={update} onDraftChange={markReviewDraft} discard={discardReview} access={active.access} voice={active.voice} settings={()=>go('Connections')} train={()=>go('Train & compare')}/>}
     {page==='Train & compare'&&<StudioFit key={currentRun?.id??tabKey} p={p} update={update} fit={fit} cancel={cancel} connected={!!d?.states.length} setup={area=>go(area)} progress={progress} run={currentRun} previous={prev} access={active.access} agent={active.agent} exportBundle={()=>safe(()=>saveAs('experiment.kproject',bundle()))}/>}
     {page==='History'&&<>
      <h1>Run history</h1><p className="intro">Open a result to inspect both checkpoints. Restoring a version requires reconnecting its original data.</p>

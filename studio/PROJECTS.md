@@ -35,7 +35,9 @@ Map a distinct episode ID, state and action columns. Map timestamps in s, ms, us
 
 Open **Robot & task** to choose a joint, Cartesian or mixed profile, explain the gripper, define objects, verbs, destinations, evidence and hold reasons and rearrange review sections. Units document the logged scale. Convert incompatible values upstream. The preset does not confer reference camera calibration on custom inputs.
 
-Saving, exporting or leaving **Robot & task** applies your profile edits. If a change would clear review decisions, Studio asks for confirmation. Choose **Discard profile edits** to keep the existing settings and decisions. In **Review**, confirm and apply each decision before leaving the episode. A saved relabel retains the operator correction and the reviewed instruction. Editing the operator text clears the old translation so you can check a fresh draft.
+Saving, exporting or leaving **Robot & task** applies your profile edits. If a change would clear review decisions, Studio asks for confirmation. Choose **Discard profile edits** to keep the existing settings and decisions.
+
+In **Review**, choose **Go to decision**, check the evidence and click **Apply decision** before saving or exporting. An unapplied edit stays in the open episode. If you try to leave, cancel the prompt to keep editing. **Discard draft** restores the last applied decision. A saved relabel retains the operator correction and the reviewed instruction. Editing the operator text clears the old translation so you can check a fresh draft.
 
 Attach local MP4 or WebM clips, short audio, text labels, photos or procedure PDFs. A unique episode token can propose a match. Check assignments manually. Set the camera offset to the time in the video at which telemetry starts. The operator controls which evidence to send for review. Attach supported recordings in formats your browser can decode. Media files are limited to 256 MiB each, speech to 1–15 seconds and 4 MB, dubs to 10 seconds and Document AI to a 2.8 MB English image or PDF of up to four pages.
 
