@@ -24,7 +24,7 @@ function MappingPanel({t,p,connected,apply,close}:{t:Table,p:Project,connected?:
  },[t,mapping,fps,held])
  const groups=[...new Set(check.d?.episodes.map(e=>e.group))]
  const validation=new Set(check.d?.episodes.filter(e=>e.split==='validation').map(e=>e.group))
- const fixed=!!t.meta||mapping.some(m=>m.role==='split'&&t.rows.some(r=>r[m.field]))
+ const fixed=!!t.meta||!!t.fileSplit||mapping.some(m=>m.role==='split'&&t.rows.some(r=>r[m.field]))
  function edit(i:number,m:Partial<Project['mapping'][number]>){
   map(mapping.map((c,j)=>i===j?{...c,...m}:c));warn('')
  }
@@ -32,6 +32,7 @@ function MappingPanel({t,p,connected,apply,close}:{t:Table,p:Project,connected?:
   <div className="row spread"><h2>Map channels</h2><button onClick={close}>Cancel</button></div>
   <small>{t.source.kind==='lerobot'?'LeRobot ZIP':t.source.label} · {num(t.rows.length)} rows · SHA-256 {t.source.digest.slice(0,12)}</small>
   <p>{t.meta?'The recording index fixes episode boundaries and the validation split. Check the rate and axes below.':'Group clips from one recording together. Without a group column, each episode is treated as independent. Check the sample rate and axis units.'}</p>
+  {t.fileSplit&&<p>Training and validation come from your file names. Check the provided split below before locking.</p>}
   <label>Sample rate (Hz)<input type="number" min={.1} max={2000} step="any" value={fps} disabled={!!t.meta} onChange={e=>rate(+e.target.value)}/></label>
   {check.d&&<><p>{check.d.episodes.length} episodes · {groups.length} source groups · {check.d.states.length} state channels · {check.d.actions.length} actions</p>
    {selection&&selection.key!==key&&<p className="warn">Episode, group or split columns changed. Review the new validation groups before locking.</p>}
@@ -48,7 +49,7 @@ function MappingPanel({t,p,connected,apply,close}:{t:Table,p:Project,connected?:
    <summary>Review channel mapping · {mapping.length} fields</summary>
   <div className="scroll ks-fields"><table><thead><tr><th>Source</th><th>Role</th><th>Axis name</th><th>Units</th><th>First two rows</th></tr></thead><tbody>
    {mapping.map((m,i)=><tr key={m.field}>
-    <td>{m.field}</td><td data-label="Role"><select aria-label={m.field+' role'} disabled={!!t.meta} value={m.role} onChange={e=>{
+    <td>{m.field}</td><td data-label="Role"><select aria-label={m.field+' role'} disabled={!!t.meta||m.field===t.fileSplit} value={m.role} onChange={e=>{
      const role=e.target.value as typeof m.role
      edit(i,{role,unit:role==='time'?'s':role==='action'||role==='state'?m.unit||'native':''})
     }}>{roles.map(k=><option key={k} value={k}>{labels[k]}</option>)}</select></td>

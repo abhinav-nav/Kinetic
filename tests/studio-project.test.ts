@@ -6,6 +6,38 @@ import {fresh,serialize,parseProject,openBundle,validateFit,importDecisions,same
 import manifest from '../studio/reference/decisions.json'
 
 const table=async(ext='csv')=>local([new File([readFileSync('studio/templates/assembly.'+ext)],'table.'+ext)])
+test('paired telemetry files preserve their validation IDs across import order and remapping',async()=>{
+ const row=(id:number)=>JSON.stringify({episode_index:id,state:[id],action:[id+1]})
+ const train=new File([[2,3,4].map(row).join('\n')],'train.jsonl')
+ const validation=new File([row(0)+'\n'+row(1)],'validation.jsonl')
+ for(const pair of [[train,validation],[validation,train]]){
+  const t=await local(pair)
+  assert.equal(t.fileSplit,'split')
+  const {project}=await attach(fresh(),t,t.mapping,t.fps,false,['4'])
+  assert.deepEqual(project.split,{train:[2,3,4],validation:[0,1]})
+  const legacy=t.mapping.filter(m=>m.role!=='split')
+  assert.deepEqual(validationGroups(normalize(t,legacy,t.fps,['4'])),['0','1'])
+ }
+ const plain=await local([train])
+ assert.equal(plain.fileSplit,undefined)
+ assert.deepEqual(validationGroups(normalize(plain,plain.mapping,plain.fps,['2'])),['2'])
+ const csv=new File(['episode_index,state.0,action.0\n0,0,1\n'],'val.csv')
+ const mixed=await local([csv,train])
+ assert.deepEqual(validationGroups(normalize(mixed,mixed.mapping,mixed.fps)),['0'])
+})
+test('paired files reject conflicting declarations, empty shards and malformed records by name',async()=>{
+ const data=(id:number,split:string)=>JSON.stringify({episode:id,group:'same',state:[1],action:[2],Split:split})
+ const training=new File([data(0,'train')],'train.jsonl')
+ const other=(s:string)=>new File([s],'validation.jsonl')
+ const pair=await local([training,other(data(1,'val'))])
+ assert.equal(pair.fileSplit,'Split')
+ assert.throws(()=>normalize(pair,pair.mapping,pair.fps),/same side/)
+ await assert.rejects(local([training,other(data(1,'train'))]),/validation\.jsonl.*conflicts/)
+ await assert.rejects(local([training,other('')]),/validation\.jsonl.*empty/)
+ await assert.rejects(local([training,other(' \n')]),/validation\.jsonl.*No telemetry rows/)
+ await assert.rejects(local([training,other('\n'+data(1,'val')+'\n\n{')]),/validation\.jsonl.*line 4/)
+ await assert.rejects(local([training,new File(['episode,state,action\n'],'part.csv')]),/part\.csv.*No telemetry rows/)
+})
 test('Portable custom data, units, digest, decision boundaries and no credential fields',async()=>{
  for(const ext of ['csv','jsonl']){
   const t=await table(ext)

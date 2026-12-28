@@ -9,7 +9,7 @@ import ur5 from '../studio/reference/decisions.json'
 
 type Row=Record<string,string>
 type Meta={id:number,group:string,task:string,split:'train'|'validation',first?:number,frames?:number}
-export type Table={rows:Row[],source:Source,mapping:Mapping,fps:number,meta?:Map<number,Meta>,pack?:Pack}
+export type Table={rows:Row[],source:Source,mapping:Mapping,fps:number,meta?:Map<number,Meta>,pack?:Pack,fileSplit?:string}
 // Channel names, units and other feature edits do not change recording membership.
 export function partitionKey(source:string,mapping:Mapping){
  const columns=mapping.filter(m=>m.role==='episode'||m.role==='group'||m.role==='split')
@@ -115,7 +115,8 @@ export function normalize(t:Table,mapping:Mapping,fps:number,validation?:string[
   if(fields(r).length>1)invalid('Use one '+r+' column.')
   return fields(r)[0]?.field
  }
- const eid=single('episode'),frame=single('frame'),time=single('time'),group=single('group'),split=single('split'),task=single('task'),rate=single('fps')
+ const eid=single('episode'),frame=single('frame'),time=single('time'),group=single('group'),split=single('split')??t.fileSplit,task=single('task'),rate=single('fps')
+ if(t.fileSplit&&split!==t.fileSplit)invalid('The training and validation files already define the split.')
  if(!eid)invalid('Assign an episode column. Each independent demonstration needs a distinct ID.')
  const states=fields('state'),actions=fields('action')
  for(const [kind,list] of [['state',states],['action',actions]] as const){
@@ -210,6 +211,30 @@ export function unpack(buf:ArrayBuffer,localSplit=false){
  }})
  return Object.entries(result).map(([name,bytes])=>new File([bytes.slice().buffer],name))
 }
+function filePartition(file:File){
+ const name=paths(file).match(/(?:^|\/)(train|validation|val)\.(?:csv|jsonl|parquet)$/i)?.[1]?.toLowerCase()
+ return name==='val'?'validation':name
+}
+async function readRows(file:File,previous:number):Promise<Row[]>{
+ if(/\.csv$/i.test(file.name))return csv(await file.text())
+ if(/\.jsonl$/i.test(file.name)){
+  const part:Row[]=[]
+  const lines=(await file.text()).split(/\r?\n/)
+  for(const [i,line] of lines.entries()){
+   if(!line.trim())continue
+   checkProjectSize(previous+part.length+1,0)
+   try{part.push(flat(JSON.parse(line)))}catch{invalid('Check the JSON object and vector fields on line '+(i+1)+'.')}
+  }
+  return part
+ }
+ if(/\.parquet$/i.test(file.name)){
+  const fileBuffer=await file.arrayBuffer(),metadata=parquetMetadata(fileBuffer)
+  checkProjectSize(Number(metadata.num_rows)+previous,0)
+  if(metadata.row_groups.reduce((n,g)=>n+Number(g.total_byte_size),0)>cap||metadata.row_groups.some(g=>g.columns.some(c=>c.file_path)))invalid('Choose smaller, self-contained Parquet shards.')
+  return (await parquetReadObjects({file:fileBuffer,metadata})).map(flat)
+ }
+ invalid('Unsupported telemetry file. Use CSV, JSONL or Parquet.')
+}
 export async function local(files:File[]):Promise<Table>{
  const size=files.reduce((n,f)=>n+f.size,0)
  if(!files.length||size>cap||files.length>512)invalid('Choose up to 512 files totaling 32 MiB, or use the private worker.')
@@ -244,30 +269,31 @@ export async function local(files:File[]):Promise<Table>{
   source.label=((draft?'Draft split with unreviewed episodes':'Kinetic split')+' · Original task labels · '+source.label).slice(0,256)
   fps=m.fps;names=m
  }
+ const partitions=new Set(batch.map(filePartition))
+ const paired=!meta&&partitions.has('train')&&partitions.has('validation')
  const rows:Row[]=[]
  for(const file of batch){
+  if(/(?:^|\/)manifest\.json$/i.test(file.name))continue
+  const name=paths(file).slice(-160)
   let part:Row[]
-  if(/\.csv$/i.test(file.name))part=csv(await file.text())
-  else if(/\.jsonl$/i.test(file.name))part=(await file.text()).trim().split(/\r?\n/).filter(s=>s.trim()).map((s,i)=>{
-   try{return flat(JSON.parse(s))}catch{return invalid('Check the JSON object and vector fields on line '+(i+1)+'.')}
-  })
-  else if(/\.parquet$/i.test(file.name)){
-   const fileBuffer=await file.arrayBuffer(),metadata=parquetMetadata(fileBuffer)
-   checkProjectSize(Number(metadata.num_rows)+rows.length,0)
-   if(metadata.row_groups.reduce((n,g)=>n+Number(g.total_byte_size),0)>cap||metadata.row_groups.some(g=>g.columns.some(c=>c.file_path)))invalid('Choose smaller, self-contained Parquet shards.')
-   part=(await parquetReadObjects({file:fileBuffer,metadata})).map(flat)
-  }else if(/manifest\.json$/i.test(file.name))continue
-  else invalid('Unsupported telemetry file. Use CSV, JSONL or Parquet.')
-  const split=paths(file).match(/(?:^|\/)(train|validation)\.csv$/i)?.[1]?.toLowerCase()
+  try{
+   if(!file.size)invalid('This file is empty. Choose a complete file or remove it from the selection.')
+   part=await readRows(file,rows.length)
+   if(!meta&&!part.length)invalid('No telemetry rows. Choose a complete file or remove it from the selection.')
+  }catch(e){invalid(name+' · '+(e instanceof Error?e.message:'Unable to read this file.'))}
+  const split=filePartition(file)
   if(meta&&!split)invalid('Use train.csv and validation.csv from this split.')
-  if(split&&(meta||batch.length>1))for(const r of part){
-   if(r.split&&r.split!==split)invalid('Partition conflicts with file name.')
-   r.split=split
+  if(split&&(meta||paired||batch.length>1&&/\.csv$/i.test(file.name)))for(const r of part){
+   const key=Object.keys(r).find(k=>k.toLowerCase()==='split')??'split'
+   if(r[key]&&r[key]!==split&&!(r[key]==='val'&&split==='validation'))invalid(name+' · Partition conflicts with file name.')
+   r[key]=split
   }
   checkProjectSize(part.length+rows.length,0)
   for(const row of part)rows.push(row)
  }
- return prepare(rows,source,fps,meta,names)
+ const table=prepare(rows,source,fps,meta,names)
+ if(paired)table.fileSplit=table.mapping.find(m=>m.role==='split')?.field
+ return table
 }
 export async function inspect(input:string|File){
  if(typeof input!=='string'){
