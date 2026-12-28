@@ -92,6 +92,14 @@ try{
  await shot('manual')
  if(!process.env.STUDIO_CHECK_ORIGIN){
   await click('Connections')
+  await page.getByText('Run an exported project in Python').click()
+  await text('python replay_project.py experiment.kproject worker.zip')
+  for(const [name,filename] of [['Download replay_project.py','replay_project.py'],['Python wheel · 1.1.0','kinetic_policy_client-1.1.0-py3-none-any.whl']]){
+   const download=page.getByRole('link',{name,exact:true})
+   assert.equal(await download.getAttribute('href'),'/templates/'+filename)
+   assert(await download.getAttribute('download')!==null)
+   assert(existsSync(base+'/templates/'+filename))
+  }
   await click('Personal keys')
   await field('Inference API key').fill('mock-personal-credential')
   await page.getByLabel(/I can share/).check()

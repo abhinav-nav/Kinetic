@@ -63,8 +63,21 @@ export function StudioConnections({c,update,trial}:{c:Connection,update:(c:Conne
      })}>Create private analyst</button><small>{status.create}</small></div>}
    </section>
   </>}
-  <section className="panel stack"><h2>Private worker</h2><p>Use your workspace key only on your own machine as <code>KINETIC_KEY</code>. It authenticates the Python SDK to your worker. This public page never asks for it.</p>
-  <a href="https://github.com/abhinav-nav/Kinetic/blob/main/studio/PROJECTS.md" target="_blank" rel="noreferrer">Configure a private worker ↗</a>
-  <div className="row"><a download href="/templates/kinetic_policy_client-1.1.0-py3-none-any.whl">Python wheel · 1.1.0</a><a download href="/templates/replay_project.py">Run example</a></div></section>
+  <section className="panel stack">
+   <h2>Private worker</h2>
+   <p>Use the Python SDK to refit a project on your own worker. Training in this browser needs no setup.</p>
+   <div className="row"><a download href="/templates/kinetic_policy_client-1.1.0-py3-none-any.whl">Python wheel · 1.1.0</a><a download href="/templates/replay_project.py">Download replay_project.py</a></div>
+   <details>
+    <summary>Run an exported project in Python</summary>
+    <div className="stack">
+     <p>Choose <b>Train &amp; compare → Export with telemetry</b>. Put the .kproject and both downloads in one folder.</p>
+     <p><a href="https://github.com/abhinav-nav/Kinetic/blob/main/studio/DEVELOPMENT.md" target="_blank" rel="noreferrer">Start a private worker ↗</a> on this computer at <code>http://127.0.0.1:4181</code> or set <code>KINETIC_URL</code> to your own worker. Set <code>KINETIC_KEY</code> privately to reuse a workspace. A blank key starts a new workspace.</p>
+     <p>Run these commands from the download folder. The script sends settings, numeric telemetry and review text to the worker you choose.</p>
+     <code>python -m pip install kinetic_policy_client-1.1.0-py3-none-any.whl</code>
+     <code>python replay_project.py experiment.kproject worker.zip</code>
+     <small>Choose a new output filename for each run. Add --delete to remove the worker copy after a verified download.</small>
+    </div>
+   </details>
+  </section>
  </>
 }

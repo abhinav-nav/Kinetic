@@ -84,7 +84,20 @@ python -m studio.verify_export replay.zip
 
 The browser uses WebAssembly and NumPy 2.0.2. Native training may produce small numerical differences. The verification command replays both saved checkpoints with trusted local code. Never execute files from an untrusted ZIP.
 
-For a private run, install the SDK from this repository or the 1.1.0 wheel. Set KINETIC_URL to your worker origin and KINETIC_KEY to its workspace key using your private environment. The [example](replay_project.py) submits the project, waits, predicts and downloads. Press Ctrl+C to cancel while waiting. Add --delete to remove the completed worker run after download.
+### Replay with the Python SDK
+
+Browser training works without Python. To use the SDK, [start the private worker](DEVELOPMENT.md) first. The client defaults to `http://127.0.0.1:4181`. For another worker, set `KINETIC_URL` to its HTTPS origin. Set `KINETIC_KEY` privately to reuse an existing workspace. Without a key, each invocation creates a separate workspace.
+
+Download the Python wheel and [replay script](replay_project.py) from **Studio → Connections → Private worker**. In **Train & compare**, choose **Export with telemetry**. From the folder containing all three files, run the following commands with Python 3.10 or later.
+
+```sh
+python -m pip install kinetic_policy_client-1.1.0-py3-none-any.whl
+python replay_project.py experiment.kproject worker.zip
+```
+
+The script submits the numeric data, settings and review text to your worker, then waits, predicts and downloads both policies. Use a new output filename for each run. Press Ctrl+C to cancel while waiting. Add `--delete` to remove the completed worker run after a verified download. Run `python replay_project.py --help` for usage, even before installing the SDK.
+
+From the source checkout you can also install the SDK directly and run the example.
 
 ```sh
 python -m pip install ./studio/sdk
