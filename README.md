@@ -2,7 +2,7 @@
 
 **Which demonstrations should a robot learn from?** A robot picks up a red cylinder. Did it pick it up for the first time, or did it recover a displaced object? The answer can depend on what happened in the previous recording. Kinetic connects the cameras and action logs, checks each proposed instruction against the evidence and measures the effect of excluding a demonstration.
 
-**[Open Kinetic Studio](https://kinetic-policy-studio.vercel.app/studio)** · [Try the UR5 voice review](https://kinetic-policy-studio.vercel.app/studio?example=14) · [Project guide](studio/PROJECTS.md) · [Studio release results](docs/studio-release.md)
+**[Open Kinetic Studio](https://kinetic-policy-studio.vercel.app/studio)** · [Try the UR5 voice review](https://kinetic-policy-studio.vercel.app/studio?example=14) · [Project guide](studio/PROJECTS.md) · [Studio release results](docs/studio-release.md) · [Ten-seed UR5 results](studio/reference/PAIRED.md)
 
 [Train in your browser](https://kinetic-policy-studio.vercel.app/train) · [Watch the 60-second live Sarvam run](https://drive.google.com/file/d/1UQ4Q87GlfszfkUh2olfrhBmThhJAG0Ep/view) · [Review episode 14](https://kinetic-policy-studio.vercel.app/?station&set=ur5&episode=14&labels) · [Python client](studio/sdk/README.md)
 
