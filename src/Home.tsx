@@ -125,6 +125,7 @@ function Top(){
    <a href="#overview" className="home-logo" onClick={()=>toggle(false)} aria-label="Kinetic home"><Brand/></a>
    <nav aria-label="Main" id="home-nav" className={menu?'shown':''} onClick={()=>toggle(false)}>
     {sections.map(k=><a key={k} href={'#'+k.toLowerCase()} aria-current={current===k?'location':undefined}>{k}</a>)}
+    {full&&<a href="/demo">Demo · 90s</a>}
     {full?<a href="https://github.com/abhinav-nav/Kinetic">GitHub <ArrowUpRight/></a>:<a href="/?station=projects">Projects</a>}
     {full?null:<a href="/?station&set=ur5">Trajectory audit <ArrowUpRight/></a>}
    </nav>

@@ -23,6 +23,16 @@ async function open(path,width=1400,height=960){
   if(p==='/api/operator')return route.fulfill({json:{trial:{voice:4,actions:7,expires:Date.now()+99999}}})
   const file=root+'/public'+(p==='/'?'/index.html':p.includes('.')?p:p+'.html')
   if(!existsSync(file))return route.fulfill({status:404})
+  if(file.endsWith('.mp4')){
+   const raw=readFileSync(file)
+   const range=/^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range||'')
+   if(range){
+    const start=Number(range[1]),end=Math.min(raw.length-1,range[2]?Number(range[2]):raw.length-1)
+    if(start>end)return route.fulfill({status:416})
+    return route.fulfill({status:206,body:raw.subarray(start,end+1),contentType:'video/mp4',
+     headers:{'Accept-Ranges':'bytes','Content-Range':'bytes '+start+'-'+end+'/'+raw.length}})
+   }
+  }
   return route.fulfill({path:file,headers:file.endsWith('.html')?{'Content-Security-Policy':csp}:{}})
  })
  await page.goto(origin+path,{waitUntil:'domcontentloaded'})
@@ -94,6 +104,20 @@ try{
   await play(20)
   await button('Pause recording').click()
   await shot(p,'home-'+w)
+  if(w===1400||w===390){
+   const demo=p.getByRole('link',{name:'Demo · 90s',exact:true})
+   if(w===390)await p.getByRole('button',{name:'Open menu'}).click()
+   assert.equal(await demo.getAttribute('href'),'/demo')
+   if(w===390)await p.getByRole('button',{name:'Close menu'}).click()
+   const watch=await open('/demo',w,930)
+   assert.equal(await watch.getByRole('link',{name:/Run it yourself/}).getAttribute('href'),'/run')
+   await watch.waitForFunction(()=>document.querySelector('video')?.readyState>=1,null,{timeout:35000})
+   assert.equal(await watch.locator('video').evaluate(el=>Math.round(el.duration)),90)
+   await watch.locator('video').evaluate(el=>{el.muted=true;el.currentTime=42;void el.play()})
+   await watch.waitForFunction(()=>document.querySelector('video').currentTime>42.25,null,{timeout:20000})
+   await shot(watch,'demo-'+w)
+   await watch.close()
+  }
   if(w===1400||w===390){
    await button('Switch to global camera').click()
    await button('Switch to wrist camera').click()

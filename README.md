@@ -1,6 +1,6 @@
 # Kinetic
 
-**[Run a training comparison in one click](https://kinetic-policy-studio.vercel.app/run)** · [See the evidence](https://kinetic-policy-studio.vercel.app/) · [Explore ALOHA results](https://kinetic-policy-studio.vercel.app/#aloha)
+**[Run a training comparison in one click](https://kinetic-policy-studio.vercel.app/run)** · [Watch the 90-second demo](https://kinetic-policy-studio.vercel.app/demo) · [See the evidence](https://kinetic-policy-studio.vercel.app/) · [Explore ALOHA results](https://kinetic-policy-studio.vercel.app/#aloha)
 
 Open the first link in a modern browser. Kinetic loads a pinned UR5 recording set, checks a saved Sarvam review and trains locally with and without episode 20. The first run downloads a 14 MB Python worker plus the example data. No sign-in, microphone, API key, cloud compute or hardware needed. The two policy bundles, comparison and reusable project download together. This is a what-if analysis. The saved review stays unchanged.
 

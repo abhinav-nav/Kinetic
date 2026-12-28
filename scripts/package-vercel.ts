@@ -26,6 +26,7 @@ copyFileSync('.runtime/studio-web/'+wheel,out+'/templates/'+wheel)
 copyFileSync('studio/replay_project.py',out+'/templates/replay_project.py')
 copyFileSync(source+'/favicon.svg',out+'/favicon.svg')
 cpSync('operator/samples',out+'/operator',{recursive:true})
+copyFileSync('operator/demo.html',out+'/demo.html')
 copyFileSync('operator/reviewer.txt',out+'/operator/reviewer.txt')
 copyFileSync('operator/kinetic-ur5-brief.pdf',out+'/kinetic-ur5-brief.pdf')
 writeFileSync(out+'/index.html',readFileSync(source+'/index.html','utf8').replace('data-studio="browser"','data-studio="browser" data-operator="yes"'))
@@ -35,7 +36,7 @@ config.outputDirectory='public'
 config.functions={'api/operator.mjs':{maxDuration:60},'api/fit.py':{maxDuration:60,includeFiles:'studio/**',excludeFiles:'public/**'}}
 for(const rule of config.headers)rule.headers=rule.headers.filter((h:{key:string})=>h.key!=='Permissions-Policy')
 config.headers.push({source:'/(.*)',headers:[{key:'Permissions-Policy',value:'microphone=(self), camera=(), geolocation=()'}]})
-config.headers.push({source:'/(review|cloud|studio|run)',headers:[{key:'Content-Security-Policy',value:"default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:"}]})
+config.headers.push({source:'/(review|cloud|studio|run|demo)',headers:[{key:'Content-Security-Policy',value:"default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:"}]})
 writeFileSync(root+'/vercel.json',JSON.stringify(config,null,2))
 for(const [route,name,title] of [['run','ComparisonRun','Policy comparison'],['studio','ProjectStudio','Studio'],['cloud','CloudFit','Cloud fit'],['review','OperatorReview','Operator review']]){
  const result=await build({stdin:{contents:"import {createRoot} from 'react-dom/client'; import App from './src/"+name+".tsx'; createRoot(document.getElementById('root')).render(<App/>)",resolveDir:process.cwd(),loader:'tsx'},bundle:true,platform:'browser',define:{KINETIC_WORKER:JSON.stringify(worker)},format:'esm',target:'es2022',minify:true,jsx:'automatic',loader:{'.woff2':'file'},metafile:true,outdir:out+'/assets',entryNames:route+'-[hash]'})

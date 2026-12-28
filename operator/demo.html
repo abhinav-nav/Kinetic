@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kinetic · From wrist camera to policy in 90 seconds</title>
+<meta name="description" content="Watch a robot demonstration review, local policy training and a test across three ALOHA tasks. Then run it yourself in your browser.">
+<link rel="icon" href="/favicon.svg">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f3;color:#0e2920;font:16px/1.5 'Helvetica Neue',Arial,sans-serif}
+header,section,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{background:white;border-bottom:1px solid #d4dfd8;padding:15px 5%}a{color:#075540;text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:4px}
+header a:first-child{font-size:28px;letter-spacing:-.065em;color:#122720;display:flex;align-items:center;gap:9px;font-weight:500}
+svg{width:30px;height:28px}header .go{background:#095c47;color:white;padding:11px 17px;border-radius:7px;font-size:15px}
+main{max-width:1010px;margin:26px auto 55px;padding:0 4%}
+@media(min-width:1140px){main{padding:0 20px}}
+h1{font-size:clamp(25px,3.2vw,42px);line-height:1.15;letter-spacing:-.052em;font-weight:500;margin:0}
+section{margin-bottom:19px}code{font:13px monospace;color:#456258}video{width:100%;aspect-ratio:1440/1010;max-height:70vh;display:block;background:#0b2e26;border-radius:13px;box-shadow:0 14px 38px -26px #06291f91}
+footer{margin:20px 0 15px;padding-bottom:17px;border-bottom:1px solid #d4dfd8}p{font-size:15px;color:#50625b}summary{cursor:pointer}
+@media(max-width:540px){header .go{font-size:14px;padding:10px 11px}header a:first-child{font-size:23px}footer{font-size:14px}video{border-radius:8px}}
+</style>
+</head>
+<body>
+<header><a href="/"><svg viewBox="0 0 39 34" aria-hidden="true"><path fill="currentColor" d="M0 32 11 2H17L6 32Z M11 32 22 2H28L17 32Z M22 32 33 2H39L28 32Z"/></svg>Kinetic</a><a class="go" href="/run">Run it yourself ↗</a></header>
+<main>
+<section><h1>From wrist camera to policy</h1><code>90 seconds · Captioned</code></section>
+<video aria-label="A captioned walkthrough of Kinetic, from a UR5 label review to policy comparison" src="/operator/kinetic-90.mp4#t=0.1" controls playsinline preload="metadata"></video>
+<footer><a href="/studio">Open Studio ↗</a><a href="/#aloha">Explore all 45 ALOHA runs ↗</a><a download="Kinetic-90s.mp4" href="/operator/kinetic-90.mp4">Download video ↓</a></footer>
+<p>Recorded on the live site with narration by Sarvam Bulbul. The label review uses saved Sarvam responses. Both training jobs ran in the browser. These results measure offline prediction error. Physical task success remains untested.</p>
+<details><summary>Read the walkthrough</summary>
+<p>One word puts a robot demonstration in question. Sarvam Clef identifies red, then blue. Sarvam 105B proposes “return” and Prism checks the object order and destination. Kinetic checks episode 19 and finds no earlier grip to justify that verb.</p>
+<p>Restoring episode 20 changes which movements train the policy. It adds 522 frames. Error falls by 0.67% compared with keeping eight clips on hold for this seed. The policy trained on all the data still performs best.</p>
+<p>On 149 additional ALOHA episodes, a rule that removes the sharpest changes in motor commands increases prediction error in 39 of 45 runs. You can inspect the individual trials, open the project or train from your own data.</p>
+</details>
+<p>UR5 recordings by <a href="https://huggingface.co/datasets/EvntCN/ur5-pickplace-2obj">EvntCN</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, converted for Kinetic. <a href="https://github.com/abhinav-nav/Kinetic/blob/main/studio/reference/ALOHA.md">ALOHA sources and method ↗</a></p>
+</main>
+</body>
+</html>
