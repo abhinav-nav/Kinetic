@@ -73,6 +73,15 @@ export function parseProject(text:string){
  if(!parsed.success)throw Error('Invalid project file. Check the version, split and review fields. Extra fields are blocked.')
  return parsed.data
 }
+export function importDecisions(current:Project,text:string):Project{
+ // Validate both sides in schema order. Live profiles and attachments can be
+ // constructed in a different property order from their serialized versions.
+ const saved=parseProject(text)
+ const active=schema.parse(current)
+ const context=(p:Project)=>JSON.stringify([p.snapshot,p.source.digest,p.split,p.assets,p.profile])
+ if(!active.snapshot||context(active)!==context(saved))throw Error('Source, split, evidence or robot profile differs.')
+ return {...current,decisions:saved.decisions}
+}
 export function checked(p:Project,d:Dataset){
  const exact=(o:unknown,keys:string)=>o&&typeof o==='object'&&Object.keys(o).sort().join(' ')===keys
  if(!exact(d,'actions episodes fps source states units')||!Array.isArray(d.episodes)||!d.episodes.length||d.episodes.length>500||

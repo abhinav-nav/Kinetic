@@ -4,7 +4,7 @@ import {ArrowDown,ArrowRight,ArrowUp,Check,FolderOpen,Upload,X} from 'lucide-rea
 import {zipSync,strToU8} from 'fflate'
 import {digest} from './fileDigest.ts'
 import {languages} from './operatorLanguages.ts'
-import {preset,roles,steps,saveAs,sha,splitOf,parseProject,serialize,type Project,type Dataset,type Asset,type Profile} from './studioProject.ts'
+import {preset,roles,steps,saveAs,sha,splitOf,importDecisions,type Project,type Dataset,type Asset,type Profile} from './studioProject.ts'
 import {attach,normalize,inspect,splitFiles,kindOf,guess,local,partitionKey,validationGroups,type Table} from './projectImport.ts'
 import type {FileMap} from './StudioReview.tsx'
 import {num} from './StudioFit.tsx'
@@ -228,11 +228,9 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
     {(files.size>0||active.originals.length>0)&&<button onClick={()=>guard('Packing original files',archive)}>Export with original files</button>}</div>
     <small>Multiple camera views, audio, PDF or photo procedures, text instructions. Up to 256 MiB per local attachment. Original-file ZIP includes connected files only.</small>
     {restore&&<label>Replace decisions from matching project.json<input type="file" accept=".json" onChange={e=>{
-     const file=e.currentTarget.files?.[0]
+     const file=e.currentTarget.files?.[0];e.currentTarget.value=''
      if(file)guard('Validating decisions',async()=>{
-      const other=parseProject(await file.text())
-      if(other.snapshot!==p.snapshot||JSON.stringify(p.split)!==JSON.stringify(other.split)||JSON.stringify(p.assets)!==JSON.stringify(other.assets)||JSON.stringify(other.profile)!==JSON.stringify(p.profile))throw Error('Source, split, evidence or robot profile differs.')
-      setActive({...active,p:{...p,decisions:other.decisions}});restoreMode(false)
+      setActive({...active,p:importDecisions(p,await file.text())});restoreMode(false)
      })
     }}/></label>}
     {p.assets.map((a,i)=><div className="attachment" key={a.digest}>

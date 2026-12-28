@@ -41,7 +41,9 @@ Attach local MP4 or WebM clips, short audio, text labels, photos or procedure PD
 
 For review without telemetry, select up to 500 distinct recordings. Each file starts an episode. To reopen a media project, select the original recordings in the same order. Training requires state and action telemetry.
 
-When reopening a saved project select the same original files, with their original names and folder layout. A digest or split mismatch blocks reconnection. Creating a new dataset version clears the previous decisions and attachments. **Import decisions** accepts another matching project configuration. Available versions and run archives belong to the local browser profile. Saving retains private sample rows. Anyone with access to the same browser profile can see them.
+When reopening a saved project select the same original files, with their original names and folder layout. A digest or split mismatch blocks reconnection. Creating a new dataset version clears the previous decisions and attachments. **Import decisions** replaces decisions from a project with the same data, split, evidence and robot profile. The current name and training settings stay in place. Available versions and run archives belong to the local browser profile. Saving retains private sample rows. Anyone with access to the same browser profile can see them.
+
+Studio identifies draft split ZIPs during mapping, training and in exported source details. These splits include unreviewed episodes. Studio reads the original tasks in the manifest and the root train and validation tables. The optional semantic proposals in the training folder stay separate from approved Studio decisions.
 
 ## Connections and privacy
 

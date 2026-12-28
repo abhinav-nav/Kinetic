@@ -240,6 +240,8 @@ export async function local(files:File[]):Promise<Table>{
   }
   if(m.rows!==meta.reduce((n,e)=>n+e.frames!,0))invalid('Split row count mismatch.')
   for(const key of ['train','validation'])if(m[key]!=null&&m[key]!==meta.filter(e=>e.split===key).length)invalid('Partition count mismatch.')
+  const draft=m.draft||m.items.some((e:{split:string,decision?:string})=>e.split!=='omit'&&e.decision==='pending')
+  source.label=((draft?'Draft split with unreviewed episodes':'Kinetic split')+' · Original task labels · '+source.label).slice(0,256)
   fps=m.fps;names=m
  }
  const rows:Row[]=[]

@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {attach,loadExample,local,normalize,partitionKey,validationGroups} from '../src/projectImport.ts'
-import {fresh,serialize,parseProject,openBundle,validateFit} from '../src/studioProject.ts'
+import {fresh,serialize,parseProject,openBundle,validateFit,importDecisions} from '../src/studioProject.ts'
 import manifest from '../studio/reference/decisions.json'
 
 const table=async(ext='csv')=>local([new File([readFileSync('studio/templates/assembly.'+ext)],'table.'+ext)])
@@ -43,6 +43,31 @@ test('a custom partition follows recordings through feature edits and stays scop
   assert.notEqual(key,partitionKey(source,renamed.map(c=>c.role==='task'?{...c,role}:c)))
  }
 })
+test('decision import handles serialized field order and still requires matching source, split, profile and evidence',async()=>{
+ const t=await table()
+ const {project}=await attach(fresh(),t,t.mapping,t.fps)
+ project.profile.robot='Bench'
+ project.assets.push({kind:'camera',id:0,file:'episode_0.mp4',name:'Wrist',offset:0,digest:'a'.repeat(64)})
+ const saved=structuredClone(project)
+ saved.decisions.push({id:0,action:'hold',operator:'Recheck',instruction:'Recheck',language:'en-IN',reason:'Recheck',evidence:'Frame 3',excerpt:''})
+ const text=serialize(saved)
+ project.name='Another run'
+ project.fit.epochs=5
+ const copied=importDecisions(project,text)
+ assert.deepEqual(copied,{...project,decisions:saved.decisions})
+ assert.equal(project.decisions.length,0)
+ for(const mismatch of [
+  {source:{...project.source,digest:'b'.repeat(64)}},
+  {snapshot:'c'.repeat(64)},
+  {split:{train:[0,1,3],validation:[2]}},
+  {profile:{...project.profile,robot:'Different'}},
+  {assets:[{...project.assets[0],id:1}]},
+  {assets:[{...project.assets[0],offset:1}]},
+  {assets:[]}
+ ])assert.throws(()=>importDecisions({...project,...mismatch},text),/differs/)
+ saved.decisions[0].id=3
+ assert.throws(()=>importDecisions(project,JSON.stringify(saved)),/Invalid project/)
+})
 test('Frame, unit, group, and timestamp errors block fitting',async()=>{
  const t=await table(),read=()=>normalize(t,t.mapping,t.fps)
  t.rows[1].frame='0'
@@ -70,11 +95,14 @@ test('Both pinned examples train on the intended recordings',async(t)=>{
 test('Kinetic partition keeps the trimmed frame origin and ignores auxiliary files',async()=>{
  const {zipSync,strToU8}=await import('fflate')
  const items=[0,1].map(i=>({episode:i,group:'g'+i,task:'Stack tile',first:2,endExclusive:4,rows:2,split:i?'validation':'train'}))
- const manifest={version:'kinetic.split.v1',train:1,validation:1,actions:['target'],states:['pose'],fps:10,rows:4,items}
+ const manifest={version:'kinetic.split.v1',train:1,validation:1,actions:['target'],states:['pose'],fps:10,rows:4,items,draft:true}
  const partition=(i:number)=>strToU8('episode_index,frame_index,timestamp,state.0,action.0\n'+i+',2,0.2,1,2\n'+i+',3,0.3,3,4\n')
  const source=()=>new File([zipSync({'train.csv':partition(0),'validation.csv':partition(1),'manifest.json':strToU8(JSON.stringify(manifest)),
   'review.json':strToU8('{}'),'training/train.csv':partition(1),'read_training.py':strToU8('ignored')}).slice().buffer],'split.zip')
  const t=await local([source()])
+ assert.match(t.source.label,/Draft split with unreviewed episodes/)
+ manifest.draft=false
+ assert.doesNotMatch((await local([source()])).source.label,/Draft split/)
  const {project,data}=await attach(fresh(),t,t.mapping,t.fps)
  assert.deepEqual(project.split,{train:[0],validation:[1]})
  assert.deepEqual(data.episodes[1].times,[.2,.3])
