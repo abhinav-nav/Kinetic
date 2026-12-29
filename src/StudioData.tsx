@@ -2,11 +2,10 @@ import {robotArchive,robotFolder,type RobotArchive} from './robotArchive.ts'
 import {useMemo,useState} from 'react'
 import {ArrowDown,ArrowRight,ArrowUp,Check,FolderOpen,Upload,X} from 'lucide-react'
 import {zipSync,strToU8} from 'fflate'
-import {digest} from './fileDigest.ts'
 import {languages} from './operatorLanguages.ts'
-import {preset,roles,steps,saveAs,sha,splitOf,importDecisions,type Project,type Dataset,type Asset,type Profile} from './studioProject.ts'
-import {attach,normalize,checkCadence,estimatedHz,inspect,splitFiles,kindOf,guess,local,partitionKey,validationGroups,type Table} from './projectImport.ts'
-import type {FileMap} from './StudioReview.tsx'
+import {preset,roles,steps,saveAs,assetKey,importDecisions,type Project,type Dataset,type Asset,type Profile} from './studioProject.ts'
+import {attach,normalize,checkCadence,estimatedHz,inspect,splitFiles,local,partitionKey,validationGroups,type Table} from './projectImport.ts'
+import {fileAssets,matchEvidence,mediaProject,type FileMap} from './projectEvidence.ts'
 import {num} from './StudioFit.tsx'
 export type Active={p:Project,d?:Dataset,t?:Table,files:FileMap,originals:File[]}
 const size=(bytes:number)=>bytes<1e6?(bytes/1e3).toFixed(1)+' KB':(bytes/1e6).toFixed(2)+' MB'
@@ -70,52 +69,6 @@ function MappingPanel({t,p,connected,apply,close}:{t:Table,p:Project,connected?:
   }}>{p.snapshot?'Create version and clear decisions':'Lock mapping & split'} <Check size={15}/></button>
  </section>
 }
-async function fileAssets(d:Dataset|undefined,input:File[],current:Asset[],map:FileMap){
- const assets=current.slice(),files=new Map(map)
- for(const [i,file] of input.entries()){
-  if(file.size>256*1024*1024||!file.size)throw Error('Use a nonempty attachment up to 256 MiB per file.')
-  const hash=await digest(await file.arrayBuffer())
-  if(!assets.some(a=>a.digest===hash)){
-   const kind=kindOf(file)
-   const id=d?guess(file.name,d.episodes):i
-   assets.push({kind,id,file:file.name,name:file.name.slice(0,72),offset:0,digest:hash})
-  }
-  files.set(hash,file)
- }
- if(assets.length>512)throw Error('Attach up to 512 files.')
- return {assets,files}
-}
-async function mediaDataset(p:Project,recordings:Asset[]):Promise<Dataset>{
- const episodes=recordings.map((a,id)=>({id,task:'',label:a.file,group:String(id),state:[],action:[],times:[],split:'train' as const}))
- const source=await sha(JSON.stringify(recordings.map(a=>a.digest)))
- return {source,units:[],fps:p.profile.fps,states:[],actions:[],episodes}
-}
-export async function mediaProject(p:Project,input:File[],reconnect=false){
- if(!reconnect&&input.length>500)throw Error('Choose up to 500 recordings per media project.')
- const {assets,files}=await fileAssets(undefined,input,[],new Map())
- if(assets.length!==input.length)throw Error('Duplicate recordings detected. Select each recording only once and inspect the files again.')
- if(reconnect){
-  // The original recordings define the episodes. Later evidence is optional
-  // and can return in any order without changing those episode identities.
-  const originals=p.assets.slice(0,p.split.train.length)
-  let d=await mediaDataset(p,originals)
-  if(await sha(JSON.stringify(d))!==p.snapshot){
-   // If an original was removed from the evidence list, verify the old ordered
-   // recording set against the saved snapshot without reattaching removed files.
-   d=await mediaDataset(p,assets)
-   if(await sha(JSON.stringify(d))!==p.snapshot)throw Error('Reconnect the original recordings in their original order, without extra evidence.')
-   for(const hash of files.keys())if(!p.assets.some(a=>a.digest===hash))files.delete(hash)
-  }else{
-   if(assets.some(a=>!p.assets.some(saved=>saved.digest===a.digest)))throw Error('Evidence differs. Reconnect only matching files, then attach new evidence.')
-   if(originals.some(a=>!files.has(a.digest)))throw Error('Select all '+originals.length+' original recordings together. Extra evidence can be added later.')
-  }
-  return {p,d,files,originals:[]}
- }
- const d=await mediaDataset(p,assets)
- const snapshot=await sha(JSON.stringify(d))
- const media:Project={...p,split:splitOf(d),source:{kind:'media',label:'Media review',digest:d.source},snapshot,mapping:[],assets,decisions:[]}
- return {p:media,d,files,originals:[]}
-}
 const accept='.mp4,.webm,.mov,.wav,.mp3,.m4a,.ogg,.pdf,.txt,.png,.jpg,.jpeg'
 export function StudioData({active,setActive,version,review,robot,guard,importProject,example,config}:{
  active:Active,setActive:(a:Active)=>void,version:(a:Active)=>void,review:(id?:number)=>void,robot:()=>void,guard:(message:string,f:()=>Promise<void>)=>void,
@@ -132,12 +85,12 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
  const reconnect=!!p.snapshot&&!newVersion
  const sourceLabel=route==='Hugging Face'?'Public dataset ID only → Kinetic on Vercel → Hugging Face':cloud?'Telemetry ZIP and metadata only → Kinetic on Vercel · 2,800,000 bytes max':'On this device · no upload'
  const choose=(list:File[])=>{select(list);prepare(undefined);prepared(undefined);link(false);if(list[0]?.name.endsWith('.kproject')||list[0]?.name.endsWith('.json')&&list.length===1)mode('Project')}
- const missing=p.assets.some(a=>!files.has(a.digest))
+ const missing=p.assets.some(a=>!files.has(assetKey(a)))
  const assetEdit=(idx:number,next?:Asset)=>{
   const old=p.assets[idx],ids=[next?.id,old.id]
   const assets=next?p.assets.map((a,j)=>j===idx?next:a):p.assets.filter((_,j)=>j!==idx)
   const updated=new Map(files)
-  if(!next)updated.delete(old.digest)
+  if(!next)updated.delete(assetKey(old))
   setActive({...active,files:updated,p:{...p,assets,decisions:p.decisions.filter(v=>!ids.includes(v.id))}})
  }
  async function connect(){
@@ -157,7 +110,7 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
   if(!cloud&&!tables.length&&media.length){
    // Once the base dataset is connected, additional evidence can return separately.
    if(reconnect&&d){
-    const linked=await matchEvidence(d,media)
+    const linked=await matchEvidence(p.assets,media,files)
     if(linked.size===files.size)throw Error('These files are already linked. Choose a missing attachment from the evidence library.')
     setActive({...active,files:linked});choose([]);return
    }
@@ -175,15 +128,10 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
   const linked=linkClips?await plan.cameraFiles():[]
   return [...linked,...(folder?[]:media)]
  }
- async function matchEvidence(data:Dataset,input:File[]){
-  const next=await fileAssets(data,input,p.assets,files)
-  if(next.assets.length!==p.assets.length)throw Error('Evidence differs. Reconnect only matching files, then attach new evidence.')
-  return next.files
- }
  async function reconnectTable(batch:Table){
   const groups=normalize(batch,p.mapping,p.profile.fps).episodes.filter(e=>p.split.validation.includes(e.id)).map(e=>e.group)
   const {data}=await attach(p,batch,p.mapping,p.profile.fps,true,groups)
-  const linked=await matchEvidence(data,await evidenceFiles())
+  const linked=await matchEvidence(p.assets,await evidenceFiles(),files)
   setActive({p,d:data,t:batch,originals:tables,files:linked});choose([])
  }
  const archive=async()=>{
@@ -250,7 +198,7 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
    <small>Templates contain generated fixture alignment data. For large jobs, use the <a target="_blank" rel="noreferrer" href="https://github.com/abhinav-nav/Kinetic/blob/main/studio/PROJECTS.md">private worker</a>. <a href="/cloud">Cloud fit</a> uses six epochs on Vercel.</small>
   </section>}
   {table&&<MappingPanel t={table} p={p} connected={d} close={()=>prepare(undefined)} apply={({project,data})=>guard('Linking sources',async()=>{
-   const next=await fileAssets(data,await evidenceFiles(),[],new Map())
+   const next=await fileAssets(data,await evidenceFiles())
    version({d:data,t:table,p:{...project,assets:next.assets},files:next.files,originals:tables})
    choose([]);start(false)
   })}/>}
@@ -274,8 +222,9 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
       setActive({...active,p:importDecisions(p,await file.text())});restoreMode(false)
      })
     }}/></label>}
-    {p.assets.map((a,i)=><div className="attachment" key={a.digest}>
-     <small>{a.kind} · {a.file} · {files.has(a.digest)?'linked':'reconnect'}</small>
+    {p.assets.map((a,i)=><div className="attachment" key={assetKey(a)}>
+     <small>{a.kind} · {a.file} · {files.has(assetKey(a))?'linked':'reconnect'}
+      {p.assets.some(b=>a!==b&&a.digest===b.digest)&&<strong> · Same content as another attachment. Check the episode and keep the original filename.</strong>}</small>
      <label>Episode<select aria-label={a.file+' episode'} value={a.id??''} onChange={e=>assetEdit(i,{...a,id:e.target.value===''?null:+e.target.value})}><option value="">Assign…</option>
       {d.episodes.map(ep=><option key={ep.id} value={ep.id}>{ep.label}</option>)}</select></label>
      <label>Name<input maxLength={72} value={a.name} onChange={e=>assetEdit(i,{...a,name:e.target.value})}/></label>

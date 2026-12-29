@@ -5,10 +5,10 @@ import {request,encode,type Access} from './operatorClient.ts'
 import {languages} from './operatorLanguages.ts'
 import {assess,trainEpisodes} from './operatorRules.ts'
 import SpokenReview,{type VoiceConfig} from './SpokenReview.tsx'
-import type {Project,Dataset,Decision,Episode,Asset} from './studioProject.ts'
+import type {FileMap} from './projectEvidence.ts'
+import {assetKey,type Project,type Dataset,type Decision,type Episode,type Asset} from './studioProject.ts'
 import type {Pack} from './field.ts'
 
-export type FileMap=Map<string,File>
 export function useURL(file?:File){
  const [url,set]=useState('')
  useEffect(()=>{
@@ -81,13 +81,13 @@ function EpisodeEvidence({p,d,pack,files,id,update,onDraftChange,discard,access,
  const locked=ep.split==='validation',prior=p.decisions.find(x=>x.id===id)
  const ref=pack&&p.source.kind==='ur5'?trainEpisodes.find(e=>e.id===id):undefined
  const so=!!pack&&p.source.kind==='so101'
- const assets=p.assets.filter(a=>a.id===id&&files.has(a.digest))
+ const assets=p.assets.filter(a=>a.id===id&&files.has(assetKey(a)))
  const cams=assets.filter(a=>a.kind==='camera'),docs=assets.filter(a=>a.kind==='document'||a.kind==='notes'),notes=assets.filter(a=>a.kind==='audio')
  const [camera,select]=useState(ref?1:0),[docIndex,selectDoc]=useState(0),[audio,chooseAudio]=useState(0)
  const [frame,setFrame]=useState(ref?.picks[0]?.frame??0),vid=useRef<HTMLVideoElement>(null)
  const cam=pack?.episodes.find(e=>e.id===id)?.cameras[camera]
  const custom=cams[camera-(pack?.cameras.length??0)]
- const url=useURL(custom&&files.get(custom.digest))
+ const url=useURL(custom&&files.get(assetKey(custom)))
  const src=cam?'/assets/'+cam.file:url
  const offset=custom?.offset??0
  const [value,type]=useState(prior?.evidence.startsWith('Recorded UR5 audit')?'':prior?.operator??''),[language,setLanguage]=useState<string>(prior?.language??profile.language)
@@ -109,9 +109,9 @@ function EpisodeEvidence({p,d,pack,files,id,update,onDraftChange,discard,access,
  const label=action==='keep'?source.trim():(translation||value).trim()
  const rule=ref&&assess(ref,language==='en-IN'||translation||action==='keep'?label:'',excerpt)
  const hasRows=ep.times.length>0
- const doc=docs[docIndex],docFile=doc&&files.get(doc.digest)
+ const doc=docs[docIndex],docFile=doc&&files.get(assetKey(doc))
  const docURL=useURL(docFile)
- const attachedAudio=notes[audio]&&files.get(notes[audio].digest)
+ const attachedAudio=notes[audio]&&files.get(assetKey(notes[audio]))
  const seek=(n:number)=>{
   n=Math.min(Math.max(n,0),ep.times.length-1)
   setFrame(n)
@@ -127,7 +127,7 @@ function EpisodeEvidence({p,d,pack,files,id,update,onDraftChange,discard,access,
  }
  function save(){
   if(!checked||busy||locked)return
-  if(p.assets.some(a=>a.id===id&&!files.has(a.digest)))return warn('Reconnect or remove the missing evidence in Data before changing this decision.')
+  if(p.assets.some(a=>a.id===id&&!files.has(assetKey(a))))return warn('Reconnect or remove the missing evidence in Data before changing this decision.')
   const instruction=action==='hold'?value.trim()||source||reason:rule?.instruction||label
   if(!instruction||action==='hold'&&!reason.trim())return warn('Provide a label or a reason for the hold.')
   if(action!=='hold'&&(rule&&!rule.pass||verdict?.matched===false))return warn('Review the camera check or hold this demonstration.')
@@ -219,7 +219,7 @@ function EpisodeEvidence({p,d,pack,files,id,update,onDraftChange,discard,access,
       {action==='hold'?<label>Reason<input list="hold-reasons" value={reason} maxLength={256} onChange={e=>{reasoning(e.target.value);reset()}}/><datalist id="hold-reasons">{profile.reasons.split(',').map((s,i)=><option key={i}>{s.trim()}</option>)}</datalist></label>:<p>{label||'Enter a correction or choose Hold.'}</p>}
       <label>Evidence note<input placeholder="Frame or observation" value={evidence} maxLength={512} onChange={e=>{describe(e.target.value);reset()}}/></label>
       <label className="check"><input type="checkbox" disabled={busy} checked={checked} onChange={e=>confirm(e.target.checked)}/>I checked this decision against the available evidence.</label>
-      {p.assets.some(a=>a.id===id&&!files.has(a.digest))&&<p className="warn">Evidence files need to be reconnected in Data before editing this decision.</p>}
+      {p.assets.some(a=>a.id===id&&!files.has(assetKey(a)))&&<p className="warn">Evidence files need to be reconnected in Data before editing this decision.</p>}
       <div className="row"><button className="primary" disabled={!checked||busy} onClick={save}><Check size={15}/> Apply decision</button>
        {draft?<button disabled={busy} onClick={discard}>Discard draft</button>:prior&&<button onClick={()=>{update({...p,decisions:p.decisions.filter(d=>d.id!==id)});discard()}}>Remove decision</button>}
        {hasRows&&<button onClick={train}>Train & compare <ArrowRight size={14}/></button>}</div>

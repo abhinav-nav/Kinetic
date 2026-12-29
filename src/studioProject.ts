@@ -23,6 +23,9 @@ const profile=z.strictObject({
 const decision=z.strictObject({id,action:z.enum(['hold','keep','relabel']),instruction:sentence,operator:sentence,
  language:profile.shape.language,excerpt:sentence,reason:sentence,evidence:sentence})
 const source=z.strictObject({kind:z.enum(['local','ur5','so101','hf','media','empty','lerobot']),digest:z.union([hash,z.literal('')]),label:short})
+// The fingerprint identifies the bytes. A filename identifies a particular
+// attachment when multiple recordings share an identical procedure.
+export const assetKey=(a:{digest:string,file:string})=>a.digest+':'+a.file
 const asset=z.strictObject({id:id.nullable(),file:short,digest:hash,offset:z.number().min(-86400).max(86400),name:short,kind:z.enum(['camera','audio','document','notes'])})
 export const schema=z.strictObject({
  version:z.literal('kinetic.project.v1'),name:z.string().trim().min(1).max(90),source,profile,
@@ -31,7 +34,7 @@ export const schema=z.strictObject({
  split:z.strictObject({train:z.array(id).max(500),validation:z.array(id).max(500)}),decisions:z.array(decision).max(500)
 }).superRefine((p,ctx)=>{
  const {train,validation}=p.split,all=[...train,...validation]
- if(all.length>500||new Set(all).size!==all.length||new Set(p.decisions.map(d=>d.id)).size!==p.decisions.length||
+ if(new Set(p.assets.map(assetKey)).size!==p.assets.length||all.length>500||new Set(all).size!==all.length||new Set(p.decisions.map(d=>d.id)).size!==p.decisions.length||
  p.decisions.some(d=>!train.includes(d.id)||!d.instruction.trim()||!d.operator.trim()||!d.evidence.trim()||d.action==='hold'&&!d.reason.trim())||
  (all.length>0&&!p.snapshot)||p.assets.some(a=>a.id!==null&&!all.includes(a.id)))
  ctx.addIssue({code:'custom',message:'Invalid split, evidence or training decision. Validation cannot be edited.'})
