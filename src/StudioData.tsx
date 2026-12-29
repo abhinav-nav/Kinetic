@@ -1,3 +1,4 @@
+import {droppedFiles,projectSelection} from './projectFiles.ts'
 import {robotArchive,robotFolder,type RobotArchive} from './robotArchive.ts'
 import {useMemo,useState} from 'react'
 import {ArrowDown,ArrowRight,ArrowUp,Check,FolderOpen,Upload,X} from 'lucide-react'
@@ -84,7 +85,12 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
  const cloud=route==='Hugging Face'||!!plan
  const reconnect=!!p.snapshot&&!newVersion
  const sourceLabel=route==='Hugging Face'?'Public dataset ID only → Kinetic on Vercel → Hugging Face':cloud?'Telemetry ZIP and metadata only → Kinetic on Vercel · 2,800,000 bytes max':'On this device · no upload'
- const choose=(list:File[])=>{select(list);prepare(undefined);prepared(undefined);link(false);if(list[0]?.name.endsWith('.kproject')||list[0]?.name.endsWith('.json')&&list.length===1)mode('Project')}
+ const {projects,data:withoutProjects,mixed}=projectSelection(pending)
+ const choose=(list:File[])=>{
+  select(list);prepare(undefined);prepared(undefined);link(false)
+  if(list.length===1&&projectSelection(list).projects.length)mode('Project')
+  else if(list.length&&route==='Project')mode('Files')
+ }
  const missing=p.assets.some(a=>!files.has(assetKey(a)))
  const assetEdit=(idx:number,next?:Asset)=>{
   const old=p.assets[idx],ids=[next?.id,old.id]
@@ -94,6 +100,7 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
   setActive({...active,files:updated,p:{...p,assets,decisions:p.decisions.filter(v=>!ids.includes(v.id))}})
  }
  async function connect(){
+  if(mixed)throw Error('Open one saved project separately from your data.')
   if(route==='Project'){await importProject(pending[0]);return}
   if(!cloud){
    const zip=tables.find(f=>/\.zip$/i.test(f.name))
@@ -167,8 +174,14 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
    {route==='Hugging Face'?<label>Public LeRobot dataset ID<input value={hf} onChange={e=>repo(e.target.value)} placeholder="owner/dataset or owner/dataset@revision"/></label>:<>
     {plan?<div className="row spread"><b>{pending.length===1?pending[0].name:'Selected LeRobot dataset'}</b>
      <button onClick={()=>choose([])}>Choose different files</button>
-    </div>:<div className="drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();choose([...e.dataTransfer.files])}}>
-     <Upload/><h3>{route==='Project'?'Open a configuration or portable project':route==='LeRobot'?'LeRobot v2.1 or v3.0':'Drop files here'}</h3>
+    </div>:<div className="drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{
+     e.preventDefault()
+     guard('Reading dropped files',async()=>{
+      choose([])
+      choose(await droppedFiles(e.dataTransfer))
+     })
+    }}>
+     <Upload/><h3>{route==='Project'?'Open a configuration or portable project':route==='LeRobot'?'LeRobot v2.1 or v3.0':'Drop files or a folder here'}</h3>
      <p>{route==='Project'?'project.json or .kproject':route==='LeRobot'?'Choose the original ZIP or folder with meta and data. Cameras stay on your device.':'CSV, JSONL, Parquet, LeRobot ZIP, Kinetic split, media or a folder.'}</p>
      <div className="row">
       <label className="file">Choose files<input type="file" aria-label="Import files" multiple accept={route==='Project'?'.json,.kproject':'.csv,.jsonl,.parquet,.zip,.json,.kproject,'+accept} onChange={e=>{choose([...e.currentTarget.files??[]]);e.target.value=''}}/></label>
@@ -177,6 +190,15 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
     </div>}
     {pending.length>0&&!plan&&<div className="lines">{pending.slice(0,6).map((f,i)=><small key={i}>{f.webkitRelativePath||f.name} · {size(f.size)} · {f.name.split('.').at(-1)?.toUpperCase()}</small>)}{pending.length>6&&<small>+ {pending.length-6} more files</small>}</div>}
    </>}
+   {mixed&&<div className="stack warn" role="alert">
+    <p>Open one project at a time. {withoutProjects.length?'Reconnect the original files after opening it, or keep only the data to inspect a dataset.':'Select a single project file to continue.'}</p>
+    <div className="lines">{projects.slice(0,3).map((f,i)=><small key={i}>{f.webkitRelativePath||f.name}</small>)}</div>
+    <div className="row">
+     {projects.length===1&&<button onClick={()=>choose(projects)}>Keep project only</button>}
+     {!!withoutProjects.length&&<button onClick={()=>choose(withoutProjects)}>Keep data only</button>}
+     <button onClick={()=>choose([])}>Clear selection</button>
+    </div>
+   </div>}
    {plan&&<div className="stack ks-transfer" aria-label="LeRobot conversion preview">
     <h3>LeRobot dataset detected</h3>
     <p>Only the {plan.members.length} telemetry and metadata files below will go to Kinetic on Vercel. The original archive stays on this device.</p>
@@ -191,7 +213,7 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
    <p>{sourceLabel} · {cloud?'30,000 rows, 500 episodes, 32 axes per vector. Converted data returns here for training.':'32 MiB · 60,000 rows · 500 episodes · 32 axes per vector · 2 million values total.'}</p>
    {newVersion&&<p className="warn">The new version starts without previous decisions or attachments. Save to retain project history.</p>}
    <div className="row">
-    <button disabled={route==='Hugging Face'?!hf.trim():!pending.length||cloud&&!tables.length} className="primary" onClick={()=>guard(cloud?'Converting telemetry':'Checking files on this device',connect)}>
+    <button disabled={route==='Hugging Face'?!hf.trim():mixed||!pending.length||cloud&&!tables.length} className="primary" onClick={()=>guard(cloud?'Converting telemetry':'Checking files on this device',connect)}>
      {route==='Project'?'Open project':cloud?'Send for conversion':route==='LeRobot'||folder?'Inspect files':reconnect?'Reconnect by fingerprint':'Inspect files'} <ArrowRight size={15}/></button>
     <a href="/templates/assembly.csv" download>CSV template</a><a href="/templates/assembly.jsonl" download>JSONL template</a>
    </div>

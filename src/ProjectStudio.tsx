@@ -141,7 +141,7 @@ export default function ProjectStudio(){
  async function imported(file:File){
   if(!file||file.size>64*1024**2)throw Error('Choose a project export of up to 64 MiB.')
   const text=await file.text()
-  const {project,data}=file.name.endsWith('.kproject')?await openBundle(text):{project:parseProject(text),data:undefined}
+  const {project,data}=/\.kproject$/i.test(file.name)?await openBundle(text):{project:parseProject(text),data:undefined}
   config(project)
   if(clearForNew())replace({...empty(project),d:data},'Data')
  }

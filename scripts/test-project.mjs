@@ -2,7 +2,8 @@
 import {chromium} from 'playwright-core'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
-import {readFileSync,existsSync,mkdirSync} from 'node:fs'
+import {readFileSync,existsSync,mkdirSync,writeFileSync} from 'node:fs'
+import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 import {unzipSync,strFromU8} from 'fflate'
 const root='.runtime/kinetic-vercel',base=root+'/public',out='.runtime/project-tests'
@@ -244,7 +245,13 @@ try{
  await click('Train & compare')
  assert.deepEqual((await run('reconnected')).models,b.models)
  await fresh()
- await open('assembly.kproject')
+ await click('Upload dataset')
+ await field('Import files').setInputFiles([input,out+'/assembly.kproject'])
+ await page.getByRole('alert').filter({hasText:/Open one project/}).waitFor()
+ assert(await button('Inspect files').isDisabled())
+ await click('Keep project only')
+ await click('Open project')
+ await text('Evidence library')
  // Reconnect evidence in reverse order, without resupplying the telemetry.
  const linked=async count=>page.getByText(new RegExp(count+' of 2 attachments linked')).waitFor()
  const relink=async files=>{
@@ -322,7 +329,21 @@ try{
  await page.getByText(/missing frame 4/).waitFor()
  assert(await button('Lock mapping & split').isDisabled())
  await click('Cancel')
- await field('Import files').setInputFiles(file('robot.csv',samples.csv))
+ // Exercise the browser's directory API with an actual filesystem drop.
+ const folder=resolve(out,'so101')
+ mkdirSync(folder+'/run',{recursive:true})
+ writeFileSync(folder+'/run/robot.csv',samples.csv)
+ const drop=page.locator('.drop')
+ await drop.scrollIntoViewIfNeeded()
+ const box=await drop.boundingBox()
+ const cdp=await page.context().newCDPSession(page)
+ try{
+  for(const type of ['dragEnter','dragOver','drop']){
+   await cdp.send('Input.dispatchDragEvent',{type,x:box.x+10,y:box.y+10,data:{items:[],files:[folder,resolve(out,'project.json')],dragOperationsMask:1}})
+  }
+ }finally{await cdp.detach()}
+ await page.getByText(/so101\/run\/robot\.csv/).waitFor()
+ await click('Keep data only')
  await click('Inspect files')
  await text('Map channels')
  const validation=page.getByRole('checkbox',{name:'1',exact:true})

@@ -17,7 +17,7 @@ These policies estimate recorded actions from current and past state. The scores
 
 ## Bring your own robot
 
-Start **[Upload dataset](https://kinetic-policy-studio.vercel.app/studio?new=1)** or **New project**. Click the name in the header to rename it. Select files or a folder in **Data**. The [CSV](templates/assembly.csv) and [JSONL](templates/assembly.jsonl) templates are generated fixtures with four independent sessions at 20 Hz. They demonstrate the schema only.
+Start **[Upload dataset](https://kinetic-policy-studio.vercel.app/studio?new=1)** or **New project**. Click the name in the header to rename it. Drag files or a dataset folder into **Data**. The **Folder** button also works when your browser cannot drop directories. Keep the original folder name and layout when reconnecting. Open a saved project separately from its data. If you selected both together, choose **Keep project only**, open it, then reconnect the original files. Choose **Keep data only** to inspect the dataset independently. The [CSV](templates/assembly.csv) and [JSONL](templates/assembly.jsonl) templates are generated fixtures with four independent sessions at 20 Hz. They demonstrate the schema only.
 
 | Input | Route and limits |
 | --- | --- |
