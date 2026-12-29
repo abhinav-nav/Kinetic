@@ -1,7 +1,7 @@
 import test,{beforeEach} from 'node:test'
 import assert from 'node:assert/strict'
 import {IDBFactory} from 'fake-indexeddb'
-import {library,ProjectConflict,ProjectStorageError,type Saved} from '../src/studioRuns.ts'
+import {library,ProjectConflict,ProjectStorageError,type Run,type Saved} from '../src/studioRuns.ts'
 import {fresh} from '../src/studioProject.ts'
 
 beforeEach(()=>{globalThis.indexedDB=new IDBFactory()})
@@ -55,4 +55,57 @@ test('a stale delete cannot discard edits, and a stale save cannot silently revi
  assert.deepEqual(await library(updated.id,updated.time),[])
  await assert.rejects(library(updated,updated.time),ProjectConflict)
  assert.deepEqual(await library(),[])
+})
+
+
+const withPolicy=():Saved=>{
+ const saved=original()
+ const archive=new Blob([Uint8Array.of(80,75,3,4,0,128,255)],{type:'application/zip'})
+ saved.runs=[{id:'run',time:99,archive,report:{} as Run['report'],project:saved.project}]
+ return saved
+}
+
+async function rawProject(write?:Saved){
+ const req=indexedDB.open('kinetic-projects-v1',1)
+ const db=await new Promise<IDBDatabase>((resolve,reject)=>{
+  req.onsuccess=()=>resolve(req.result)
+  req.onerror=()=>reject(req.error)
+ })
+ try{
+  const tx=db.transaction('projects',write?'readwrite':'readonly')
+  const store=tx.objectStore('projects')
+  if(write)store.put(write)
+  const read=store.get('shared')
+  return await new Promise<{runs:{archive:unknown}[]}>((resolve,reject)=>{
+   tx.oncomplete=()=>resolve(read.result)
+   tx.onabort=()=>reject(tx.error)
+  })
+ }finally{db.close()}
+}
+
+test('policy history stores plain buffers for private WebKit and reopens existing Blob archives',async()=>{
+ const entry=withPolicy()
+ const expected=await entry.runs[0].archive.arrayBuffer()
+ await library()
+ await rawProject(entry)
+ const [legacy]=await library()
+ assert.deepEqual(await legacy.runs[0].archive.arrayBuffer(),expected)
+ const [saved]=await library(legacy,legacy.time)
+ const stored=await rawProject()
+ assert(stored.runs[0].archive instanceof ArrayBuffer)
+ assert.deepEqual(stored.runs[0].archive,expected)
+ for(const copy of [saved,...await library()]){
+  const zip=copy.runs[0].archive
+  assert(zip instanceof Blob)
+  assert.equal(zip.type,'application/zip')
+  assert.deepEqual(await zip.arrayBuffer(),expected)
+ }
+})
+
+test('a failed policy read leaves the previous saved project and revision untouched',async()=>{
+ const [saved]=await library(original())
+ const update=withPolicy()
+ update.runs[0].archive.arrayBuffer=async()=>{throw Error('private diagnostic')}
+ await assert.rejects(library(update,saved.time),ProjectStorageError)
+ assert.deepEqual(await library(),[saved])
 })

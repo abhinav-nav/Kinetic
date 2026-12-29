@@ -15,7 +15,26 @@ export class ProjectConflict extends Error{
 export class ProjectStorageError extends Error{
  constructor(){super('Browser storage is full or unavailable. Keep this tab open and download your work.')}
 }
-export function library(write?:Saved|string,expectedTime?:number):Promise<Saved[]>{
+type StoredRun=Omit<Run,'archive'>&{archive:Blob|ArrayBuffer}
+type StoredProject=Omit<Saved,'runs'>&{runs:StoredRun[]}
+
+// WebKit can allow IndexedDB but reject Blob values in a private window.
+// Read the ZIPs before opening a transaction so it cannot expire mid-save.
+async function forStorage(entry:Saved):Promise<StoredProject>{
+ try{
+  const runs=await Promise.all(entry.runs.map(async run=>({...run,archive:await run.archive.arrayBuffer()})))
+  return {...entry,runs}
+ }catch{throw new ProjectStorageError()}
+}
+function fromStorage(entry:StoredProject):Saved{
+ // Existing projects contain Blobs. Both formats remain downloadable.
+ const runs=entry.runs.map(run=>({...run,archive:run.archive instanceof Blob?
+  run.archive:new Blob([run.archive],{type:'application/zip'})}))
+ return {...entry,runs}
+}
+
+export async function library(input?:Saved|string,expectedTime?:number):Promise<Saved[]>{
+ const write=typeof input==='object'?await forStorage(input):input
  return new Promise((resolve,reject)=>{
   const fail=()=>reject(new ProjectStorageError())
   let r:IDBOpenDBRequest
@@ -32,13 +51,13 @@ export function library(write?:Saved|string,expectedTime?:number):Promise<Saved[
    try{tx=db.transaction('projects',write?'readwrite':'readonly')}catch{db.close();fail();return}
    const store=tx.objectStore('projects')
    let conflict=false
-   let list:IDBRequest<Saved[]>
+   let list:IDBRequest<StoredProject[]>
    if(write===undefined)list=store.getAll()
    else{
     // Compare and write in one transaction. Older saved projects already have a timestamp.
     const read=store.get(typeof write==='string'?write:write.id)
     read.onsuccess=()=>{
-     const previous:Saved|undefined=read.result
+     const previous:StoredProject|undefined=read.result
      if(previous?.time!==expectedTime||typeof write==='string'&&!previous)conflict=true
      else if(typeof write==='string')store.delete(write)
      else store.put({...write,time:Math.max(write.time,(previous?.time??0)+1)})
@@ -47,9 +66,11 @@ export function library(write?:Saved|string,expectedTime?:number):Promise<Saved[
    }
    tx.oncomplete=()=>{
     db.close()
-    const entries=list.result.sort((a,b)=>b.time-a.time)
-    if(conflict)reject(new ProjectConflict(entries,typeof write==='string'))
-    else resolve(entries)
+    try{
+     const entries=list.result.map(fromStorage).sort((a,b)=>b.time-a.time)
+     if(conflict)reject(new ProjectConflict(entries,typeof write==='string'))
+     else resolve(entries)
+    }catch{fail()}
    }
    tx.onabort=()=>{db.close();fail()}
   }
