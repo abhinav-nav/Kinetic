@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {ArrowRight,AudioLines,Blocks,Box,ChevronRight,Copy,Database,Download,FolderOpen,History,KeyRound,PanelTop,Play,Plus,Save,Settings2,Trash2,Upload,X} from 'lucide-react'
 import {trainEpisodes} from './operatorRules.ts'
 import {Brand} from './Brand.tsx'
@@ -30,9 +30,18 @@ function message(e:unknown){
 }
 const stamp=(time:number)=>new Date(time).toLocaleString()
 const saveFailed='Browser storage is full or unavailable. Keep this tab open and download a backup before leaving.'
+// The narrow layout scrolls the step navigation independently of the document.
+function revealStep(button:HTMLElement|null){
+ const rail=button?.closest<HTMLElement>('.sidebar')
+ if(!button||!rail||rail.scrollWidth<=rail.clientWidth)return
+ const item=button.getBoundingClientRect(),view=rail.getBoundingClientRect()
+ if(item.left<view.left+8||item.right>view.right-8)rail.scrollLeft+=item.left-view.left+(item.width-view.width)/2
+}
 export default function ProjectStudio(){
  const {trial,checking}=useTrialStatus()
  const [page,show]=useState<Page>('Projects'),[last,prior]=useState<Page>('Projects')
+ const step=useRef<HTMLButtonElement>(null)
+ useLayoutEffect(()=>revealStep(step.current),[page])
  const [current,setActive]=useState<Active>(empty),[key,identify]=useState('')
  const [openedAt,revision]=useState<number>(),[saveCopy,conflicted]=useState(false)
  const [saved,store]=useState<Saved[]>([]),[versions,history]=useState<Project[]>([]),[runs,results]=useState<Run[]>([])
@@ -69,7 +78,9 @@ export default function ProjectStudio(){
   return true
  }
  function pickEpisode(id:number){
-  if(id!==episode&&leaveEpisode())select(id)
+  if(id===episode||!leaveEpisode())return false
+  select(id)
+  return true
  }
  function discardReview(){
   markReviewDraft(false);refresh(n=>n+1)
@@ -229,10 +240,10 @@ export default function ProjectStudio(){
    </div>
   </header>
   <div className={projectList?'lobby':'workspace'}>
-   {!projectList&&<aside className="sidebar"><nav>
+   {!projectList&&<aside className="sidebar"><nav aria-label="Project steps" onFocus={e=>{if(e.target.matches(':focus-visible'))revealStep(e.target)}}>
     {pages.map((name,i)=>{
      const Icon=icons[i]
-     return <button key={name} aria-current={page===name?'page':undefined} disabled={!!cancel||name==='Review'&&!d} onClick={()=>go(name)}><Icon size={17}/>{name}</button>
+     return <button key={name} ref={page===name?step:null} aria-current={page===name?'page':undefined} disabled={!!cancel||name==='Review'&&!d} onClick={()=>go(name)}><Icon size={17}/>{name}</button>
     })}
     <button disabled={!!cancel||reviewDraft} onClick={()=>safe(()=>{
      const project=applyProfile()
@@ -287,11 +298,7 @@ export default function ProjectStudio(){
     {page==='Data'&&<StudioData key={tabKey} active={current} setActive={edit} version={version} robot={()=>go('Robot & task')} review={review} guard={guard} importProject={imported} example={connectExample} config={config}/>}
     {page==='Robot & task'&&<RobotSetup p={p} draft={draft} set={editProfile} next={()=>go(d?'Review':'Data')}/>}
     {page==='Connections'&&<><StudioConnections c={connection} update={configure} trial={trial}/><button className="primary" onClick={()=>go(last)}>Back to {last} <ArrowRight size={15}/></button></>}
-    {page==='Review'&&demo&&p.source.kind==='ur5'&&<details className="audit"><summary>Recorded UR5 audit · {p.decisions.filter(d=>d.action==='hold').length} training holds</summary>
-     <p>The reference project starts with eight holds from a saved review. Edit a decision to change which demonstrations train the curated policy. All training episodes enter the unfiltered policy.</p>
-     <div className="row">{p.decisions.filter(e=>e.action==='hold').map(e=><button key={e.id} onClick={()=>select(e.id)}>E{e.id} · {e.reason}</button>)}</div>
-    </details>}
-    {page==='Review'&&d&&<StudioReview key={tabKey+':'+episode} p={p} d={d} pack={demo?t?.pack:undefined} files={current.files} id={episode} pick={pickEpisode} update={update} onDraftChange={markReviewDraft} discard={discardReview} access={active.access} voice={active.voice} settings={()=>go('Connections')} train={()=>go('Train & compare')}/>}
+    {page==='Review'&&d&&<StudioReview key={tabKey} p={p} d={d} pack={demo?t?.pack:undefined} files={current.files} id={episode} pick={pickEpisode} update={update} onDraftChange={markReviewDraft} discard={discardReview} access={active.access} voice={active.voice} settings={()=>go('Connections')} train={()=>go('Train & compare')}/>}
     {page==='Train & compare'&&<StudioFit key={currentRun?.id??tabKey} p={p} update={update} fit={fit} cancel={cancel} connected={!!d?.states.length} setup={area=>go(area)} progress={progress} run={currentRun} previous={prev} access={active.access} agent={active.agent} exportBundle={()=>safe(()=>saveAs('experiment.kproject',bundle()))}/>}
     {page==='History'&&<>
      <h1>Run history</h1><p className="intro">Open a result to inspect both checkpoints. Restoring a version requires reconnecting its original data.</p>

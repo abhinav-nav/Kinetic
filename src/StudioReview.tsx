@@ -35,12 +35,48 @@ function Numeric({ep,d,at,jump}:{ep:Episode,d:Dataset,at:number,jump:(n:number)=
   <small>{ep.state.length} frames · {d.fps} Hz · longest unchanged command {((longest+1)/d.fps).toFixed(2)} s. Check intended pauses before trimming.</small>
  </>
 }
-type Props={p:Project,d:Dataset,pack?:Pack,files:FileMap,id:number,pick:(id:number)=>void,update:(p:Project)=>void,
+type Props={p:Project,d:Dataset,pack?:Pack,files:FileMap,id:number,pick:(id:number)=>boolean,update:(p:Project)=>void,
  onDraftChange:(pending:boolean)=>void,discard:()=>void,
  access:Access,voice:VoiceConfig,settings:()=>void,train:()=>void}
 type CheckResult={matched:boolean,proposal:string,observed:string[],confidence:number,calls:number,choice:string}
-export function StudioReview({p,d,pack,files,id,pick,update,onDraftChange,discard,access,voice,settings,train}:Props){
- const ep=d.episodes.find(e=>e.id===id)!,profile=p.profile
+// Keep navigation mounted across episodes. Only the evidence and decision editor
+// should reset when a reviewer steps through recordings with the keyboard.
+export function StudioReview(props:Props){
+ const {p,d,pack,id,pick,access,voice,settings}=props
+ const [busy,setBusy]=useState(false)
+ const picker=useRef<HTMLSelectElement>(null)
+ const audit=!!pack&&p.source.kind==='ur5'
+ const i=d.episodes.findIndex(e=>e.id===id),ep=d.episodes[i]
+ const status=(e:Episode)=>e.split==='validation'?'Validation':p.decisions.find(v=>v.id===e.id)?.action??'Train'
+ function move(index:number){
+  if(pick(d.episodes[index].id)&&(index===0||index===d.episodes.length-1))
+   picker.current?.focus({preventScroll:true})
+ }
+ return <>
+  {audit&&<details className="audit"><summary>Recorded UR5 audit · {p.decisions.filter(d=>d.action==='hold').length} training holds</summary>
+   <p>The reference project starts with eight holds from a saved review. Edit a decision to change which demonstrations train the curated policy. All training episodes enter the unfiltered policy.</p>
+   <div className="row">{p.decisions.filter(e=>e.action==='hold').map(e=><button key={e.id} disabled={busy} onClick={()=>pick(e.id)}>E{e.id} · {e.reason}</button>)}</div>
+  </details>}
+  <div className="row spread"><h1>Episode review</h1><button onClick={settings}>{p.source.kind==='media'?'Review only · ':''}{access||voice.token?'Live access':'Connections'} <ArrowRight size={14}/></button></div>
+  <div className="row toolbar">
+   <div className="episodePicker">
+    <button aria-label="Previous episode" disabled={busy||!i} onClick={()=>move(i-1)}><ChevronLeft size={16}/></button>
+    <select aria-label="Review episode" ref={picker} disabled={busy} value={id} onChange={e=>pick(+e.target.value)}>
+     {d.episodes.map((e,k)=><option key={e.id} value={e.id}>{e.label.length>18?(k+1)+' / '+d.episodes.length+' · ':'Episode '}{e.label} · {status(e)}</option>)}
+    </select>
+    <button aria-label="Next episode" disabled={busy||i===d.episodes.length-1} onClick={()=>move(i+1)}><ChevronRight size={16}/></button>
+   </div>
+   <small aria-live="polite" aria-atomic="true">
+    <b>{i+1} of {d.episodes.length} · {status(ep)}</b> · {p.profile.robot||'Custom robot'} · {ep.group}
+    {ep.label!==ep.group&&<span> · {ep.label}</span>}
+   </small>
+   {audit&&trainEpisodes.some(e=>e.id===id)&&<button disabled={busy} onClick={()=>pick(id===14?20:14)}>{id===14?'Disputed pick · 20':'Recovery · 14'}</button>}
+  </div>
+  <EpisodeEvidence key={id} {...props} ep={ep} onBusyChange={setBusy}/>
+ </>
+}
+function EpisodeEvidence({p,d,pack,files,id,update,onDraftChange,discard,access,voice,train,ep,onBusyChange}:Props&{ep:Episode,onBusyChange:(busy:boolean)=>void}){
+ const profile=p.profile
  const source=ep.task||profile.task
  const locked=ep.split==='validation',prior=p.decisions.find(x=>x.id===id)
  const ref=pack&&p.source.kind==='ur5'?trainEpisodes.find(e=>e.id===id):undefined
@@ -69,6 +105,7 @@ export function StudioReview({p,d,pack,files,id,pick,update,onDraftChange,discar
  const draft=fields!==applied
  useLayoutEffect(()=>onDraftChange(draft),[draft,onDraftChange])
  const busy=!!pending
+ useLayoutEffect(()=>onBusyChange(busy),[busy,onBusyChange])
  const label=action==='keep'?source.trim():(translation||value).trim()
  const rule=ref&&assess(ref,language==='en-IN'||translation||action==='keep'?label:'',excerpt)
  const hasRows=ep.times.length>0
@@ -102,18 +139,8 @@ export function StudioReview({p,d,pack,files,id,pick,update,onDraftChange,discar
   setApplied(fields)
   tell('Decision applied to this project. Save the project to retain it after closing the tab.');confirm(false)
  }
- const i=d.episodes.indexOf(ep)
  function openAsset(a:Asset){return a.name+' · '+a.file}
- const epLabel=(e:Episode)=>e.label+' · '+(e.split==='validation'?'Validation':p.decisions.find(v=>v.id===e.id)?.action??'Train')
  return <>
-  <div className="row spread"><h1>Episode review</h1><button onClick={settings}>{p.source.kind==='media'?'Review only · ':''}{access||voice.token?'Live access':'Connections'} <ArrowRight size={14}/></button></div>
-  <div className="row toolbar">
-   <button aria-label="Previous episode" disabled={busy||!i} onClick={()=>pick(d.episodes[i-1].id)}><ChevronLeft size={16}/></button>
-   <select aria-label="Review episode" disabled={busy} value={id} onChange={e=>pick(+e.target.value)}>{d.episodes.map(e=><option key={e.id} value={e.id}>Episode {epLabel(e)}</option>)}</select>
-   <button aria-label="Next episode" disabled={busy||i===d.episodes.length-1} onClick={()=>pick(d.episodes[i+1].id)}><ChevronRight size={16}/></button>
-   <small>{profile.robot||'Custom robot'} · {ep.group}</small>
-   {ref&&<button disabled={busy} onClick={()=>pick(id===14?20:14)}>{id===14?'Disputed pick · 20':'Recovery · 14'}</button>}
-  </div>
   <div className="reviewColumns">
    <div className="stack sticky">
     <section className="panel stack">
