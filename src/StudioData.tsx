@@ -173,7 +173,8 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
    {d&&!!d.states.length&&!p.profile.robot.trim()&&<p>Next, name your robot in Robot & task. You can review and train without adding cameras or API keys.</p>}
    <div className="row">
     {d?<><button className={p.profile.robot.trim()?'':'primary'} onClick={robot}>Robot & task <ArrowRight size={15}/></button>
-    <button className={p.profile.robot.trim()?'primary':''} onClick={()=>review()}>Review episodes <ArrowRight size={15}/></button></>:['ur5','so101'].includes(p.source.kind)?<button onClick={example}>Reconnect example</button>:<p>Reselect the original inputs below. Decisions are unlocked only after a fingerprint match.</p>}
+    <button className={p.profile.robot.trim()?'primary':''} onClick={()=>review()}>Review episodes <ArrowRight size={15}/></button>
+    {!t?.pack&&['ur5','so101'].includes(p.source.kind)&&<button onClick={example}>Connect reference cameras</button>}</>:['ur5','so101'].includes(p.source.kind)?<button onClick={example}>Reconnect example</button>:<p>Reselect the original inputs below. Decisions are unlocked only after a fingerprint match.</p>}
     {t&&<button onClick={()=>{select(active.originals);prepare({...t,mapping:p.mapping,fps:p.profile.fps});start(true)}}>Remap as new version</button>}
     <button aria-pressed={newVersion} onClick={()=>{start(!newVersion);prepare(undefined)}}>{newVersion?'Cancel new version':'New dataset version'}</button>
    </div>
@@ -193,7 +194,7 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
      })
     }}>
      <Upload/><h3>{route==='Project'?'Open a configuration or portable project':route==='LeRobot'?'LeRobot v2.1 or v3.0':'Drop files or a folder here'}</h3>
-     <p>{route==='Project'?'project.json, .kproject or a Kinetic backup ZIP':route==='LeRobot'?'Choose the original ZIP or folder with meta and data. Cameras stay on your device.':'CSV, JSONL, Parquet, LeRobot ZIP, Kinetic split or backup ZIP, media or a folder.'}</p>
+     <p>{route==='Project'?'project.json, .kproject, Kinetic backup or comparison ZIP':route==='LeRobot'?'Choose the original ZIP or folder with meta and data. Cameras stay on your device.':'CSV, JSONL, Parquet, LeRobot ZIP, Kinetic split or backup ZIP, media or a folder.'}</p>
      <div className="row">
       <label className="file">Choose files<input type="file" aria-label="Import files" multiple accept={route==='Project'?'.json,.kproject,.zip':'.csv,.jsonl,.parquet,.zip,.json,.kproject,'+accept} onChange={e=>{choose([...e.currentTarget.files??[]]);e.target.value=''}}/></label>
       {route!=='Project'&&<label className="file"><FolderOpen size={16}/> Folder<input aria-label="Import folder" type="file" {...{webkitdirectory:''}} multiple onChange={e=>{choose([...e.currentTarget.files??[]]);e.target.value=''}}/></label>}

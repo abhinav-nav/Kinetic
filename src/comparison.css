@@ -23,6 +23,9 @@ body{margin:0;background:#f5f8f5;color:#102820;font:16px/1.5 var(--body);-webkit
 .rc-top b{font-weight:500}
 .rc-film code{color:#b1e7cc}
 .rc-film video{width:100%;aspect-ratio:16/9;background:#13221b;display:block;object-fit:contain}
+.rc-unavailable{display:grid;justify-items:center;align-content:center;gap:12px;aspect-ratio:16/9;padding:16px;background:#13221b;text-align:center}
+.rc .rc-unavailable p{color:#bdd7cf;font-size:15px;max-width:32ch}
+.rc .rc-unavailable button{color:white;border:1px solid #658b7e;padding:8px 12px;border-radius:6px}
 .rc-picks{display:flex;gap:10px;padding:15px 22px;border-bottom:1px solid #325349}
 .rc .rc-picks button{color:#cae8d7;justify-content:center;padding:7px 3px;font-size:13px;border:1px solid #476b5d;border-radius:6px;flex:1}
 .rc .rc-picks button[aria-pressed=true]{background:#d4f7df;color:#102820;border-color:transparent}

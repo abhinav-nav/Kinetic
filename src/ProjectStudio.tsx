@@ -122,14 +122,15 @@ export default function ProjectStudio(){
  function clearForNew(){
   return !dirty||window.confirm('Leave this unsaved workspace? Download or save the current project first if you need it.')
  }
- function replace(a:Active,start:Page,entry?:Saved,id?:number){
+ function replace(next?:Active,start:Page='Data',entry?:Saved,id?:number){
+  const a=next??empty()
   revision(entry?.time);conflicted(false)
   setActive(a);identify(entry?.id??crypto.randomUUID());results(entry?.runs??[]);history(entry?.versions??[])
   choose(entry?.runs.find(r=>sameRunSettings(r.project,a.p))?.id??'')
   select(id??a.p.split.train[0]??a.p.split.validation[0]??0)
-  configure(initial);changed(!entry);go(start);refresh(n=>n+1)
+  configure(initial);changed(!!next&&!entry);go(start);refresh(n=>n+1)
  }
- function create(){if(clearForNew())replace(empty(),'Data')}
+ function create(){if(clearForNew())replace()}
  async function example(type:Reference,id:number){
   const table=await loadExample(type)
   const base=fresh()
@@ -153,10 +154,13 @@ export default function ProjectStudio(){
  async function imported(file:File,backup?:OriginalBackup){
   if(file&&/\.zip$/i.test(file.name)){
    const bundle=backup??await readBackup(await archiveMembers(file))
-   if(!bundle)throw Error('Choose a Kinetic backup ZIP. For a dataset ZIP, use Upload dataset.')
+   if(!bundle)throw Error('Choose a Kinetic backup or comparison ZIP. For a dataset ZIP, use Upload dataset.')
    config(bundle.project)
    const restored=await restoreBackup(bundle)
-   if(clearForNew())replace(restored,'Data')
+   if(clearForNew()){
+    replace(restored,'Data',undefined,bundle.comparison?.id)
+    if(bundle.comparison)say('Opened the what-if project for episode '+bundle.comparison.id+'. Choose Train & compare to refit. The original policies stay in the ZIP.')
+   }
    return
   }
   if(!file||file.size>64*1024**2)throw Error('Choose a project export of up to 64 MiB.')
@@ -268,7 +272,7 @@ export default function ProjectStudio(){
    {!!key&&!projectList&&<><ChevronRight className="crumb" size={15}/><input disabled={!!cancel} className="titleInput" value={p.name} maxLength={90} aria-label="Project name" onChange={e=>update({...p,name:e.target.value})}/></>}
    <div className="row right">
     <a className="docs" href={repo} rel="noreferrer" target="_blank">Python SDK ↗</a>
-    {!projectList&&key&&<button disabled={!!cancel||reviewDraft} className="primary" onClick={save} title={reviewDraft?'Apply or discard the review draft first.':'Save settings, decisions and private policy archives containing sample rows on this device'}><Save size={15}/>{saveCopy?'Save as copy':dirty?'Save project':'Saved'}</button>}
+    {!projectList&&key&&<button disabled={!!cancel||reviewDraft} className="primary" onClick={save} title={reviewDraft?'Apply or discard the review draft first.':'Save settings, decisions and private policy archives containing sample rows on this device'}><Save size={15}/>{saveCopy?'Save as copy':dirty||openedAt===undefined?'Save project':'Saved'}</button>}
    </div>
   </header>
   <div className={projectList?'lobby':'workspace'}>

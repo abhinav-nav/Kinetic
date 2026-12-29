@@ -80,6 +80,7 @@ New custom projects start in **Local only**. Reference examples offer a limited 
 | Export project | Versioned project.json with robot, channel mapping, source fingerprint, split, evidence index, decisions and fit settings. Reconnect originals to train. |
 | Export with telemetry | A .kproject containing the configuration and normalized numeric dataset. Keep it private. The exact UTF-8 telemetry string is hashed with SHA-256. |
 | Export with original files | Optional ZIP of the configuration and up to 64 MiB of currently connected original files. Choose **Open project file** and select the ZIP directly to restore local telemetry and evidence. Remote sources still need explicit reconnection. Training runs are separate downloads. |
+| [Training comparison](https://kinetic-policy-studio.vercel.app/run) ZIP | Use **Open project file** to open the whole ZIP. Studio checks the telemetry and restored decision, then selects episode 20 or 50. Choose **Connect reference cameras** to inspect the recording or **Train & compare** to refit locally. The saved scores and the two policy archives stay in the ZIP. |
 | Download both policies | Numeric checkpoints, predictor, metrics with sample states and actions, instructions, decisions, project, model card and file checksums. Checksums detect changes, not authorship. |
 
 For local replay use Python 3.12 and NumPy. From the repository root, choose a new output path.

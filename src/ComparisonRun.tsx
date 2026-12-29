@@ -21,17 +21,20 @@ function Film(){
  const episode=which===0?audit.prior:id
  const frame=which===0?0:which===1?audit.red:audit.blue
  function seek(){
-  const v=ref.current!
-  if(v.readyState>=1)v.currentTime=(frame+.1)/30
+  const v=ref.current
+  if(v&&v.readyState>=1)v.currentTime=(frame+.1)/30
  }
  useEffect(()=>{seek()},[which])
  return <section className="rc-film">
   <div className="rc-top"><b>Wrist camera</b><code>EP {episode} · 30 Hz</code></div>
-  {failed?<p>Camera unavailable. The telemetry check runs independently.</p>:
+  {failed?<div className="rc-unavailable">
+   <p role="status">Camera unavailable. Training can continue with the recorded data.</p>
+   <button onClick={()=>error(false)}><RotateCcw size={15}/> Retry camera</button>
+  </div>:
   <video key={episode} ref={ref} muted playsInline controls preload="auto" aria-label={'UR5 wrist camera episode '+episode}
-   onError={()=>error(true)} onLoadedMetadata={seek} src={'/assets/field-ur5-'+episode+'-1.mp4'}/>}
+   onError={e=>{if(e.currentTarget===ref.current)error(true)}} onLoadedMetadata={seek} src={'/assets/field-ur5-'+episode+'-1.mp4'}/>}
   <div className="rc-picks">{['Prior · '+audit.prior,'Red · F'+audit.red,'Blue · F'+audit.blue].map((label,i)=>
-   <button key={label} aria-pressed={i===which} onClick={()=>{ref.current?.pause();if(which===i&&ref.current)seek();else select(i)}}>{label}</button>)}</div>
+   <button key={label} aria-pressed={i===which} onClick={()=>{ref.current?.pause();error(false);if(which===i&&ref.current)seek();else select(i)}}>{label}</button>)}</div>
   <div className="rc-audit"><code>Saved Sarvam review</code>
    <h2><del>Return</del> <ins>Place</ins> the red cylinder</h2>
    <p>Clef identified red, then blue. Prism checked the order and destination. Episode {audit.prior} shows no earlier grip to support “return” in the 105B label.</p>
@@ -50,7 +53,7 @@ async function download(done:Done){
   'eight-holds.zip':new Uint8Array(await done.held.archive.arrayBuffer()),
   'restored.zip':new Uint8Array(await done.restored.archive.arrayBuffer()),
   'restored.kproject':strToU8(done.project),
-  'README.txt':strToU8('Two checkpoint bundles with metrics, predictions and model cards. Open restored.kproject via Import in Kinetic Studio to refit locally. This is a what-if test only.\nEvntCN/ur5-pickplace-2obj, CC BY 4.0. Converted to telemetry with Kinetic.\nhttps://huggingface.co/datasets/EvntCN/ur5-pickplace-2obj\nhttps://creativecommons.org/licenses/by/4.0/\nhttps://github.com/abhinav-nav/Kinetic/blob/main/studio/reference/HOLDS.md\n')
+  'README.txt':strToU8('Two checkpoint bundles with metrics, predictions and model cards. In Kinetic Studio, choose Open project file and select this ZIP or restored.kproject. Choose Train & compare to refit locally. This is a what-if test only.\nEvntCN/ur5-pickplace-2obj, CC BY 4.0. Converted to telemetry with Kinetic.\nhttps://huggingface.co/datasets/EvntCN/ur5-pickplace-2obj\nhttps://creativecommons.org/licenses/by/4.0/\nhttps://github.com/abhinav-nav/Kinetic/blob/main/studio/reference/HOLDS.md\n')
  },{level:1})
  saveAs('Kinetic-UR5-'+id+'-comparison.zip',new Blob([new Uint8Array(files)],{type:'application/zip'}))
 }
@@ -70,6 +73,7 @@ function Results({done}:{done:Done}){
   <div className="rc-ok"><Check size={16}/> Same 4,043 validation frames and unfiltered score</div>
   <button className="rc-download" disabled={busy} onClick={()=>{work(true);warn(false);void download(done).catch(()=>warn(true)).finally(()=>work(false))}}>
    <Download size={18}/>{busy?'Packaging…':'Download policies and project'}</button>
+  <p>To refit, select this ZIP in <a href="/studio">Studio</a> under Open project file.</p>
   {error&&<p role="alert">Export failed. Try again with more free memory.</p>}
   <a className="rc-link" href={'/?hold='+id+'#benchmarks'}>Compare against ten seeds <ArrowUpRight size={15}/></a>
  </>

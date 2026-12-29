@@ -19,15 +19,10 @@ export function evidence(id:CaseId){
   proposed:clip.instruction,corrected:rule.instruction,excerpt}
 }
 
-export async function preparePair(id:CaseId){
+export function comparisonProjects(source:Project,id:CaseId){
  const audit=evidence(id)
- const table=await loadExample('ur5')
- const base=fresh()
- base.name='UR5 · Episode '+id+' · counterfactual'
- base.profile=preset('ur5')
- base.fit={epochs:6,seed:42,trim:.5}
- const {project,data}=await attach(base,table,table.mapping,table.fps)
- if(project.snapshot!==referenceHash||project.source.label!=='hf:'+manifest.dataset+'@'+manifest.revision||
+ const project:Project={...source,assets:[],profile:preset('ur5'),fit:{epochs:6,seed:42,trim:.5}}
+ if(project.source.kind!=='ur5'||project.snapshot!==referenceHash||project.source.label!=='hf:'+manifest.dataset+'@'+manifest.revision||
      JSON.stringify(project.split.validation)!==JSON.stringify(manifest.split.validation)||
      JSON.stringify(project.split.train)!==JSON.stringify(manifest.split.train))throw Error('Recording or split changed. Do not compare this run to the published results.')
  const decisions:Project['decisions']=trainEpisodes.filter(e=>e.hold).map(e=>({
@@ -40,6 +35,15 @@ export async function preparePair(id:CaseId){
   evidence:'Counterfactual replay only · no reviewer approval · wrist frames '+audit.red+' and '+audit.blue
  })}
  validateFit(held);validateFit(restored)
+ return {held,restored,audit}
+}
+
+export async function preparePair(id:CaseId){
+ const table=await loadExample('ur5')
+ const base=fresh()
+ base.name='UR5 · Episode '+id+' · counterfactual'
+ const {project,data}=await attach(base,table,table.mapping,table.fps)
+ const {held,restored,audit}=comparisonProjects(project,id)
  const telemetry=JSON.stringify(data)
  const bundle=(p:Project)=>JSON.stringify({project:JSON.parse(serialize(p)),telemetry})
  return {held:bundle(held),restored:bundle(restored),audit}

@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {zipSync,unzipSync} from 'fflate'
+import {preparePair,referenceHash} from '../src/runComparison.ts'
 import {archiveMembers} from '../src/robotArchive.ts'
 import {fileAssets,mediaProject} from '../src/projectEvidence.ts'
 import {attach,local} from '../src/projectImport.ts'
@@ -77,4 +78,32 @@ test('media review backups stay review only and evidence alone cannot fabricate 
  const partial=await restoreBackup((await read(await backupZip(serialize(p),[camera])))!)
  assert.equal(partial.files.size,1)
  assert.equal(partial.d,undefined)
+})
+
+test('comparison ZIP restores the selected project locally, ignores checkpoints and rejects mismatched inputs',async t=>{
+ t.mock.method(globalThis,'fetch',async(path:string)=>new Response(readFileSync('public'+path)))
+ const {held,restored}=await preparePair(20)
+ t.mock.method(globalThis,'fetch',async()=>assert.fail('Opening a comparison should work offline'))
+ const encode=(s:string)=>new TextEncoder().encode(s)
+ const summary=(id:number)=>encode(JSON.stringify({version:1,snapshot:referenceHash,audit:{id},scores:{after:999}}))
+ const entries={'comparison.json':summary(20),'restored.kproject':encode(restored)}
+ const members=await archiveMembers(new File([pack(entries)],'comparison.zip'))
+ const bundle=await readBackup([...members,{path:'restored.zip',size:10,read:async()=>assert.fail('Do not open nested checkpoints')}])
+ assert(bundle)
+ assert.equal(bundle.comparison?.id,20)
+ const active=await restoreBackup(bundle)
+ assert.equal(active.d?.episodes.length,53)
+ assert.equal(active.p.decisions.find(d=>d.id===20)?.action,'relabel')
+ assert.equal(active.p.decisions.filter(d=>d.action==='hold').length,7)
+ assert.deepEqual(active.originals,[])
+ await assert.rejects(restoreBackup(bundle,active),/separate project/)
+ await assert.rejects(readBackup([...members,members[0]]),/Invalid training comparison/)
+ await assert.rejects(readBackup(members.map(m=>({...m,size:67_108_865}))),/Invalid training comparison/)
+ await assert.rejects(read(pack({...entries,'comparison.json':summary(50)})),/Invalid training comparison/)
+ await assert.rejects(read(pack({...entries,'restored.kproject':encode(held)})),/Invalid training comparison/)
+ const altered=JSON.parse(restored)
+ altered.project.fit.seed=10
+ await assert.rejects(read(pack({...entries,'restored.kproject':encode(JSON.stringify(altered))})),/Invalid training comparison/)
+ altered.telemetry+=' '
+ await assert.rejects(read(pack({...entries,'restored.kproject':encode(JSON.stringify(altered))})),/fingerprint/)
 })

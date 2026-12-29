@@ -1,11 +1,12 @@
 import {strToU8,zipSync} from 'fflate'
 import type {archiveMembers} from './robotArchive.ts'
-import {parseProject,type Dataset,type Project} from './studioProject.ts'
+import {comparisonProjects,referenceHash,type CaseId} from './runComparison.ts'
+import {openBundle,parseProject,sameRunSettings,type Dataset,type Project} from './studioProject.ts'
 import {attach,indexedFiles,local,normalize,splitFiles,type Table} from './projectImport.ts'
 import {matchEvidence,mediaProject,type FileMap} from './projectEvidence.ts'
 
 export type Active={p:Project,d?:Dataset,t?:Table,files:FileMap,originals:File[]}
-export type OriginalBackup={project:Project,files:File[]}
+export type OriginalBackup={project:Project,files:File[],comparison?:{id:CaseId,data:Dataset}}
 type Members=Awaited<ReturnType<typeof archiveMembers>>
 const limit=64*1024**2
 const invalid='Incomplete Kinetic backup. Open the original ZIP or reconnect the original dataset.'
@@ -37,6 +38,23 @@ function originalFile(path:string,source:Blob|ArrayBuffer){
 }
 
 export async function readBackup(members:Members):Promise<OriginalBackup|undefined>{
+ // The Run page combines a portable project with two policy downloads.
+ // Only the project and case selection enter Studio. Never load a saved score or executable.
+ const summary=members.find(m=>m.path==='comparison.json')
+ const portable=members.find(m=>m.path==='restored.kproject')
+ if(summary&&portable){
+  const mismatch='Invalid training comparison. Open the original comparison ZIP or restored.kproject.'
+  if(summary.size>65536||portable.size>limit||members.filter(m=>['comparison.json','restored.kproject','project.json'].includes(m.path)).length!==2)throw Error(mismatch)
+  const decoder=new TextDecoder('utf-8',{fatal:true})
+  const text=decoder.decode(await summary.read())
+  let info
+  try{info=JSON.parse(text)}catch{throw Error(mismatch)}
+  const id=info?.audit?.id
+  if(info?.version!==1||info.snapshot!==referenceHash||id!==20&&id!==50)throw Error(mismatch)
+  const {project,data}=await openBundle(decoder.decode(await portable.read()))
+  if(!sameRunSettings(project,comparisonProjects(project,id).restored))throw Error(mismatch)
+  return {project,files:[],comparison:{id,data}}
+ }
  const config=members.find(m=>m.path==='project.json')
  if(!config||!members.some(m=>m.path.startsWith('original/')))return
  if(config.size>4*1024**2||members.length<2||members.length>1025)throw Error(invalid)
@@ -70,6 +88,10 @@ export async function reconnectDataset(p:Project,batch:Table){
 }
 
 export async function restoreBackup(backup:OriginalBackup,current?:Active):Promise<Active>{
+ if(backup.comparison){
+  if(current)throw Error('Use Open project file to open a comparison as a separate project.')
+  return {p:backup.project,d:backup.comparison.data,files:new Map(),originals:[]}
+ }
  const p=current?.p??backup.project
  if(p.snapshot!==backup.project.snapshot||p.source.digest!==backup.project.source.digest)throw Error('Different data or split. Choose the backup for this project.')
  const {tables,media}=splitFiles(backup.files)

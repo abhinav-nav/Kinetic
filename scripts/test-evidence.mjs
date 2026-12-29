@@ -51,13 +51,25 @@ async function oneClick(w,id){
  const p=await open(id===20?'/':'/?hold=50#benchmarks',w,965)
  const start=Date.now()
  try{
+  if(id===20)await p.route('**/field-ur5-20-1.mp4',r=>r.abort())
   const action=id===20?'Run training comparison':'Train on device'
   await p.getByRole('link',{name:action,exact:true}).click()
   await p.waitForURL(new RegExp('/run'+(id===50?'\\?episode=50':'')+'$'))
   await p.getByRole('button',{name:'Stop training'}).waitFor()
   if(w===390){
    await p.getByRole('button',{name:'Stop training'}).click()
-   await p.getByRole('button',{name:'Retry'}).click()
+   await p.getByRole('button',{name:'Retry',exact:true}).click()
+  }
+  if(id===20){
+   const retry=p.getByRole('button',{name:'Retry camera'})
+   await retry.waitFor()
+   await p.getByRole('button',{name:/^Prior/}).click()
+   await p.waitForFunction(()=>document.querySelector('.rc-film video')?.readyState>=1)
+   await p.getByRole('button',{name:/^Red ·/}).click()
+   await retry.waitFor()
+   await p.unroute('**/field-ur5-20-1.mp4')
+   await retry.click()
+   await p.waitForFunction(()=>Math.abs(document.querySelector('.rc-film video')?.currentTime-153/30)<.04)
   }
   await shot(p,'running-'+w)
   await p.locator('.rc-ready,[role=alert]').first().waitFor({timeout:150000})
@@ -84,6 +96,21 @@ async function oneClick(w,id){
   const project=JSON.parse(strFromU8(payload['restored.kproject']))
   assert.equal(project.project.decisions.filter(d=>d.action==='hold').length,7)
   assert.equal(project.project.snapshot,proof.snapshot)
+  const studio=await open(id===20?'/studio':'/studio?new=1',w)
+  try{
+   const zip={name:'comparison.zip',mimeType:'application/zip',buffer:readFileSync(file)}
+   if(id===20)await studio.getByLabel('Open exported project',{exact:true}).setInputFiles(zip)
+   else{
+    // A blank new workspace has no edits to discard. Playwright dismisses any confirmation.
+    await studio.getByLabel('Import files',{exact:true}).setInputFiles(zip)
+    await studio.getByRole('button',{name:'Inspect files',exact:true}).click()
+   }
+   await studio.getByRole('button',{name:'Connect reference cameras'}).click()
+   const episode=studio.getByLabel('Review episode',{exact:true})
+   assert.equal(await episode.inputValue(),String(id))
+   await studio.waitForFunction(()=>[...document.querySelectorAll('video')].some(v=>v.readyState>=1))
+   await shot(studio,'comparison-review-'+id)
+  }finally{await studio.close()}
   assert(await p.evaluate(()=>localStorage.length===0))
  }catch(e){
   console.error((await p.locator('body').innerText()).slice(-1050))
