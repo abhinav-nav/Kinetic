@@ -37,7 +37,9 @@ When a table has timestamps and no FPS column, Studio estimates the rate separat
 
 To preserve an existing split, select `train` and `validation` (or `val`) files together, for example `train.jsonl` and `validation.jsonl`. Studio recognizes these exact base names in CSV, JSONL and Parquet. Confirm the recording IDs under **Provided split**. Use an explicit `split` column with `train` and `validation` values for other naming conventions. Keep episode IDs distinct across files. An empty file, a conflicting split label or a recording group spanning both partitions blocks the import.
 
-**Remap as new version** keeps your validation groups when you rename channels or change their units. If you change which columns define episodes, groups or the split, check the new partition before locking it. **Train & compare** opens the latest run for the current dataset snapshot. You can open runs from other versions in **History**.
+**Remap as new version** keeps your validation groups when you rename channels or change their units. If you change which columns define episodes, groups or the split, check the new partition before locking it. When you reopen a saved project, **Train & compare** shows the newest run matching its settings and review. If none matches, it shows the latest result for the same dataset with a warning.
+
+In **History**, **Open run** lets you inspect a result without changing the project. **Restore settings** applies that run’s settings, decisions and evidence list, keeps the workspace name and selects the corresponding policy download. Only files matching the restored evidence list stay linked. Reconnect any missing files before reviewing. Save to keep the restored settings.
 
 Open **Robot & task** to choose a joint, Cartesian or mixed profile, explain the gripper, define objects, verbs, destinations, evidence and hold reasons and rearrange review sections. Units document the logged scale. Convert incompatible values upstream. The preset does not confer reference camera calibration on custom inputs.
 

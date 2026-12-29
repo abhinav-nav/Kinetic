@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {fileAssets,matchEvidence,mediaProject} from '../src/projectEvidence.ts'
+import {fileAssets,linkedEvidence,matchEvidence,mediaProject} from '../src/projectEvidence.ts'
 import {assetKey,fresh,parseProject,serialize} from '../src/studioProject.ts'
 
 const task=JSON.parse(readFileSync('public/assets/field-so101.json','utf8')).episodes[1].task
@@ -48,4 +48,15 @@ test('a media project still requires distinct recordings while later attachments
  assert.equal(restored.files.size,4)
  assert.deepEqual(restored.d,d)
  for(const [key,file] of attached.files)assert.equal(restored.files.get(key),file)
+})
+
+test('run restoration keeps only exact listed evidence, including when two notes have the same bytes',async()=>{
+ const {d}=await mediaProject(fresh(),recordings)
+ const {assets,files}=await fileAssets(d,[...notes,...recordings])
+ const restored=linkedEvidence([assets[3],assets[0]],files)
+ assert.deepEqual([...restored.values()],[notes[0],recordings[1]])
+ assert.equal(restored.has(assetKey(assets[1])),false)
+ assert.equal(restored.has(assetKey(assets[2])),false)
+ assert.equal(files.size,4)
+ assert.equal(linkedEvidence([],files).size,0)
 })

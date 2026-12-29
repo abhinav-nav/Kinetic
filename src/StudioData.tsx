@@ -6,7 +6,7 @@ import {backupZip,readBackup,extractedOriginals,restoreBackup,reconnectDataset,t
 import {languages} from './operatorLanguages.ts'
 import {preset,roles,steps,saveAs,assetKey,importDecisions,type Project,type Dataset,type Asset,type Profile} from './studioProject.ts'
 import {attach,normalize,checkCadence,estimatedHz,inspect,splitFiles,local,partitionKey,validationGroups,type Table} from './projectImport.ts'
-import {fileAssets,matchEvidence,mediaProject} from './projectEvidence.ts'
+import {fileAssets,linkedEvidence,matchEvidence,mediaProject} from './projectEvidence.ts'
 import {num} from './StudioFit.tsx'
 const size=(bytes:number)=>bytes<1e6?(bytes/1e3).toFixed(1)+' KB':(bytes/1e6).toFixed(2)+' MB'
 const labels={skip:'Ignore',state:'State',action:'Action',fps:'FPS',episode:'Episode',frame:'Frame',group:'Recording group',time:'Time',task:'Task label',split:'Split'}
@@ -156,7 +156,7 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
   setActive({p,d:data,t:batch,originals:tables,files:linked});choose([])
  }
  const archive=async()=>{
-  const raw=[...active.originals,...files.values()]
+  const raw=[...active.originals,...linkedEvidence(p.assets,files).values()]
   saveAs('kinetic-originals.zip',await backupZip(config(),raw))
  }
  return <>

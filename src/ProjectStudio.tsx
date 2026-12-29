@@ -10,8 +10,9 @@ import {readBackup,restoreBackup,type OriginalBackup,type Active} from './studio
 import {StudioFit,score} from './StudioFit.tsx'
 import {StudioReview} from './StudioReview.tsx'
 import {attach,loadExample} from './projectImport.ts'
+import {linkedEvidence} from './projectEvidence.ts'
 import {library,ProjectConflict,ProjectStorageError,runFit,type Run,type Saved} from './studioRuns.ts'
-import {fresh,preset,parseProject,openBundle,serialize,saveAs,validateFit,sameProfile,type Project,type Profile,type Reference} from './studioProject.ts'
+import {fresh,preset,parseProject,openBundle,serialize,saveAs,validateFit,sameProfile,sameRunSettings,type Project,type Profile,type Reference} from './studioProject.ts'
 import './type/brand.css'
 import './studio-ui.css'
 
@@ -43,7 +44,15 @@ export default function ProjectStudio(){
  const {trial,checking}=useTrialStatus()
  const [page,show]=useState<Page>('Projects'),[last,prior]=useState<Page>('Projects')
  const step=useRef<HTMLButtonElement>(null)
- useLayoutEffect(()=>revealStep(step.current),[page])
+ useLayoutEffect(()=>{
+  const button=step.current,rail=button?.closest<HTMLElement>('.sidebar')
+  if(!button||!rail)return
+  revealStep(button)
+  const observer=new ResizeObserver(()=>revealStep(button))
+  observer.observe(rail)
+  observer.observe(button)
+  return ()=>observer.disconnect()
+ },[page])
  const [current,setActive]=useState<Active>(empty),[key,identify]=useState('')
  const [openedAt,revision]=useState<number>(),[saveCopy,conflicted]=useState(false)
  const [saved,store]=useState<Saved[]>([]),[versions,history]=useState<Project[]>([]),[runs,results]=useState<Run[]>([])
@@ -116,7 +125,8 @@ export default function ProjectStudio(){
  function replace(a:Active,start:Page,entry?:Saved,id?:number){
   revision(entry?.time);conflicted(false)
   setActive(a);identify(entry?.id??crypto.randomUUID());results(entry?.runs??[]);history(entry?.versions??[])
-  choose('');select(id??a.p.split.train[0]??a.p.split.validation[0]??0)
+  choose(entry?.runs.find(r=>sameRunSettings(r.project,a.p))?.id??'')
+  select(id??a.p.split.train[0]??a.p.split.validation[0]??0)
   configure(initial);changed(!entry);go(start);refresh(n=>n+1)
  }
  function create(){if(clearForNew())replace(empty(),'Data')}
@@ -175,6 +185,18 @@ export default function ProjectStudio(){
   if(p.snapshot)history([p,...versions])
   edit(a);select(a.p.split.train[0]??a.p.split.validation[0]??0);choose('');refresh(n=>n+1)
   window.scrollTo(0,0);say('Dataset version ready. Check the robot profile and review evidence before training.')
+ }
+ function restoreRun(run:Run){
+  const project={...run.project,name:p.name}
+  const same=p.snapshot===project.snapshot
+  const files=same?linkedEvidence(project.assets,current.files):new Map()
+  const unlink=files.size<current.files.size
+  const message='Restore this run’s settings, decisions and evidence list?'+(unlink?' Files outside this selection will be disconnected. Your originals stay on your device.':'')
+  if(!window.confirm(message))return
+  if(same)edit({...current,p:project,files})
+  else version(empty(project))
+  choose(run.id)
+  go('Data')
  }
  function review(id?:number){if(id!==undefined)select(id);go('Review')}
  function save(){
@@ -313,17 +335,17 @@ export default function ProjectStudio(){
     {page==='History'&&<>
      <h1>Run history</h1><p className="intro">Open a result to inspect both checkpoints. Restoring a version requires reconnecting its original data.</p>
      <section className="panel stack"><h2>Policy runs · {runs.length}</h2>
-      {runs.length===0&&<p>Fit both policies to record a run here.</p>}
+      {runs.length===0?<p>Fit both policies to record a run here.</p>:<p>Validation error for unfiltered → curated training data. Lower is better.</p>}
       {runs.map(r=><div className="row spread step" key={r.id}>
-       <div><h3>{score(r.report.models.unfiltered.nmae)} → {score(r.report.models.curated.nmae)}</h3><small>{r.project.snapshot.slice(0,10)} · {r.project.decisions.length} decisions · {stamp(r.time)}</small></div>
+       <div><h3>{score(r.report.models.unfiltered.nmae)} → {score(r.report.models.curated.nmae)}</h3><small>{r.project.snapshot.slice(0,10)} · {r.project.fit.epochs} epochs · seed {r.project.fit.seed} · {r.project.decisions.length} {r.project.decisions.length===1?'decision':'decisions'} · {r.project.assets.length} {r.project.assets.length===1?'attachment':'attachments'} · {stamp(r.time)}</small></div>
        <div className="row"><button onClick={()=>{choose(r.id);go('Train & compare')}}>Open run</button>
        <button onClick={()=>saveAs('kinetic-policy.zip',r.archive)}><Download size={16}/> ZIP</button>
-       <button onClick={()=>{if(confirm('Restore these settings and decisions?')){if(p.snapshot===r.project.snapshot)update(r.project);else version(empty(r.project));go('Data')}}}>Restore settings</button></div>
+       <button onClick={()=>restoreRun(r)}>Restore settings</button></div>
       </div>)}
      </section>
      <section className="panel stack"><h2>Previous datasets · {versions.length}</h2>
       {versions.map((v,i)=><div className="row spread" key={i}><small>{v.source.label} · {v.snapshot.slice(0,10)}</small>
-       <button onClick={()=>{version(empty(v));go('Data')}}>Restore version</button></div>)}</section>
+       <button onClick={()=>{version(empty({...v,name:p.name}));go('Data')}}>Restore version</button></div>)}</section>
     </>}
    </main>
   </div>

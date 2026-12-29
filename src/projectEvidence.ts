@@ -4,6 +4,13 @@ import {assetKey,sha,splitOf,type Asset,type Dataset,type Project} from './studi
 
 export type FileMap=Map<string,File>
 
+// A run can share the numeric snapshot with a different evidence list.
+// Retain only handles named by the active run, in their original input order.
+export function linkedEvidence(assets:Asset[],files:FileMap):FileMap{
+ const allowed=new Set(assets.map(assetKey))
+ return new Map([...files].filter(([key])=>allowed.has(key)))
+}
+
 async function fingerprint(file:File){
  if(file.size>256*1024*1024||!file.size)throw Error('Use a nonempty attachment up to 256 MiB per file.')
  return digest(await file.arrayBuffer())
