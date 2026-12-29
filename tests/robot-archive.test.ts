@@ -39,6 +39,20 @@ test('LeRobot packaging has an explicit allowlist and keeps videos and unrelated
  assert.deepEqual(await folder.file.arrayBuffer(),bytes)
  assert.deepEqual(await (await robotArchive(archive(data)))!.file.arrayBuffer(),bytes)
 })
+test('evidence names preserve long recording IDs and leave ambiguous matches unassigned',()=>{
+ const labels=['1800000000000000000','1800000000000000001','1800000000000000002','1','7','002','2']
+ const episodes=labels.map((label,id)=>({label,id})) as Episode[]
+ for(const ext of ['mp4','webm','pdf','txt','wav','jpg']){
+  assert.equal(guess('view_1_episode_1800000000000000002.'+ext,episodes),2)
+  assert.equal(guess('episode_000007_'+ext+'.'+ext,episodes),4)
+  assert.equal(guess('episode_002.'+ext,episodes),null)
+ }
+ assert.equal(guess('episode_1800000000000000003.mp4',episodes),null)
+ assert.equal(guess('episode_1_episode_7.mp4',episodes),null)
+ assert.equal(guess('episode_0_camera_1.mp4',episodes),null)
+ assert.equal(guess('wrist_1_7.mp4',episodes),null)
+ assert.equal(guess('wrist_1800000000000000001.mp4',episodes),1)
+})
 test('v3 preserves episode index and task shards, and does not guess a shared video file belongs to one episode',async()=>{
  const keys=['meta/info.json','meta/tasks.parquet','meta/episodes/chunk-000/file-000.parquet','data/chunk-000/file-000.parquet']
  const got=await robotArchive(archive(Object.fromEntries([...keys,'videos/wrist/chunk-000/file-000.mp4'].map(k=>[k,strToU8('x')]))))

@@ -405,9 +405,13 @@ export function kindOf(file:File){
  return 'document' as const
 }
 export function guess(name:string,episodes:Episode[]){
- const explicit=/episode_(\d+)\.mp4$/i.exec(name)
- if(explicit)return episodes.find(e=>e.label===String(+explicit[1]))?.id??null
- const tokens=name.replace(/\.[^.]+$/,'').split(/[^a-z0-9]+/i)
- const candidates=episodes.filter(e=>tokens.some(v=>v===e.label||/^\d+$/.test(v)&&String(+v)===e.label))
+ // Match padded identifiers without rounding 64-bit recording IDs. An explicit
+ // episode token takes priority over camera numbers and dates in the filename.
+ const tokens=name.replace(/\.[^.]+$/,'').split(/[^a-z0-9]+/i).filter(Boolean)
+ const explicit=tokens.filter((_,i)=>tokens[i-1]?.toLowerCase()==='episode')
+ const canonical=(key:string)=>/^\d+$/.test(key)?key.replace(/^0+(?=\d)/,''):key
+ const ids=new Set((explicit.length?explicit:tokens).map(canonical))
+ if(explicit.length&&ids.size!==1)return null
+ const candidates=episodes.filter(e=>ids.has(canonical(e.label)))
  return candidates.length===1?candidates[0].id:null
 }

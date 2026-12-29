@@ -70,14 +70,14 @@ function MappingPanel({t,p,connected,apply,close}:{t:Table,p:Project,connected?:
   }}>{p.snapshot?'Create version and clear decisions':'Lock mapping & split'} <Check size={15}/></button>
  </section>
 }
-async function fileAssets(d:Dataset,input:File[],current:Asset[],map:FileMap,mediaOnly=false){
+async function fileAssets(d:Dataset|undefined,input:File[],current:Asset[],map:FileMap){
  const assets=current.slice(),files=new Map(map)
  for(const [i,file] of input.entries()){
   if(file.size>256*1024*1024||!file.size)throw Error('Use a nonempty attachment up to 256 MiB per file.')
   const hash=await digest(await file.arrayBuffer())
   if(!assets.some(a=>a.digest===hash)){
    const kind=kindOf(file)
-   const id=mediaOnly?i:guess(file.name,d.episodes)
+   const id=d?guess(file.name,d.episodes):i
    assets.push({kind,id,file:file.name,name:file.name.slice(0,72),offset:0,digest:hash})
   }
   files.set(hash,file)
@@ -85,13 +85,33 @@ async function fileAssets(d:Dataset,input:File[],current:Asset[],map:FileMap,med
  if(assets.length>512)throw Error('Attach up to 512 files.')
  return {assets,files}
 }
-export async function mediaProject(p:Project,input:File[]){
- if(input.length>500)throw Error('Choose up to 500 recordings per media project.')
- const episodes=input.map((f,id)=>({id,task:'',label:f.name,group:String(id),state:[],action:[],times:[],split:'train' as const}))
- const d:Dataset={source:'',units:[],fps:p.profile.fps,states:[],actions:[],episodes}
- const {assets,files}=await fileAssets(d,input,[],new Map(),true)
+async function mediaDataset(p:Project,recordings:Asset[]):Promise<Dataset>{
+ const episodes=recordings.map((a,id)=>({id,task:'',label:a.file,group:String(id),state:[],action:[],times:[],split:'train' as const}))
+ const source=await sha(JSON.stringify(recordings.map(a=>a.digest)))
+ return {source,units:[],fps:p.profile.fps,states:[],actions:[],episodes}
+}
+export async function mediaProject(p:Project,input:File[],reconnect=false){
+ if(!reconnect&&input.length>500)throw Error('Choose up to 500 recordings per media project.')
+ const {assets,files}=await fileAssets(undefined,input,[],new Map())
  if(assets.length!==input.length)throw Error('Duplicate recordings detected. Select each recording only once and inspect the files again.')
- d.source=await sha(JSON.stringify(assets.map(a=>a.digest)))
+ if(reconnect){
+  // The original recordings define the episodes. Later evidence is optional
+  // and can return in any order without changing those episode identities.
+  const originals=p.assets.slice(0,p.split.train.length)
+  let d=await mediaDataset(p,originals)
+  if(await sha(JSON.stringify(d))!==p.snapshot){
+   // If an original was removed from the evidence list, verify the old ordered
+   // recording set against the saved snapshot without reattaching removed files.
+   d=await mediaDataset(p,assets)
+   if(await sha(JSON.stringify(d))!==p.snapshot)throw Error('Reconnect the original recordings in their original order, without extra evidence.')
+   for(const hash of files.keys())if(!p.assets.some(a=>a.digest===hash))files.delete(hash)
+  }else{
+   if(assets.some(a=>!p.assets.some(saved=>saved.digest===a.digest)))throw Error('Evidence differs. Reconnect only matching files, then attach new evidence.')
+   if(originals.some(a=>!files.has(a.digest)))throw Error('Select all '+originals.length+' original recordings together. Extra evidence can be added later.')
+  }
+  return {p,d,files,originals:[]}
+ }
+ const d=await mediaDataset(p,assets)
  const snapshot=await sha(JSON.stringify(d))
  const media:Project={...p,split:splitOf(d),source:{kind:'media',label:'Media review',digest:d.source},snapshot,mapping:[],assets,decisions:[]}
  return {p:media,d,files,originals:[]}
@@ -135,17 +155,16 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
   }
   if(!cloud&&!tables.length&&!media.length)throw Error('Choose a CSV, JSONL, Parquet, LeRobot ZIP, project file or supported media file.')
   if(!cloud&&!tables.length&&media.length){
-   // A portable project already has telemetry. Its attachments can return separately.
-   if(reconnect&&p.source.kind!=='media'){
-    if(!d)throw Error('Reconnect the original telemetry first. You can include the matching evidence files or reconnect them afterwards.')
+   // Once the base dataset is connected, additional evidence can return separately.
+   if(reconnect&&d){
     const linked=await matchEvidence(d,media)
     if(linked.size===files.size)throw Error('These files are already linked. Choose a missing attachment from the evidence library.')
     setActive({...active,files:linked});choose([]);return
    }
-   const m=await mediaProject(p,media)
-   if(reconnect&&p.snapshot!==m.p.snapshot)throw Error('Reconnect the original media in the same order or start a new version.')
-   if(reconnect)setActive({...m,p});else version(m)
-   select([]);return
+   if(reconnect&&p.source.kind!=='media')throw Error('Reconnect the original telemetry first. You can include the matching evidence files or reconnect them afterwards.')
+   const m=await mediaProject(p,media,reconnect)
+   if(reconnect)setActive(m);else version(m)
+   choose([]);return
   }
   const batch=cloud?await inspect(route==='Hugging Face'?hf:plan!.file):await local(tables)
   if(!reconnect){prepare(batch);window.scrollTo(0,0);return}
@@ -181,7 +200,10 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
    <div className="row spread"><h2>{d?'Connected':'Reconnect data'}</h2><span className="chip">{p.source.kind}</span></div>
    <small>{p.source.kind==='lerobot'?'Telemetry ZIP · '+p.source.label.slice(0,12):p.source.label}</small><small>Snapshot · {p.snapshot}</small>
    {d&&<p>{d.states.length?num(d.episodes.reduce((total,e)=>total+e.state.length,0))+' frames · '+d.fps+' Hz · '+d.states.length+' state channels · '+d.actions.length+' actions':'Media review only'}{p.assets.length?' · '+files.size+' of '+p.assets.length+' attachments linked':''}</p>}
-   <div className="row"><b>{p.split.train.length} train</b><b>{p.split.validation.length} validation</b><b>{p.decisions.length} reviewed</b></div>
+   <div className="row">
+    {p.source.kind==='media'?<b>{p.split.train.length} recordings</b>:<><b>{p.split.train.length} train</b><b>{p.split.validation.length} validation</b></>}
+    <b>{p.decisions.length} reviewed</b>
+   </div>
    {d&&!!d.states.length&&!p.profile.robot.trim()&&<p>Next, name your robot in Robot & task. You can review and train without adding cameras or API keys.</p>}
    <div className="row">
     {d?<><button className={p.profile.robot.trim()?'':'primary'} onClick={robot}>Robot & task <ArrowRight size={15}/></button>
@@ -191,7 +213,8 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
    </div>
   </section>}
   {!table&&(!d||newVersion||missing)&&<section className="panel stack">
-   {reconnect&&d&&missing&&route==='Files'&&<p>Telemetry is connected. Select missing attachments in any order. Kinetic checks each file against the saved fingerprint.</p>}
+   {reconnect&&!d&&p.source.kind==='media'&&route==='Files'&&<p>Select all original recordings together. You can include saved attachments now or reconnect them later.</p>}
+   {reconnect&&d&&missing&&route==='Files'&&<p>Select missing attachments in any order. Kinetic checks each file against the saved fingerprint.</p>}
    <div className="row">{(['Files','Hugging Face','LeRobot','Project'] as const).map(r=><button key={r} aria-pressed={route===r} onClick={()=>{choose([]);mode(r)}}>{r}</button>)}</div>
    {route==='Hugging Face'?<label>Public LeRobot dataset ID<input value={hf} onChange={e=>repo(e.target.value)} placeholder="owner/dataset or owner/dataset@revision"/></label>:<>
     {plan?<div className="row spread"><b>{pending.length===1?pending[0].name:'Selected LeRobot dataset'}</b>
@@ -262,7 +285,7 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
    </section>
    <section className="panel stack"><h2>Episodes · {d.episodes.length}</h2>
     <div className="scroll"><table><thead><tr><th>Episode</th><th>Group</th><th>Frames</th><th>Split</th><th>Review</th></tr></thead><tbody>
-     {d.episodes.map(ep=><tr key={ep.id}><td><button onClick={()=>review(ep.id)}>{ep.label} <ArrowRight size={14}/></button></td><td>{ep.group}</td><td>{num(ep.times.length)}</td><td>{ep.split}</td><td>{p.decisions.find(r=>r.id===ep.id)?.action??'—'}</td></tr>)}
+     {d.episodes.map(ep=><tr key={ep.id}><td><button onClick={()=>review(ep.id)}>{ep.label} <ArrowRight size={14}/></button></td><td>{ep.group}</td><td>{num(ep.times.length)}</td><td>{p.source.kind==='media'?'Review only':ep.split}</td><td>{p.decisions.find(r=>r.id===ep.id)?.action??'—'}</td></tr>)}
     </tbody></table></div>
    </section>
   </>}

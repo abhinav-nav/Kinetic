@@ -40,9 +40,10 @@ export function StudioFit({p,update,connected,fit,cancel,progress,run,previous,s
    {p.source.kind==='local'&&<small>Training data · {p.source.label}</small>}
    <div className="grid three">{([['epochs','Epochs',2,60,1],['seed','Training seed',0,4294967295,1],['trim','Trim repeats after (s)',0,60,.1]] as const).map(([k,l,min,max,step])=>
     <label key={k}>{l}<input type="number" disabled={!!cancel} min={min} max={max} step={step} value={p.fit[k]} onChange={e=>update({...p,fit:{...p.fit,[k]:+e.target.value}})}/><small>{min}–{max}{k==='trim'?' · 0 disables trimming':''}</small></label>)}</div>
-   <p>{p.split.train.length} training episodes · {holds} held · {p.split.validation.length} validation episodes locked. Relabels travel as metadata. Only holds and repeated-command trimming change which frames train the curated policy.</p>
+   {p.source.kind!=='media'&&<p>{p.split.train.length} training episodes · {holds} held · {p.split.validation.length} validation episodes locked. Relabels travel as metadata. Only holds and repeated-command trimming change which frames train the curated policy.</p>}
    {needed&&<div className="row spread warn">
-    <p>{!connected?'Connect telemetry to train. Video or audio alone supports review only.':needed==='Data'?'Use at least two independent recording groups and reserve one for validation.':needed==='Review'?'Release at least one held training episode.':'Name your robot and apply its profile to continue.'}</p>
+    <p>{p.source.kind==='media'?'These recordings are for review only. Save your work, then choose New dataset version in Data to import robot states and actions. Reattach the recordings to review the new version.':
+     !connected?'Connect telemetry to train. Video or audio alone supports review only.':needed==='Data'?'Use at least two independent recording groups and reserve one for validation.':needed==='Review'?'Release at least one held training episode.':'Name your robot and apply its profile to continue.'}</p>
     <button onClick={()=>setup(needed)}>Go to {needed} <ArrowRight size={15}/></button>
    </div>}
    {cancel?<div className="row"><button onClick={cancel}><Square size={14}/> Stop training</button><span role="status">{progress}</span></div>:

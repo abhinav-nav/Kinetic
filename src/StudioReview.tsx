@@ -47,7 +47,7 @@ export function StudioReview(props:Props){
  const picker=useRef<HTMLSelectElement>(null)
  const audit=!!pack&&p.source.kind==='ur5'
  const i=d.episodes.findIndex(e=>e.id===id),ep=d.episodes[i]
- const status=(e:Episode)=>e.split==='validation'?'Validation':p.decisions.find(v=>v.id===e.id)?.action??'Train'
+ const status=(e:Episode)=>e.split==='validation'?'Validation':p.decisions.find(v=>v.id===e.id)?.action??(p.source.kind==='media'?'Review only':'Train')
  function move(index:number){
   if(pick(d.episodes[index].id)&&(index===0||index===d.episodes.length-1))
    picker.current?.focus({preventScroll:true})
