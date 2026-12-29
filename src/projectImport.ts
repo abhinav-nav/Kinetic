@@ -8,6 +8,9 @@ import type {Pack} from './field.ts'
 import ur5 from '../studio/reference/decisions.json'
 
 type Row=Record<string,string>
+// Keep file locations for mapping errors without adding them to the schema or exports.
+const locations=new WeakMap<Row,string>()
+const locationOf=(row:Row,i:number)=>locations.get(row)??'Row '+(i+2)
 type Meta={id:number,group:string,task:string,split:'train'|'validation',first?:number,frames?:number}
 export type Table={rows:Row[],source:Source,mapping:Mapping,fps:number,meta?:Map<number,Meta>,pack?:Pack,fileSplit?:string}
 // Channel names, units and other feature edits do not change recording membership.
@@ -45,7 +48,7 @@ function flat(input:unknown){
  function add(k:string,v:unknown){
   if(Array.isArray(v)||ArrayBuffer.isView(v)){
    const a=Array.from(v as ArrayLike<unknown>)
-   if(a.length>128)invalid('Use a private worker for wide or image columns.')
+   if(a.length>128)invalid('Use up to 128 values per vector. Use a private worker for wider data or images.')
    a.forEach((num,j)=>add(k+'.'+j,num))
   }else if(v&&typeof v==='object'){
    for(const [n,x] of Object.entries(v))add(k+'.'+n,x)
@@ -57,6 +60,31 @@ function flat(input:unknown){
  if(!input||typeof input!=='object'||Array.isArray(input))invalid('Expected one object per line.')
  for(const [key,v] of Object.entries(input))add(key,v)
  return row
+}
+function jsonRow(line:string){
+ // JSON.parse silently keeps the last occurrence of a repeated key. In valid
+ // JSON each colon outside a string must correspond to one surviving member.
+ let members=0
+ const value=JSON.parse(line,(_key:string,v:unknown,context?:{source?:string})=>{
+  if(v&&typeof v==='object'&&!Array.isArray(v))members+=Object.keys(v).length
+  if(typeof v==='number'){
+   if(!Number.isFinite(v))invalid('Use finite numeric values.')
+   // Keep 64-bit recording identifiers distinct until the user maps the columns.
+   if(Math.abs(v)>Number.MAX_SAFE_INTEGER){
+    if(!context?.source)invalid('Quote large integers such as IDs and nanosecond timestamps to preserve them in this browser.')
+    return context.source
+   }
+  }
+  return v
+ })
+ let quoted=false
+ for(let i=0;i<line.length;i++){
+  if(quoted&&line[i]==='\\')i++
+  else if(line[i]==='"')quoted=!quoted
+  else if(!quoted&&line[i]===':')members--
+ }
+ if(members!==0)invalid('Duplicate JSON key. Keep each field once per object.')
+ return flat(value)
 }
 export function csv(text:string){
  const r=Papa.parse<string[]>(text.trim(),{skipEmptyLines:'greedy',preview:maxProjectRows+2})
@@ -101,7 +129,13 @@ function prepare(rows:Row[],source:Source,fps?:number,meta?:Meta[],names?:{state
  checkProjectSize(rows.length,0)
  const keys=Object.keys(rows[0])
  validateFields(keys)
- if(rows.some(r=>Object.keys(r).length!==keys.length||keys.some(k=>!Object.hasOwn(r,k))))invalid('Inconsistent vector dimensions or columns across rows. Export a fixed schema.')
+ for(const [i,r] of rows.entries()){
+  const missing=keys.find(k=>!Object.hasOwn(r,k))
+  if(missing!==undefined||Object.keys(r).length!==keys.length){
+   const field=missing===undefined?'unexpected '+Object.keys(r).find(k=>!Object.hasOwn(rows[0],k)):'missing '+missing
+   invalid(locationOf(r,i)+' · '+field+'. Use the same vector dimensions and columns in every row.')
+  }
+ }
  const mapping=defaultMap(rows[0])
  const field=(role:string)=>mapping.find(m=>m.role===role)
  const rate=field('fps')
@@ -129,8 +163,9 @@ export async function loadExample(type:Reference){
  return {...t,pack}
 }
 const factor=(u:string)=>u==='ms'?.001:u==='us'?1e-6:u==='ns'?1e-9:1
-function finite(text:string,field:string,index:number){
- if(!text?.trim()||!Number.isFinite(+text)||Math.abs(+text)>1e20)invalid('Row '+(index+2)+' · check missing or invalid '+field+'.')
+function finite(row:Row,field:string,index:number){
+ const text=row[field]
+ if(!text?.trim()||!Number.isFinite(+text)||Math.abs(+text)>1e20)invalid(locationOf(row,index)+' · check missing or invalid '+field+'.')
  return +text
 }
 export function normalize(t:Table,mapping:Mapping,fps:number,validation?:string[]):Dataset{
@@ -161,7 +196,7 @@ export function normalize(t:Table,mapping:Mapping,fps:number,validation?:string[
  let next=0
  t.rows.forEach((r,i)=>{
   const label=r[eid].trim()
-  if(!label||label.length>128)invalid('Use a nonempty episode ID up to 128 characters at row '+(i+2)+'.')
+  if(!label||label.length>128)invalid(locationOf(r,i)+' · use a nonempty episode ID up to 128 characters.')
   const m=t.meta?.get(+label)
   if(t.meta&&!m)invalid('Unknown episode in metadata. Check the episode column.')
   const g=m?.group??(group?r[group].trim():label)
@@ -181,15 +216,15 @@ export function normalize(t:Table,mapping:Mapping,fps:number,validation?:string[
   }
   const e=eps.get(label)!
   if(e.group!==g||e.task!==job)invalid('Group or task changes within episode '+label+'. Split it into distinct episode IDs.')
-  if(rate&&Math.abs(finite(r[rate],rate,i)-fps)>.001)invalid('Mixed sample rates. Resample to '+fps+' Hz.')
-  const f=frame?finite(r[frame],frame,i):e.times.length
+  if(rate&&Math.abs(finite(r,rate,i)-fps)>.001)invalid('Mixed sample rates. Resample to '+fps+' Hz.')
+  const f=frame?finite(r,frame,i):e.times.length
   if(!Number.isSafeInteger(f)||f<0||last.has(label)&&f!==last.get(label)!+1||!last.has(label)&&m?.first!==undefined&&m.first!==f)
    invalid('Episode '+label+' · duplicate, unordered or missing frame '+f+'. Supply consecutive frame numbers.')
   last.set(label,f)
-  const now=time?finite(r[time],time,i)*factor(units):f/fps
+  const now=time?finite(r,time,i)*factor(units):f/fps
   if(e.times.length&&Math.abs((now-e.times.at(-1)!)*fps-1)>.5)invalid('Episode '+label+' · timestamp gap at frame '+f+'. Check time units, FPS and missing samples.')
   e.times.push(now)
-  for(const [list,rows] of [[states,e.state],[actions,e.action]] as const)rows.push(list.map(x=>finite(r[x.field],x.field,i)))
+  for(const [list,rows] of [[states,e.state],[actions,e.action]] as const)rows.push(list.map(x=>finite(r,x.field,i)))
  })
  const episodes=[...eps.values()].sort((a,b)=>a.id-b.id)
  if(t.meta&&(episodes.length!==t.meta.size||episodes.some(e=>{const n=t.meta?.get(e.id)?.frames;return n!==undefined&&n!==e.state.length})))
@@ -251,15 +286,25 @@ function filePartition(file:File){
  const name=paths(file).match(/(?:^|\/)(train|validation|val)\.(?:csv|jsonl|parquet)$/i)?.[1]?.toLowerCase()
  return name==='val'?'validation':name
 }
-async function readRows(file:File,previous:number):Promise<Row[]>{
- if(/\.csv$/i.test(file.name))return csv(await file.text())
+async function readRows(file:File,previous:number,name:string):Promise<Row[]>{
+ function locate(row:Row,where:string){
+  locations.set(row,name+' · '+where)
+  return row
+ }
+ if(/\.csv$/i.test(file.name))return csv(await file.text()).map((r,i)=>locate(r,'CSV row '+(i+2)))
  if(/\.jsonl$/i.test(file.name)){
   const part:Row[]=[]
   const lines=(await file.text()).split(/\r?\n/)
   for(const [i,line] of lines.entries()){
    if(!line.trim())continue
    checkProjectSize(previous+part.length+1,0)
-   try{part.push(flat(JSON.parse(line)))}catch{invalid('Check the JSON object and vector fields on line '+(i+1)+'.')}
+   const where='JSONL line '+(i+1)
+   try{part.push(locate(jsonRow(line),where))}catch(e){
+    // Native parser errors may quote parts of the input. Keep values private.
+    const problem=e instanceof SyntaxError?'Check JSON syntax and use one complete object per line.':
+     e instanceof RangeError?'Reduce the nesting depth.':e instanceof Error?e.message:'Check the vector fields.'
+    invalid(where+' · '+problem)
+   }
   }
   return part
  }
@@ -267,7 +312,10 @@ async function readRows(file:File,previous:number):Promise<Row[]>{
   const fileBuffer=await file.arrayBuffer(),metadata=parquetMetadata(fileBuffer)
   checkProjectSize(Number(metadata.num_rows)+previous,0)
   if(metadata.row_groups.reduce((n,g)=>n+Number(g.total_byte_size),0)>cap||metadata.row_groups.some(g=>g.columns.some(c=>c.file_path)))invalid('Choose smaller, self-contained Parquet shards.')
-  return (await parquetReadObjects({file:fileBuffer,metadata})).map(flat)
+  return (await parquetReadObjects({file:fileBuffer,metadata})).map((value,i)=>{
+   const where='Parquet row '+(i+1)
+   try{return locate(flat(value),where)}catch(e){invalid(where+' · '+(e instanceof Error?e.message:'Check the vector fields.'))}
+  })
  }
  invalid('Unsupported telemetry file. Use CSV, JSONL or Parquet.')
 }
@@ -314,7 +362,7 @@ export async function local(files:File[]):Promise<Table>{
   let part:Row[]
   try{
    if(!file.size)invalid('This file is empty. Choose a complete file or remove it from the selection.')
-   part=await readRows(file,rows.length)
+   part=await readRows(file,rows.length,name)
    if(!meta&&!part.length)invalid('No telemetry rows. Choose a complete file or remove it from the selection.')
   }catch(e){invalid(name+' · '+(e instanceof Error?e.message:'Unable to read this file.'))}
   const split=filePartition(file)

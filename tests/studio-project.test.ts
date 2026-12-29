@@ -38,6 +38,42 @@ test('paired files reject conflicting declarations, empty shards and malformed r
  await assert.rejects(local([training,other('\n'+data(1,'val')+'\n\n{')]),/validation\.jsonl.*line 4/)
  await assert.rejects(local([training,new File(['episode,state,action\n'],'part.csv')]),/part\.csv.*No telemetry rows/)
 })
+test('JSONL refuses repeated keys and ambiguous flattened axes without leaking parser input',async()=>{
+ const bad=(line:string)=>local([new File(['\n\n'+line],'take.jsonl')])
+ for(const line of [
+  '{"episode":1,"action":[1],"action":[2]}',
+  '{"episode":1,"observation":{"state":[1],"st\\u0061te":[2]}}',
+  '{"episode":1,"items":[{"a":0,"a":2}]}',
+  '{"episode":1,"observation":{"state":[1]},"observation.state.0":2}'
+ ])await assert.rejects(bad(line),/take\.jsonl.*line 3.*Duplicate/)
+ await assert.rejects(bad('{"episode":4,"state":1e500}'),/line 3.*finite/)
+ await assert.rejects(bad('{"task":"invalid field value",}'),(e:Error)=>
+  /line 3.*syntax/.test(e.message)&&!e.message.includes('invalid field value'))
+ const task='At 11:50 say "left: right" and use the \\ mark.'
+ const row=JSON.stringify({episode:1,task,observation:{state:[1]},action:[2],meta:[{name:'a:b'},{name:'c:d'}]})
+ assert.equal((await bad(row)).rows[0].task,task)
+})
+test('adjacent 64-bit JSONL episode and group IDs stay distinct across portable export',async()=>{
+ const ids=['1800000000000000000','1800000000000000001','1800000000000000002']
+ const rows=ids.map(id=>'{"episode_id":'+id+',"recording_id":'+id+',"state":[1],"action":[2]}')
+ const t=await local([new File([rows.join('\n')],'takes.jsonl')])
+ const {data,project}=await attach(fresh(),t,t.mapping,t.fps)
+ assert.deepEqual(project.split,{train:[0,1],validation:[2]})
+ const opened=await openBundle(JSON.stringify({project,telemetry:JSON.stringify(data)}))
+ assert.deepEqual(opened.data.episodes.map(e=>e.label),ids)
+ assert.deepEqual(opened.data.episodes.map(e=>e.group),ids)
+})
+test('vector shape and missing samples point to the original shard and line after blank records',async()=>{
+ const item={episode:1,observation:{state:[0,1]},action:[1,2]}
+ const first=new File([JSON.stringify(item)],'a.jsonl')
+ const pair=(action:unknown[])=>local([first,new File(['\n\n'+JSON.stringify({...item,episode:2,action})],'b.jsonl')])
+ await assert.rejects(pair([1]),/b\.jsonl.*line 3.*missing action\.1/)
+ await assert.rejects(pair([1,2,3]),/b\.jsonl.*line 3.*unexpected action\.2/)
+ const t=await pair([1,null])
+ assert.throws(()=>normalize(t,t.mapping,t.fps),/b\.jsonl.*line 3.*invalid action\.1/)
+ const csv=await local([new File(['episode,state,action\n1,0,1\n'],'a.csv'),new File(['episode,state,action\n2,,1\n'],'b.csv')])
+ assert.throws(()=>normalize(csv,csv.mapping,csv.fps),/b\.csv.*row 2.*invalid state/)
+})
 test('Portable custom data, units, digest, decision boundaries and no credential fields',async()=>{
  for(const ext of ['csv','jsonl']){
   const t=await table(ext)
