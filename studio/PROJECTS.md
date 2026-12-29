@@ -51,6 +51,8 @@ If several episodes use the same procedure, give each copy a distinct filename s
 
 For review without telemetry, select up to 500 distinct recordings. Each file starts an episode. To reopen a media project, select all the original recordings together. Studio checks their fingerprints and restores the saved order. You can include later attachments in that selection or reconnect them afterwards. If you removed an original from the evidence list, select just the original recordings in their original order first. Training requires state and action telemetry. Save the review before creating a new dataset version with telemetry, then reattach the relevant recordings.
 
+For a local project, **Data → Export with original files** creates `kinetic-originals.zip`. Open this ZIP directly on another device. Studio checks the original paths, telemetry fingerprint, split and linked evidence before restoring the review. If you already extracted it, open `project.json` and select the entire `original` folder with **Folder**. An archive made after opening a portable project may contain only the connected attachments. Keep the `.kproject` file as well if you no longer have the raw measurements.
+
 When reopening a saved project select the same original files, with their original names and folder layout. A digest or split mismatch blocks reconnection. Creating a new dataset version clears the previous decisions and attachments. **Import decisions** replaces decisions from a project with the same data, split, evidence and robot profile. The current name and training settings stay in place. Available versions and run archives belong to the local browser profile. Saving retains private sample rows. Anyone with access to the same browser profile can see them.
 
 If this browser blocks saving or runs out of space, keep the tab open. The warning offers a download of settings and decisions. With a configured training dataset, **Download project with telemetry** also preserves the numeric data. After a fit, **Download latest policies** saves both checkpoints from the most recent run on that dataset. Download older runs from **History**. Keep your original recordings separately. If a training worker fails to start, close unused tabs and retry without refreshing.
@@ -75,7 +77,7 @@ New custom projects start in **Local only**. Reference examples offer a limited 
 | --- | --- |
 | Export project | Versioned project.json with robot, channel mapping, source fingerprint, split, evidence index, decisions and fit settings. Reconnect originals to train. |
 | Export with telemetry | A .kproject containing the configuration and normalized numeric dataset. Keep it private. The exact UTF-8 telemetry string is hashed with SHA-256. |
-| Export with original files | Optional ZIP of currently connected files and configuration up to 64 MiB. Extract before reconnecting. Remote source files are not in this archive. |
+| Export with original files | Optional ZIP of the configuration and up to 64 MiB of currently connected original files. Choose **Open project file** and select the ZIP directly to restore local telemetry and evidence. Remote sources still need explicit reconnection. Training runs are separate downloads. |
 | Download both policies | Numeric checkpoints, predictor, metrics with sample states and actions, instructions, decisions, project, model card and file checksums. Checksums detect changes, not authorship. |
 
 For local replay use Python 3.12 and NumPy. From the repository root, choose a new output path.

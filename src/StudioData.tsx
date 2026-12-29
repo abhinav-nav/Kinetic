@@ -1,14 +1,13 @@
 import {droppedFiles,projectSelection} from './projectFiles.ts'
-import {robotArchive,robotFolder,type RobotArchive} from './robotArchive.ts'
+import {archiveMembers,robotArchive,robotFolder,type RobotArchive} from './robotArchive.ts'
 import {useMemo,useState} from 'react'
 import {ArrowDown,ArrowRight,ArrowUp,Check,FolderOpen,Upload,X} from 'lucide-react'
-import {zipSync,strToU8} from 'fflate'
+import {backupZip,readBackup,extractedOriginals,restoreBackup,reconnectDataset,type OriginalBackup,type Active} from './studioBackup.ts'
 import {languages} from './operatorLanguages.ts'
 import {preset,roles,steps,saveAs,assetKey,importDecisions,type Project,type Dataset,type Asset,type Profile} from './studioProject.ts'
 import {attach,normalize,checkCadence,estimatedHz,inspect,splitFiles,local,partitionKey,validationGroups,type Table} from './projectImport.ts'
-import {fileAssets,matchEvidence,mediaProject,type FileMap} from './projectEvidence.ts'
+import {fileAssets,matchEvidence,mediaProject} from './projectEvidence.ts'
 import {num} from './StudioFit.tsx'
-export type Active={p:Project,d?:Dataset,t?:Table,files:FileMap,originals:File[]}
 const size=(bytes:number)=>bytes<1e6?(bytes/1e3).toFixed(1)+' KB':(bytes/1e6).toFixed(2)+' MB'
 const labels={skip:'Ignore',state:'State',action:'Action',fps:'FPS',episode:'Episode',frame:'Frame',group:'Recording group',time:'Time',task:'Task label',split:'Split'}
 function MappingPanel({t,p,connected,apply,close}:{t:Table,p:Project,connected?:Dataset,apply:(a:{data:Dataset,project:Project})=>void,close:()=>void}){
@@ -73,7 +72,7 @@ function MappingPanel({t,p,connected,apply,close}:{t:Table,p:Project,connected?:
 const accept='.mp4,.webm,.mov,.wav,.mp3,.m4a,.ogg,.pdf,.txt,.png,.jpg,.jpeg'
 export function StudioData({active,setActive,version,review,robot,guard,importProject,example,config}:{
  active:Active,setActive:(a:Active)=>void,version:(a:Active)=>void,review:(id?:number)=>void,robot:()=>void,guard:(message:string,f:()=>Promise<void>)=>void,
- importProject:(f:File)=>void,example:()=>void,config:()=>string
+ importProject:(f:File,backup?:OriginalBackup)=>Promise<void>,example:()=>void,config:()=>string
 }){
  const {p,d,files,t}=active
  const [pending,select]=useState<File[]>([]),[hf,repo]=useState(p.source.kind==='hf'?p.source.label:'')
@@ -103,9 +102,25 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
   if(mixed)throw Error('Open one saved project separately from your data.')
   if(route==='Project'){await importProject(pending[0]);return}
   if(!cloud){
+   if(reconnect&&p.source.kind==='local'){
+    const restored=await extractedOriginals(pending,tables,p)
+    if(restored){
+     setActive(await restoreBackup(restored,active));choose([]);return
+    }
+   }
    const zip=tables.find(f=>/\.zip$/i.test(f.name))
    if(zip&&tables.length>1)throw Error('Choose a single ZIP at a time.')
-   const scanned=folder?await robotFolder(pending):zip?await robotArchive(zip):null
+   const members=zip&&!folder?await archiveMembers(zip):undefined
+   if(members&&zip){
+    const backup=await readBackup(members)
+    if(backup){
+     if(pending.length!==1)throw Error('Open the Kinetic backup ZIP by itself. Attach other files afterwards.')
+     if(reconnect){setActive(await restoreBackup(backup,active));choose([])}
+     else await importProject(zip,backup)
+     return
+    }
+   }
+   const scanned=folder?await robotFolder(pending):zip?await robotArchive(zip,members):null
    if(scanned){
     prepared(scanned)
     link(reconnect&&p.assets.some(a=>a.kind==='camera'))
@@ -136,18 +151,13 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
   return [...linked,...(folder?[]:media)]
  }
  async function reconnectTable(batch:Table){
-  const groups=normalize(batch,p.mapping,p.profile.fps).episodes.filter(e=>p.split.validation.includes(e.id)).map(e=>e.group)
-  const {data}=await attach(p,batch,p.mapping,p.profile.fps,true,groups)
+  const data=await reconnectDataset(p,batch)
   const linked=await matchEvidence(p.assets,await evidenceFiles(),files)
   setActive({p,d:data,t:batch,originals:tables,files:linked});choose([])
  }
  const archive=async()=>{
   const raw=[...active.originals,...files.values()]
-  if(!raw.length||raw.reduce((n,f)=>n+f.size,0)>64*1024*1024)throw Error('Select original files totaling at most 64 MiB for this optional archive.')
-  const entries:Record<string,Uint8Array>=Object.create(null)
-  entries['project.json']=strToU8(config())
-  for(const [i,f] of raw.entries())entries['original/'+i+'/'+(f.webkitRelativePath||f.name).replaceAll('..','_').replaceAll('\\','_')]=new Uint8Array(await f.arrayBuffer())
-  saveAs('kinetic-originals.zip',new Blob([zipSync(entries,{level:0}).slice().buffer],{type:'application/zip'}))
+  saveAs('kinetic-originals.zip',await backupZip(config(),raw))
  }
  return <>
   <h1>Data & evidence</h1><p className="intro">Import telemetry for training, or start with recordings for review. Attachments stay local until you choose a live action.</p>
@@ -159,6 +169,7 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
     {p.source.kind==='media'?<b>{p.split.train.length} recordings</b>:<><b>{p.split.train.length} train</b><b>{p.split.validation.length} validation</b></>}
     <b>{p.decisions.length} reviewed</b>
    </div>
+   {!d&&files.size>0&&<p>{files.size} attachments linked. Reconnect the original dataset to train. A backup only contains files connected when it was exported.</p>}
    {d&&!!d.states.length&&!p.profile.robot.trim()&&<p>Next, name your robot in Robot & task. You can review and train without adding cameras or API keys.</p>}
    <div className="row">
     {d?<><button className={p.profile.robot.trim()?'':'primary'} onClick={robot}>Robot & task <ArrowRight size={15}/></button>
@@ -182,9 +193,9 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
      })
     }}>
      <Upload/><h3>{route==='Project'?'Open a configuration or portable project':route==='LeRobot'?'LeRobot v2.1 or v3.0':'Drop files or a folder here'}</h3>
-     <p>{route==='Project'?'project.json or .kproject':route==='LeRobot'?'Choose the original ZIP or folder with meta and data. Cameras stay on your device.':'CSV, JSONL, Parquet, LeRobot ZIP, Kinetic split, media or a folder.'}</p>
+     <p>{route==='Project'?'project.json, .kproject or a Kinetic backup ZIP':route==='LeRobot'?'Choose the original ZIP or folder with meta and data. Cameras stay on your device.':'CSV, JSONL, Parquet, LeRobot ZIP, Kinetic split or backup ZIP, media or a folder.'}</p>
      <div className="row">
-      <label className="file">Choose files<input type="file" aria-label="Import files" multiple accept={route==='Project'?'.json,.kproject':'.csv,.jsonl,.parquet,.zip,.json,.kproject,'+accept} onChange={e=>{choose([...e.currentTarget.files??[]]);e.target.value=''}}/></label>
+      <label className="file">Choose files<input type="file" aria-label="Import files" multiple accept={route==='Project'?'.json,.kproject,.zip':'.csv,.jsonl,.parquet,.zip,.json,.kproject,'+accept} onChange={e=>{choose([...e.currentTarget.files??[]]);e.target.value=''}}/></label>
       {route!=='Project'&&<label className="file"><FolderOpen size={16}/> Folder<input aria-label="Import folder" type="file" {...{webkitdirectory:''}} multiple onChange={e=>{choose([...e.currentTarget.files??[]]);e.target.value=''}}/></label>}
      </div>
     </div>}
@@ -237,7 +248,7 @@ export function StudioData({active,setActive,version,review,robot,guard,importPr
     }}/></label>
     <button onClick={()=>restoreMode(!restore)}>Import decisions</button>
     {(files.size>0||active.originals.length>0)&&<button onClick={()=>guard('Packing original files',archive)}>Export with original files</button>}</div>
-    <small>Multiple camera views, audio, PDF or photo procedures, text instructions. Up to 256 MiB per local attachment. Original-file ZIP includes connected files only.</small>
+    <small>Multiple camera views, audio, PDF or photo procedures, text instructions. Up to 256 MiB per local attachment. The backup ZIP includes connected files only. Open it on another device with Open project file.</small>
     {restore&&<label>Replace decisions from matching project.json<input type="file" accept=".json" onChange={e=>{
      const file=e.currentTarget.files?.[0];e.currentTarget.value=''
      if(file)guard('Validating decisions',async()=>{

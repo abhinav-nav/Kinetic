@@ -319,12 +319,17 @@ async function readRows(file:File,previous:number,name:string):Promise<Row[]>{
  }
  invalid('Unsupported telemetry file. Use CSV, JSONL or Parquet.')
 }
-export async function local(files:File[]):Promise<Table>{
+export async function indexedFiles(files:File[]){
+ // Fingerprints include the original folder layout, never ZIP wrapper paths.
  const size=files.reduce((n,f)=>n+f.size,0)
  if(!files.length||size>cap||files.length>512)invalid('Choose up to 512 files totaling 32 MiB, or use the private worker.')
  const sorted=files.slice().sort((a,b)=>paths(a)<paths(b)?-1:1)
  const hashes=await Promise.all(sorted.map(async f=>[paths(f),await digest(await f.arrayBuffer())]))
- const source:Source={kind:'local',label:(files.length===1?files[0].name:files.length+' telemetry files').slice(0,256),digest:await sha(JSON.stringify(hashes))}
+ return {sorted,digest:await sha(JSON.stringify(hashes))}
+}
+export async function local(files:File[]):Promise<Table>{
+ const {sorted,digest:sourceHash}=await indexedFiles(files)
+ const source:Source={kind:'local',label:(files.length===1?files[0].name:files.length+' telemetry files').slice(0,256),digest:sourceHash}
  let batch=sorted
  if(files.some(f=>/\.zip$/i.test(f.name))){
   if(files.length!==1)invalid('Choose one archive at a time.')

@@ -63,7 +63,7 @@ export async function robotFolder(files:File[]){
  return prepare(files.map(file=>({path:file.webkitRelativePath||file.name,size:file.size,
   read:async()=>new Uint8Array(await file.arrayBuffer())})))
 }
-export async function robotArchive(file:File){
+export async function archiveMembers(file:File){
  if(!/\.zip$/i.test(file.name)||!file.size||file.size>512*MiB)fail('Choose a nonempty ZIP up to 512 MiB, or select the dataset folder.')
  const reader=new ZipReader(new BlobReader(file),{useWebWorkers:false,checkSignature:true})
  const members:Member[]=[]
@@ -78,7 +78,10 @@ export async function robotArchive(file:File){
   if(count>4096)throw e
   fail('Unable to open this ZIP. Choose a complete archive or select the folder instead.')
  }finally{await reader.close()}
- return prepare(members)
+ return members
+}
+export async function robotArchive(file:File,members?:Member[]){
+ return prepare(members??await archiveMembers(file))
 }
 async function readMember(entry:FileEntry){
  if(entry.encrypted||![0,8].includes(entry.compressionMethod))fail('Use unencrypted ZIP files with stored or deflated data.')

@@ -4,7 +4,9 @@ import {trainEpisodes} from './operatorRules.ts'
 import {Brand} from './Brand.tsx'
 import {useTrialStatus} from './useTrial.ts'
 import {StudioConnections,enabled,initial,remainingText,type Connection} from './StudioConnections.tsx'
-import {RobotSetup,StudioData,type Active} from './StudioData.tsx'
+import {RobotSetup,StudioData} from './StudioData.tsx'
+import {archiveMembers} from './robotArchive.ts'
+import {readBackup,restoreBackup,type OriginalBackup,type Active} from './studioBackup.ts'
 import {StudioFit,score} from './StudioFit.tsx'
 import {StudioReview} from './StudioReview.tsx'
 import {attach,loadExample} from './projectImport.ts'
@@ -138,7 +140,15 @@ export default function ProjectStudio(){
    setActive({...current,d:data,t:table});go('Review')
   })
  }
- async function imported(file:File){
+ async function imported(file:File,backup?:OriginalBackup){
+  if(file&&/\.zip$/i.test(file.name)){
+   const bundle=backup??await readBackup(await archiveMembers(file))
+   if(!bundle)throw Error('Choose a Kinetic backup ZIP. For a dataset ZIP, use Upload dataset.')
+   config(bundle.project)
+   const restored=await restoreBackup(bundle)
+   if(clearForNew())replace(restored,'Data')
+   return
+  }
   if(!file||file.size>64*1024**2)throw Error('Choose a project export of up to 64 MiB.')
   const text=await file.text()
   const {project,data}=/\.kproject$/i.test(file.name)?await openBundle(text):{project:parseProject(text),data:undefined}
@@ -274,7 +284,7 @@ export default function ProjectStudio(){
      <div className="welcome"><div><small className="eyebrow">KINETIC STUDIO</small><h1>Robot learning projects</h1>
       <p className="intro">Start a new project with your own data, or open a recording below. Training runs in your browser.</p></div>
       <div className="row"><button onClick={()=>picker.current?.click()}><Upload size={16}/> Open project file</button>
-       <input hidden type="file" ref={picker} accept=".json,.kproject" aria-label="Open exported project" onChange={e=>{const file=e.target.files?.[0];if(file)void guard('Validating configuration',()=>imported(file));e.target.value=''}}/>
+       <input hidden type="file" ref={picker} accept=".json,.kproject,.zip" aria-label="Open exported project" onChange={e=>{const file=e.target.files?.[0];if(file)void guard('Validating configuration',()=>imported(file));e.target.value=''}}/>
        <button className="primary" onClick={create}><Plus size={17}/> New project</button></div>
      </div>
      {!key&&<div className="ks-own">
